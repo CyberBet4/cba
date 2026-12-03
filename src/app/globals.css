@@ -1,0 +1,232 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* -------------------------------------------------------------------------
+   PayRep CBA design tokens
+   Light is the default theme. All colour decisions resolve through these
+   semantic tokens — feature code must not use raw colour values.
+   ------------------------------------------------------------------------- */
+
+:root {
+  --radius: 0.5rem;
+
+  --background: #fbfcfd;
+  --foreground: #0b1b2d;
+
+  --card: #ffffff;
+  --card-foreground: #0b1b2d;
+
+  --popover: #ffffff;
+  --popover-foreground: #0b1b2d;
+
+  /* PayRep signal yellow, always paired with deep navy for contrast */
+  --primary: #ffc629;
+  --primary-hover: #f5b800;
+  --primary-active: #e9ad00;
+  --primary-border: #e5aa00;
+  --primary-foreground: #08182a;
+
+  --secondary: #f2f5f8;
+  --secondary-foreground: #12293f;
+  --secondary-hover: #e9eef4;
+
+  --muted: #f4f6f9;
+  --muted-foreground: #5a6b7e;
+
+  --accent: #fff7db;
+  --accent-foreground: #12293f;
+
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fef3f2;
+  --destructive-border: #fecdca;
+
+  --success: #067647;
+  --success-foreground: #ffffff;
+  --success-soft: #ecfdf3;
+  --success-border: #abefc6;
+
+  --warning: #b54708;
+  --warning-soft: #fffaeb;
+  --warning-border: #fedf89;
+
+  --border: #e3e8ef;
+  --border-strong: #d2dae4;
+  --input: #d9e1ea;
+  --ring: #173a5a;
+
+  --surface-sunken: #f6f8fa;
+
+  /* Fixed brand surfaces — identical in both themes */
+  --navy-950: #061421;
+  --navy-900: #0a1a2f;
+  --navy-800: #12293f;
+  --navy-700: #1d3a55;
+
+  --brand-yellow: #ffc629;
+  --brand-yellow-soft: #fff7db;
+
+  /* Subtle, locally-tinted elevation */
+  --shadow-xs: 0 1px 2px 0 rgb(6 20 33 / 0.04);
+  --shadow-sm:
+    0 1px 2px 0 rgb(6 20 33 / 0.05), 0 1px 3px 0 rgb(6 20 33 / 0.04);
+  --shadow-md: 0 12px 32px -16px rgb(6 20 33 / 0.22);
+}
+
+.dark {
+  --background: #0a111b;
+  --foreground: #e9eef4;
+
+  --card: #0e1824;
+  --card-foreground: #e9eef4;
+
+  --popover: #101c2a;
+  --popover-foreground: #e9eef4;
+
+  --primary: #ffc629;
+  --primary-hover: #ffd24d;
+  --primary-active: #f5b800;
+  --primary-border: #f0b400;
+  --primary-foreground: #08182a;
+
+  --secondary: #101c2b;
+  --secondary-foreground: #e9eef4;
+  --secondary-hover: #162436;
+
+  --muted: #0f1a29;
+  --muted-foreground: #93a3b5;
+
+  --accent: #1a1c14;
+  --accent-foreground: #ffe9a8;
+
+  --destructive: #f97066;
+  --destructive-foreground: #2a0a07;
+  --destructive-soft: #1d0f0e;
+  --destructive-border: #4b1d19;
+
+  --success: #75e0a7;
+  --success-foreground: #052e1c;
+  --success-soft: #0a1f16;
+  --success-border: #14462f;
+
+  --warning: #fdb022;
+  --warning-soft: #1c1608;
+  --warning-border: #4c3a11;
+
+  --border: #1d2b3c;
+  --border-strong: #2a3a4e;
+  --input: #26364a;
+  --ring: #8fb4d6;
+
+  --surface-sunken: #0b1420;
+
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-sm:
+    0 1px 2px 0 rgb(0 0 0 / 0.35), 0 1px 3px 0 rgb(0 0 0 / 0.25);
+  --shadow-md: 0 16px 40px -20px rgb(0 0 0 / 0.7);
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-primary-border: var(--primary-border);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-border: var(--destructive-border);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-surface-sunken: var(--surface-sunken);
+
+  --color-navy-950: var(--navy-950);
+  --color-navy-900: var(--navy-900);
+  --color-navy-800: var(--navy-800);
+  --color-navy-700: var(--navy-700);
+  --color-brand-yellow: var(--brand-yellow);
+  --color-brand-yellow-soft: var(--brand-yellow-soft);
+
+  /* Consistent geometry: controls 8px, cards 12px, pills only for badges */
+  --radius-sm: calc(var(--radius) - 0.125rem);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 0.125rem);
+  --radius-xl: calc(var(--radius) + 0.25rem);
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  /* Keep focus visible for keyboard users without lighting up mouse clicks. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Fine engineering grid used on the fixed navy brand surface. */
+@utility auth-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
