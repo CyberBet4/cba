@@ -51,11 +51,13 @@ import {
   getComparisonPeriod,
   percentageChange,
 } from "@/features/reporting/lib/period";
+import { AccountStatusVisual } from "@/features/reporting/components/detail/account-status-visual";
 import { ReportingBarBreakdown } from "@/features/reporting/components/shared/bar-breakdown";
 import { ChannelLabel } from "@/features/reporting/components/shared/channel-label";
 import { ComparisonIndicator } from "@/features/reporting/components/shared/comparison-indicator";
 import { ReportingDateFilter } from "@/features/reporting/components/shared/date-filter";
 import { ReportingMetricCard } from "@/features/reporting/components/shared/metric-card";
+import { ReportingPieBreakdown } from "@/features/reporting/components/shared/pie-breakdown";
 import { ReportsSectionTabs } from "@/features/reporting/components/shared/reports-section-tabs";
 import { ReportingStatusBreakdown } from "@/features/reporting/components/shared/status-breakdown";
 import { ReportingTrendChart } from "@/features/reporting/components/shared/trend-chart";
@@ -310,12 +312,6 @@ export function ReportingDashboardView({
   const accountChannelItems: BreakdownItem[] =
     data?.accounts.byChannel ?? [];
   const productTypeItems: BreakdownItem[] = data?.products.byType ?? [];
-  const activeInactiveItems: BreakdownItem[] = data
-    ? [
-        { id: "active", label: "Active", count: data.accounts.active },
-        { id: "inactive", label: "Inactive", count: data.accounts.inactive },
-      ]
-    : [];
 
   return (
     <div className="space-y-6" data-testid="reporting-dashboard">
@@ -544,6 +540,7 @@ export function ReportingDashboardView({
                 title="Transaction status"
                 description="All channels share the prototype's normalised status model."
                 testId="dashboard-transaction-status"
+                variant="pie"
               />
             </div>
 
@@ -725,11 +722,16 @@ export function ReportingDashboardView({
                   testId="dashboard-customer-trend"
                 />
               </div>
-              <ReportingBarBreakdown
+              <ReportingPieBreakdown
                 title="Registered vs onboarding"
                 description="Current customer-state snapshot."
                 items={customerStateItems}
+                colors={{
+                  registered: "var(--foreground)",
+                  onboarding: "var(--muted-foreground)",
+                }}
                 testId="dashboard-customer-state"
+                unitLabel="customers"
                 hrefForItem={(item) =>
                   reportHref("/reports/customers", range, { state: item.id })
                 }
@@ -833,13 +835,14 @@ export function ReportingDashboardView({
                   testId="dashboard-account-trend"
                 />
               </div>
-              <ReportingBarBreakdown
+              <AccountStatusVisual
+                active={data.accounts.active}
+                inactive={data.accounts.inactive}
                 title="Active vs inactive"
                 description="Current account inventory."
-                items={activeInactiveItems}
                 testId="dashboard-account-status"
-                hrefForItem={(item) =>
-                  reportHref("/reports/accounts", range, { status: item.id })
+                hrefForItem={(status) =>
+                  reportHref("/reports/accounts", range, { status })
                 }
               />
             </div>

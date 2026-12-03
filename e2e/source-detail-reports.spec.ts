@@ -70,7 +70,7 @@ test.describe("Source report navigation", () => {
     await expect(page.getByTestId("source-trend-bars")).toBeVisible();
     await expect(page.getByTestId("status-distribution")).toBeVisible();
     await expect(page.getByTestId("status-pie")).toBeVisible();
-    await page.getByTestId("status-pie").hover({ position: { x: 170, y: 70 } });
+    await page.getByTestId("status-pie").hover({ position: { x: 90, y: 40 } });
     await expect(page.getByRole("tooltip")).toContainText("Successful");
     await expect(page.getByTestId("mobile-service-contribution")).toBeVisible();
     await expect(page.getByTestId("mobile-banking-services")).toBeVisible();

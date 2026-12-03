@@ -203,7 +203,7 @@ test.describe("Transaction Reports", () => {
 
   test("status pie tooltip shows per-channel status counts", async ({ page }) => {
     await expect(page.getByTestId("status-pie")).toBeVisible();
-    await page.getByTestId("status-pie").hover({ position: { x: 170, y: 70 } });
+    await page.getByTestId("status-pie").hover({ position: { x: 90, y: 40 } });
 
     const tooltip = page.getByRole("tooltip");
     await expect(tooltip).toBeVisible();
@@ -222,7 +222,7 @@ test.describe("Transaction Reports", () => {
       timeout: 8000,
     });
 
-    await page.getByTestId("status-pie").hover({ position: { x: 170, y: 70 } });
+    await page.getByTestId("status-pie").hover({ position: { x: 90, y: 40 } });
     const tooltip = page.getByRole("tooltip");
     await expect(tooltip).toContainText("BAAS:");
     await expect(tooltip).toContainText("Mobile Banking: 0");
@@ -269,7 +269,7 @@ test.describe("Transaction Reports", () => {
 
     await expect(page.getByTestId("dispute-status-pie")).toBeVisible();
     await page.getByTestId("dispute-status-pie").hover({
-      position: { x: 170, y: 70 },
+      position: { x: 70, y: 35 },
     });
     const tooltip = page.getByRole("tooltip");
     await expect(tooltip).toBeVisible();

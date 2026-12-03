@@ -37,7 +37,7 @@ The sidebar is grouped for this prototype without renaming or removing observed 
 | Operations | Device Management → Devices | `/devices` |
 | Financial Operations | Accounting → Postings | `/accounting/postings` |
 | Financial Operations | Accounting → Unaccounted Transactions | `/accounting/unaccounted-transactions` |
-| Insights | Reports → Transaction Reports | `/reports/transactions` |
+| Insights | Reports → Platform Overview | `/reports` |
 | Configuration | System → Branding | `/system/branding` |
 | Account | Staff Profile | `/profile` (account menu) |
 | Account | Edit Profile | `/profile/edit` (separate placeholder) |
@@ -46,7 +46,8 @@ The sidebar is grouped for this prototype without renaming or removing observed 
 
 | Route | Status |
 | --- | --- |
-| `/reports` | Platform Overview reporting dashboard. Reachable from the shared **Platform Overview** tab on `/reports`, `/reports/transactions` and `/reports/commissions`; intentionally **not** added to the sidebar in this scope. |
+| `/reports` | Platform Overview reporting dashboard and default Reports landing view. Reachable from the shared **Platform Overview** tab on `/reports`, `/reports/transactions` and `/reports/commissions`, and linked first under Reports in the sidebar. |
+| `/reports/transactions` | Transaction Reports tab and secondary Reports sidebar link. |
 | `/reports/transactions/overview` | Five-channel transaction overview. |
 | `/reports/transactions/channels/[channel]` | Mobile, POS, API/BaaS, USSD and Teller channel reports. |
 | `/reports/disputes` | Dispute reporting. |

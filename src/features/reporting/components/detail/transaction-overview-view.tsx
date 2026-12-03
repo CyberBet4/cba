@@ -371,6 +371,7 @@ export function TransactionReportingOverviewView({
               distribution={data.status}
               description="All channels share the prototype's normalised status model."
               testId="transactions-status"
+              variant="pie"
             />
           </div>
 

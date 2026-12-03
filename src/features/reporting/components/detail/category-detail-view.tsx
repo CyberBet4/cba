@@ -24,6 +24,8 @@ import {
 } from "@/features/reporting/config/categories";
 import { ReportingBarBreakdown } from "@/features/reporting/components/shared/bar-breakdown";
 import { ChannelLabel } from "@/features/reporting/components/shared/channel-label";
+import { ReportingPieBreakdown } from "@/features/reporting/components/shared/pie-breakdown";
+import { AccountStatusVisual } from "@/features/reporting/components/detail/account-status-visual";
 import {
   ReportingComparisonSection,
   type ComparisonMetric,
@@ -486,7 +488,17 @@ export function ReportingCategoryDetailView({
                 <div className="lg:col-span-2">
                   <ReportingTrendChart data={data.customers.registrationTrend} title="New registrations" description="New customer registrations per day." allowValue={false} unitLabel="new customers" showValueSummary={false} testId="category-customer-trend" />
                 </div>
-                <ReportingBarBreakdown title="Registered vs onboarding" description="Current customer-state snapshot." items={data.customers.stateBreakdown} testId="category-customer-state" />
+                <ReportingPieBreakdown
+                  title="Registered vs onboarding"
+                  description="Current customer-state snapshot."
+                  items={data.customers.stateBreakdown}
+                  colors={{
+                    registered: "var(--foreground)",
+                    onboarding: "var(--muted-foreground)",
+                  }}
+                  testId="category-customer-state"
+                  unitLabel="customers"
+                />
               </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 <ReportingBarBreakdown title="Tier requests by status" description="Requests submitted in the selected period." items={data.customers.tierStatus} testId="category-customer-tier-status" />
@@ -617,7 +629,13 @@ export function ReportingCategoryDetailView({
                 <div className="lg:col-span-2">
                   <ReportingTrendChart data={data.accounts.createdTrend} title="Accounts created" description="New accounts per day." allowValue={false} unitLabel="accounts" showValueSummary={false} testId="category-account-trend" />
                 </div>
-                <ReportingBarBreakdown title="Active vs inactive" description="Current account inventory." items={[{ id: "active", label: "Active", count: data.accounts.active }, { id: "inactive", label: "Inactive", count: data.accounts.inactive }]} testId="category-account-status" />
+                <AccountStatusVisual
+                  active={data.accounts.active}
+                  inactive={data.accounts.inactive}
+                  title="Active vs inactive"
+                  description="Current account inventory."
+                  testId="category-account-status"
+                />
               </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 <ReportingBarBreakdown title="Accounts by type" description="Current inventory by type." items={data.accounts.byType} testId="category-account-type" />

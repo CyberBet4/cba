@@ -98,6 +98,7 @@ export const navigationSections: NavSection[] = [
         label: "Reports",
         icon: BarChart3,
         children: [
+          { label: "Platform Overview", href: "/reports" },
           { label: "Transaction Reports", href: "/reports/transactions" },
         ],
       },
@@ -496,9 +497,9 @@ export const observedModules: ModuleSummary[] = [
   {
     id: "reports",
     label: "Reports",
-    href: "/reports/transactions",
+    href: "/reports",
     icon: BarChart3,
-    description: "Transaction reporting.",
+    description: "Platform overview, transaction and commission reporting.",
     accessPending: true,
   },
   {

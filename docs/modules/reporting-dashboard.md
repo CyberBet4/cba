@@ -4,7 +4,7 @@
 
 **Dashboard route:** `/reports`
 
-> Reports exposes three top-level tabs directly below the page heading: **Platform Overview** (`/reports`), **Transaction Reports** (`/reports/transactions`) and **Commission Report** (`/reports/commissions`). The tab control is shared by all three pages and uses the existing underline-tab styling. The sidebar structure was intentionally not modified.
+> Reports exposes three top-level tabs directly below the page heading: **Platform Overview** (`/reports`), **Transaction Reports** (`/reports/transactions`) and **Commission Report** (`/reports/commissions`). The tab control is shared by all three pages and uses the existing underline-tab styling. Platform Overview is the default Reports landing view and is linked first under Reports in the sidebar.
 
 ## 1. Reporting categories
 
@@ -51,10 +51,11 @@ The dashboard includes:
 - Last-updated timestamp and a meaningful Refresh action.
 - Four clickable platform cards: Total Transactions, Total Transaction Value, Registered Customers and Total Accounts.
 - Five clickable transaction channel cards with count, value, success rate and volume change.
-- Transaction trend chart with volume/value switching, rendered as vertical bars with hover/focus tooltips, plus a status pie chart on channel reports.
+- Transaction trend chart with volume/value switching, rendered as vertical bars with hover/focus tooltips, plus a transaction-status pie chart with legend and exact count/percentage tooltips.
 - Transaction value by channel, transaction status and channel-level failure summary.
 - Dispute summary, trends, channel and status breakdowns.
-- Customer snapshot, new registrations, onboarding vs registered, tier request status/channel.
+- Customer snapshot, new registrations, registered-vs-onboarding pie chart, tier request status/channel.
+- All pie/doughnut widgets use a shared chart-left, legend-right layout on desktop, stacking on narrow screens; this applies to transaction status, customer state, account status, dispute status and the transaction-report status cards.
 - Account snapshot, period-scoped account counts, six-category distribution, active/inactive status visual and opening-channel breakdowns.
 - Commission overview, category contribution, adaptive commission trend and commission-only top/lowest account rankings on the Accounts report.
 - Product snapshot and type breakdown.
@@ -241,11 +242,11 @@ The adapter is the replacement point for a confirmed reporting service. The UI c
 
 `e2e/reporting-dashboard.spec.ts` covers the shared Reports tabs, dashboard sections, clickable metrics/channels, global date filtering, channel detail and failure analysis, mobile category scoping, non-mobile category unavailability, dispute filter preservation, customer/account/tier pages, the six-category Accounts report and reconciliation, account category drill-downs, category inventory versus period activity, activity trends and type breakdowns, commission overview, commission category and trend charts, commission-only account rankings, ranking category filters, the unsupported-ranking state, the dedicated Commission Report, all-time versus period commission, channel attribution, commission records and empty-period handling, product snapshot, teller operations, dark theme and 320px containment.
 
-**120 tests total** across the application.
+**122 tests total** across the application.
 
 ## 10. QA and business definitions needed
 
-1. Confirm whether the central dashboard should become a sidebar item; it is currently reachable through the shared Reports tabs while the sidebar remains unchanged.
+1. Confirm whether the central dashboard should become a dedicated sidebar group child in addition to the existing Reports links; Platform Overview is currently the default landing view and first child under Reports.
 2. Confirm the official dispute status model and whether “pending” is distinct from “open”.
 3. Confirm tier request statuses, approval rules and originating-channel values.
 4. Confirm customer registration/onboarding definitions and which fields may be exposed.

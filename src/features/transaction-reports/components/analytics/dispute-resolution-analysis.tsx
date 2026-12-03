@@ -9,6 +9,7 @@ import {
 
 import { InteractiveBarChart } from "@/components/charts/interactive-bar-chart";
 import { InteractivePieChart } from "@/components/charts/interactive-pie-chart";
+import { PieChartLayout } from "@/components/charts/pie-chart-layout";
 import {
   Card,
   CardContent,
@@ -161,60 +162,67 @@ export function DisputeResolutionAnalysis({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card data-testid="dispute-status-distribution" className="min-w-0">
+        <Card
+          data-testid="dispute-status-distribution"
+          className="flex h-full min-w-0 flex-col"
+        >
           <CardHeader className="pb-3">
             <CardTitle>Dispute status</CardTitle>
             <CardDescription>
               Share of filtered disputes by supported status.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-1 items-center">
             {summary.total === 0 ? (
               <p className="py-8 text-center text-[12px] text-muted-foreground">
                 No disputes in the selected period.
               </p>
             ) : (
-              <>
-                <InteractivePieChart
-                  segments={distribution.map((segment) => ({
-                    id: segment.key,
-                    label: segment.label,
-                    value: segment.value,
-                    color: segment.color,
-                  }))}
-                  formatValue={(value) =>
-                    `${value.toLocaleString("en-GB")} ${
-                      value === 1 ? "dispute" : "disputes"
-                    }`
-                  }
-                  testId="dispute-status-pie"
-                  ariaLabel={`${summary.open} open and ${summary.resolved} resolved disputes out of ${summary.total}.`}
-                />
-                <ul className="mt-3 space-y-1">
-                  {distribution.map((segment) => (
-                    <li
-                      key={segment.key}
-                      className="flex items-center justify-between gap-3 px-1 text-[11px]"
-                    >
-                      <span className="flex items-center gap-2 text-muted-foreground">
-                        <span
-                          aria-hidden="true"
-                          className={`size-1.5 rounded-full ${segment.dot}`}
-                        />
-                        {segment.label}
-                      </span>
-                      <span className="flex items-center gap-2 tabular-nums text-foreground">
-                        <span className="font-medium">
-                          {segment.value.toLocaleString("en-GB")}
+              <PieChartLayout
+                chart={
+                  <InteractivePieChart
+                    segments={distribution.map((segment) => ({
+                      id: segment.key,
+                      label: segment.label,
+                      value: segment.value,
+                      color: segment.color,
+                    }))}
+                    formatValue={(value) =>
+                      `${value.toLocaleString("en-GB")} ${
+                        value === 1 ? "dispute" : "disputes"
+                      }`
+                    }
+                    testId="dispute-status-pie"
+                    ariaLabel={`${summary.open} open and ${summary.resolved} resolved disputes out of ${summary.total}.`}
+                  />
+                }
+                legend={
+                  <ul className="space-y-1">
+                    {distribution.map((segment) => (
+                      <li
+                        key={segment.key}
+                        className="flex items-center justify-between gap-3 px-1 text-[11px]"
+                      >
+                        <span className="flex items-center gap-2 text-muted-foreground">
+                          <span
+                            aria-hidden="true"
+                            className={`size-1.5 rounded-full ${segment.dot}`}
+                          />
+                          {segment.label}
                         </span>
-                        <span className="text-[10px] text-muted-foreground">
-                          {percent(segment.value, summary.total)}
+                        <span className="flex items-center gap-2 tabular-nums text-foreground">
+                          <span className="font-medium">
+                            {segment.value.toLocaleString("en-GB")}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">
+                            {percent(segment.value, summary.total)}
+                          </span>
                         </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
+                      </li>
+                    ))}
+                  </ul>
+                }
+              />
             )}
           </CardContent>
         </Card>

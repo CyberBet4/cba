@@ -24,6 +24,9 @@ interface SidebarProps {
 }
 
 function isActiveRoute(pathname: string, href: string) {
+  // The Platform Overview landing route must not stay active on every nested
+  // reporting page such as /reports/transactions or /reports/commissions.
+  if (href === "/reports") return pathname === "/reports";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

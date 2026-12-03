@@ -48,6 +48,13 @@ test.describe("Central reporting dashboard", () => {
       "aria-current",
       "page",
     );
+    const primaryNav = page.getByRole("navigation", { name: "Primary" });
+    await expect(
+      primaryNav.getByRole("link", { name: "Platform Overview" }),
+    ).toHaveAttribute("aria-current", "page");
+    await expect(
+      primaryNav.getByRole("link", { name: "Transaction Reports" }),
+    ).not.toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("reports-tab-transactions")).toHaveAttribute(
       "data-active",
       "false",
@@ -80,6 +87,112 @@ test.describe("Central reporting dashboard", () => {
     await page.getByTestId("reports-tab-overview").click();
     await expect(page).toHaveURL(/\/reports$/);
     await expect(page.getByTestId("reporting-dashboard")).toBeVisible();
+  });
+
+  test("platform overview status and customer-state widgets use pie charts", async ({
+    page,
+  }) => {
+    await openDashboard(page);
+
+    const status = page.getByTestId("dashboard-transaction-status");
+    await expect(status).toContainText("Transaction status");
+    await expect(status).toContainText(
+      "All channels share the prototype's normalised status model.",
+    );
+    const statusPie = status.getByTestId("reporting-status-pie");
+    await expect(statusPie).toBeVisible();
+    for (const label of ["Successful", "Pending", "Failed"]) {
+      await expect(status).toContainText(label);
+    }
+    await expect(status).toContainText("%");
+    await statusPie.hover({ position: { x: 70, y: 35 } });
+    await expect(page.getByRole("tooltip")).toContainText("transactions");
+    await expect(page.getByRole("tooltip")).toContainText("%");
+    const statusTrendBox = await page
+      .getByTestId("dashboard-transaction-trend")
+      .boundingBox();
+    const statusBox = await status.boundingBox();
+    expect(
+      Math.abs(
+        (statusTrendBox?.height ?? 0) - (statusBox?.height ?? 0),
+      ),
+    ).toBeLessThan(2);
+
+    const customers = page.getByTestId("dashboard-customer-state");
+    await expect(customers).toContainText("Registered vs onboarding");
+    await expect(customers).toContainText("Current customer-state snapshot.");
+    await expect(
+      customers.getByTestId("dashboard-customer-state-pie"),
+    ).toBeVisible();
+    const customerTrendBox = await page
+      .getByTestId("dashboard-customer-trend")
+      .boundingBox();
+    const customerStateBox = await customers.boundingBox();
+    expect(
+      Math.abs(
+        (customerTrendBox?.height ?? 0) - (customerStateBox?.height ?? 0),
+      ),
+    ).toBeLessThan(2);
+    await expect(
+      customers.getByTestId("dashboard-customer-state-registered"),
+    ).toContainText("%");
+    await expect(
+      customers.getByTestId("dashboard-customer-state-onboarding"),
+    ).toContainText("%");
+
+    await customers
+      .getByTestId("dashboard-customer-state-pie")
+      .hover({ position: { x: 70, y: 35 } });
+    await expect(page.getByRole("tooltip")).toContainText("customers");
+    await expect(page.getByRole("tooltip")).toContainText("%");
+
+    const accounts = page.getByTestId("dashboard-account-status");
+    await expect(accounts).toContainText("Active vs inactive");
+    await expect(accounts).toContainText("Current account inventory.");
+    await expect(
+      accounts.getByTestId("dashboard-account-status-pie"),
+    ).toBeVisible();
+    await expect(accounts.getByTestId("dashboard-account-status-active")).toContainText(
+      "%",
+    );
+    await expect(
+      accounts.getByTestId("dashboard-account-status-inactive"),
+    ).toContainText("%");
+    await accounts
+      .getByTestId("dashboard-account-status-pie")
+      .hover({ position: { x: 70, y: 35 } });
+    await expect(page.getByRole("tooltip")).toContainText("accounts");
+    await expect(page.getByRole("tooltip")).toContainText("%");
+  });
+
+  test("transaction overview status pie uses the shared horizontal layout", async ({
+    page,
+  }) => {
+    await openWorkspace(page, "/reports/transactions/overview");
+    await expect(
+      page.getByTestId("reporting-transactions-overview"),
+    ).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId("reporting-transactions-overview")).toContainText(
+      "Transaction status",
+    );
+
+    const trend = page.getByTestId("transactions-trend");
+    const status = page.getByTestId("transactions-status");
+    const statusPie = status.getByTestId("reporting-status-pie");
+    await expect(trend).toBeVisible();
+    await expect(statusPie).toBeVisible();
+
+    const trendBox = await trend.boundingBox();
+    const statusBox = await status.boundingBox();
+    expect(trendBox).not.toBeNull();
+    expect(statusBox).not.toBeNull();
+    expect(Math.abs((trendBox?.height ?? 0) - (statusBox?.height ?? 0))).toBeLessThan(
+      2,
+    );
+
+    await statusPie.hover({ position: { x: 70, y: 35 } });
+    await expect(page.getByRole("tooltip")).toContainText("transactions");
+    await expect(page.getByRole("tooltip")).toContainText("%");
   });
 
   test("renders all six reporting categories and clickable platform metrics", async ({
@@ -176,7 +289,14 @@ test.describe("Central reporting dashboard", () => {
     await expect(page.getByTestId("channel-trend-bars")).toBeVisible();
     await expect(page.getByTestId("channel-status")).toBeVisible();
     await expect(page.getByTestId("reporting-status-pie")).toBeVisible();
-    await page.getByTestId("reporting-status-pie").hover({ position: { x: 170, y: 70 } });
+    const trendBox = await page.getByTestId("channel-trend").boundingBox();
+    const statusBox = await page.getByTestId("channel-status").boundingBox();
+    expect(trendBox).not.toBeNull();
+    expect(statusBox).not.toBeNull();
+    expect(
+      Math.abs((trendBox?.height ?? 0) - (statusBox?.height ?? 0)),
+    ).toBeLessThan(2);
+    await page.getByTestId("reporting-status-pie").hover({ position: { x: 90, y: 40 } });
     await expect(page.getByRole("tooltip")).toContainText("Successful");
     await expect(page.getByTestId("reporting-failure-trend-bars")).toBeVisible();
     await expect(page.getByTestId("channel-records")).toBeVisible();
@@ -304,6 +424,13 @@ test.describe("Central reporting dashboard", () => {
     await expect(page.getByTestId("category-customer-registered")).toBeVisible();
     await expect(page.getByTestId("category-customer-onboarding")).toBeVisible();
     await expect(page.getByTestId("category-customer-new")).toBeVisible();
+    await expect(page.getByTestId("category-customer-state-pie")).toBeVisible();
+    await expect(
+      page.getByTestId("category-customer-state-registered"),
+    ).toContainText("%");
+    await expect(
+      page.getByTestId("category-customer-state-onboarding"),
+    ).toContainText("%");
     await expect(page.getByTestId("customer-records")).toBeVisible();
 
     await openCategory(page, "tier-upgrades");
@@ -861,6 +988,9 @@ test.describe("Central reporting dashboard", () => {
       ).toBeVisible();
       await expect(
         page.getByTestId("account-category-activity-types"),
+      ).toBeVisible();
+      await expect(
+        page.getByTestId("account-category-status-pie"),
       ).toBeVisible();
       await expect(
         page.getByTestId("account-category-records"),

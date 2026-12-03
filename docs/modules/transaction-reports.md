@@ -123,6 +123,7 @@ Revenue shows “Unavailable” in the summary for BaaS, POS and Physical Bankin
 - Dates are grouped daily up to 45 days, weekly up to 120 days and monthly beyond that.
 - Each point exposes date, count and value in its tooltip; the chart also includes an accessible summary and a visually hidden daily data table.
 - Status breakdown uses a pie chart with only the modelled statuses (Successful, Pending, Failed). **Reversed is not modelled and is not shown.**
+- Status and dispute pies use the shared chart-left, legend-right layout on desktop and stack on narrow screens; the same layout is used across reporting widgets.
 - Selecting a status in the detail view filters the transaction table; selecting it again clears the filter.
 
 ### Source-specific breakdown
@@ -385,7 +386,7 @@ src/features/transaction-reports/
 - `e2e/transaction-reports.spec.ts` — overview reconciliation, hourly activity and selected-hour type drill-down, filters, service separation, financial availability/profit, drill-down, export, validation, sorting, pagination, details, dark theme, 320px.
 - `e2e/source-detail-reports.spec.ts` — four clickable widgets, all source routes, source-scoped supported transaction types, date preservation, service/status filtering, date validation, trend switch, empty state, detail export, dark theme, 320px.
 - `e2e/report-comparisons-failures.spec.ts` — overview/detail comparison formulas, date adaptation, zero baseline, failure metrics/rates, response codes, failure-by-type availability, failure trend channel tooltips and modes, overview failure summary.
-- **120 tests total** across the application.
+- **122 tests total** across the application.
 
 ## 14. QA questions and assumptions
 

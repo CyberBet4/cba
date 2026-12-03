@@ -347,7 +347,6 @@ export function TransactionReportsView({
             <StatusDistributionCard
               distribution={statusDistribution}
               variant="pie"
-              layout="vertical"
               className="h-full"
               statusChannelBreakdown={{
                 successful: sourceMetrics.map((metric) => ({
