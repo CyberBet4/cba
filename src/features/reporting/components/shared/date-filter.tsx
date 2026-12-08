@@ -14,13 +14,23 @@ import {
 } from "@/features/reporting/lib/format";
 import { validateRange } from "@/features/reporting/lib/period";
 
-type Preset = "today" | "yesterday" | "last7" | "last30" | "this-month" | "custom";
+export type ReportingDatePreset =
+  | "today"
+  | "yesterday"
+  | "last7"
+  | "last30"
+  | "last90"
+  | "this-month"
+  | "custom";
+
+type Preset = ReportingDatePreset;
 
 const PRESETS: Array<{ id: Preset; label: string }> = [
   { id: "today", label: "Today" },
   { id: "yesterday", label: "Yesterday" },
   { id: "last7", label: "Last 7 days" },
   { id: "last30", label: "Last 30 days" },
+  { id: "last90", label: "Last 90 days" },
   { id: "this-month", label: "This month" },
   { id: "custom", label: "Custom range" },
 ];
@@ -44,6 +54,10 @@ function presetRange(preset: Preset) {
     start.setDate(today.getDate() - 6);
     return { dateFrom: toDateInputValue(start), dateTo: end };
   }
+  if (preset === "last90") {
+    start.setDate(today.getDate() - 89);
+    return { dateFrom: toDateInputValue(start), dateTo: end };
+  }
   if (preset === "this-month") {
     return {
       dateFrom: toDateInputValue(
@@ -62,16 +76,21 @@ export function ReportingDateFilter({
   onApply,
   loading = false,
   compact = false,
+  presets,
 }: {
   dateFrom: string;
   dateTo: string;
   onApply: (range: { dateFrom: string; dateTo: string }) => void;
   loading?: boolean;
   compact?: boolean;
+  presets?: ReportingDatePreset[];
 }) {
   const [preset, setPreset] = useState<Preset>("last30");
   const [draft, setDraft] = useState({ dateFrom, dateTo });
   const [error, setError] = useState<string | null>(null);
+  const visiblePresets = presets
+    ? PRESETS.filter((option) => presets.includes(option.id))
+    : PRESETS;
 
   function changePreset(value: Preset) {
     setPreset(value);
@@ -129,7 +148,7 @@ export function ReportingDateFilter({
                 }
                 disabled={loading}
               >
-                {PRESETS.map((option) => (
+                {visiblePresets.map((option) => (
                   <option key={option.id} value={option.id}>
                     {option.label}
                   </option>

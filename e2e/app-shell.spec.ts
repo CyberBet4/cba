@@ -5,10 +5,10 @@ import { openWorkspace, setThemeFromAccountMenu } from "./helpers";
 test.describe("Application shell and navigation", () => {
   test.beforeEach(async ({ page }) => {
     await openWorkspace(page, "/overview");
-    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   });
 
-  test("renders the sidebar hierarchy, breadcrumbs and module shortcuts", async ({
+  test("renders the sidebar hierarchy and breadcrumbs", async ({
     page,
   }) => {
     const primaryNav = page.getByRole("navigation", { name: "Primary" });
@@ -42,20 +42,10 @@ test.describe("Application shell and navigation", () => {
 
     const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
     await expect(breadcrumb).toContainText("Workspace");
-    await expect(breadcrumb).toContainText("Overview");
+    await expect(breadcrumb).toContainText("Dashboard");
 
-    const modules = page.getByRole("region", { name: "Application modules" });
-    await expect(modules).toBeVisible();
-    await expect(
-      modules.getByRole("link", { name: /Customer Management/ }),
-    ).toBeVisible();
-    await expect(
-      modules.getByRole("link", { name: /Device Management/ }),
-    ).toBeVisible();
-    await expect(modules.getByRole("link", { name: /Accounting/ })).toBeVisible();
-    await expect(modules.getByRole("link", { name: /Reports/ })).toBeVisible();
-    await expect(modules.getByRole("link", { name: /System/ })).toBeVisible();
-    await expect(modules.getByText("Access pending QA")).toHaveCount(2);
+    await expect(page.getByTestId("dashboard-kpi-transactions")).toBeVisible();
+    await expect(page.getByTestId("dashboard-kpi-customers")).toBeVisible();
 
     await expect(
       page.getByRole("button", { name: "Open navigation" }),
@@ -172,7 +162,7 @@ test.describe("Application shell and navigation", () => {
   }) => {
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/overview$/);
-    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   });
 
   test("keeps theme selection in the account menu and persists it", async ({
@@ -189,7 +179,7 @@ test.describe("Application shell and navigation", () => {
 
     await page.reload();
     await expect(html).toHaveClass(/dark/);
-    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
     await page
       .getByRole("button", { name: "Account menu for Demo Operator" })
@@ -220,7 +210,7 @@ test.describe("Application shell and navigation", () => {
     page,
   }) => {
     const header = page.getByRole("banner");
-    const heading = page.getByRole("heading", { name: "Overview" });
+    const heading = page.getByRole("heading", { name: "Dashboard" });
 
     await expect(header).toBeVisible();
     await expect(header).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -258,7 +248,7 @@ test.describe("Application shell on mobile", () => {
 
   test.beforeEach(async ({ page }) => {
     await openWorkspace(page, "/overview");
-    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   });
 
   test("opens the navigation drawer, navigates and closes it", async ({
@@ -396,7 +386,7 @@ test.describe("Staff profile", () => {
 test.describe("Module route foundations", () => {
   test.beforeEach(async ({ page }) => {
     await openWorkspace(page, "/overview");
-    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   });
 
   test("all proposed module routes render a structural placeholder", async ({
@@ -494,7 +484,7 @@ test.describe("Application shell responsiveness", () => {
     page,
   }) => {
     await openWorkspace(page, "/overview");
-    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
     for (const width of [320, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });

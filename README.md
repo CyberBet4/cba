@@ -73,10 +73,11 @@ Playwright uses the locally installed Google Chrome (`channel: "chrome"`). It st
 | `/two-factor` | Ready | Google Authenticator verification; requires a pending challenge |
 | `/forgot-password` | Ready | Recovery request, then an inline confirmation view |
 | `/reset-password?token=…` | Ready | Token-gated new password, then an inline success view |
-| `/overview` | Ready | Default authenticated landing and module shortcuts |
+| `/overview` | Ready | Executive platform dashboard with KPIs, transaction performance and operational overview |
 | `/profile` | Ready | Signed-in staff profile with mock summary and observed tabs |
 | `/profile/edit` | Placeholder | Separate profile-edit route pending QA |
 | `/customers` | Placeholder | Access requirements and functionality pending QA |
+| `/customers/[customerId]` | Ready (illustrative) | Reporting-focused customer profile and mobile app/device information |
 | `/devices` | Placeholder | Module foundation pending QA |
 | `/devices/models` | Placeholder | Proposed route, not linked in the observed sidebar |
 | `/accounting/postings` | Placeholder | Module foundation pending QA |
@@ -88,6 +89,7 @@ Playwright uses the locally installed Google Chrome (`channel: "chrome"`). It st
 | `/reports/customers` | Ready (illustrative) | Customer reporting |
 | `/reports/tier-upgrades` | Ready (illustrative) | Tier upgrade request reporting |
 | `/reports/accounts` | Ready (illustrative) | Account reporting |
+| `/reports/mobile-app-versions` | Ready (illustrative) | Mobile app version, platform and device monitoring |
 | `/reports/products` | Ready (illustrative) | Product configuration reporting |
 | `/reports/teller-operations` | Ready (illustrative) | Teller operation breakdown |
 | `/reports/transactions` | Ready (illustrative) | Consolidated analytics and four clickable source widgets; mock data, access rules pending QA |

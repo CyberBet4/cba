@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { BadgeDollarSign, BarChart3, LayoutDashboard } from "lucide-react";
+import {
+  BadgeDollarSign,
+  BarChart3,
+  LayoutDashboard,
+  Smartphone,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -21,6 +26,12 @@ const REPORT_TABS = [
     label: "Commission Report",
     href: "/reports/commissions",
     icon: BadgeDollarSign,
+  },
+  {
+    id: "mobile-app-versions",
+    label: "Mobile App Versions",
+    href: "/reports/mobile-app-versions",
+    icon: Smartphone,
   },
 ] as const;
 

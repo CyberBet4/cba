@@ -24,6 +24,22 @@ export type TierRequestStatus = "approved" | "declined" | "pending";
 
 export type AccountStatus = "active" | "inactive";
 
+export type MobileAppPlatform = "android" | "ios";
+
+export type MobileAppVersionStatus = "latest" | "outdated" | "unknown";
+
+export interface CustomerMobileAppInfo {
+  platform: MobileAppPlatform;
+  /** Null when the customer has app/device activity but no recorded version. */
+  version: string | null;
+  buildNumber: string | null;
+  deviceModel: string;
+  osVersion: string;
+  lastSeenAt: string;
+  /** Null when the last version update is not recorded. */
+  lastVersionUpdateAt: string | null;
+}
+
 /** Reporting categories used by the Accounts report. */
 export type AccountCategoryId =
   | "virtual"
@@ -81,6 +97,8 @@ export interface CustomerRecord {
   state: CustomerState;
   tier: number;
   channel: TransactionChannelId;
+  phone?: string;
+  mobileApp?: CustomerMobileAppInfo;
   createdAt: string;
 }
 

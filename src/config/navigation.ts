@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   MonitorSmartphone,
   Settings,
+  Smartphone,
   UserRound,
   Users,
 } from "lucide-react";
@@ -137,9 +138,8 @@ export interface RouteMeta {
 
 export const routeMeta: Record<string, RouteMeta> = {
   "/overview": {
-    title: "Overview",
-    description:
-      "The internal banking operations workspace for authorised PayRep staff.",
+    title: "Dashboard",
+    description: "Platform-wide performance overview",
     section: "Workspace",
     icon: LayoutDashboard,
   },
@@ -352,6 +352,15 @@ export const routeMeta: Record<string, RouteMeta> = {
     parentHref: "/reports",
     icon: BarChart3,
   },
+  "/reports/mobile-app-versions": {
+    title: "Mobile App Versions",
+    description:
+      "Mobile app version, platform, adoption and customer device monitoring. Illustrative prototype data.",
+    section: "Insights",
+    parent: "Reports",
+    parentHref: "/reports",
+    icon: Smartphone,
+  },
   "/reports/products": {
     title: "Products",
     description:
@@ -439,7 +448,20 @@ export interface BreadcrumbItem {
 }
 
 export function getRouteMeta(pathname: string): RouteMeta | null {
-  return routeMeta[pathname] ?? null;
+  const meta = routeMeta[pathname];
+  if (meta) return meta;
+  if (/^\/customers\/[^/]+$/.test(pathname)) {
+    return {
+      title: "Customer Profile",
+      description:
+        "Customer identity and recorded mobile app/device information. Reporting-only prototype view.",
+      section: "Operations",
+      parent: "Customer Management",
+      parentHref: "/customers",
+      icon: Users,
+    };
+  }
+  return null;
 }
 
 export function getBreadcrumbs(pathname: string): BreadcrumbItem[] {

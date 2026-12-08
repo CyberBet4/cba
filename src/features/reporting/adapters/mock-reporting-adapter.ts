@@ -4,6 +4,7 @@ import {
   TELLER_OPERATIONS,
   TRANSACTION_CHANNELS,
 } from "@/features/reporting/config/categories";
+import { MOBILE_APP_RELEASES } from "@/features/reporting/config/mobile-app";
 import type {
   AccountCategoryId,
   AccountRecord,
@@ -11,6 +12,7 @@ import type {
   ChannelTransaction,
   CustomerRecord,
   DisputeRecord,
+  MobileAppPlatform,
   ProductRecord,
   ReportingAdapter,
   ReportingSnapshot,
@@ -113,6 +115,63 @@ function statusForIndex(index: number): TransactionStatus {
   return "failed";
 }
 
+const MOBILE_DEVICE_MODELS: Record<MobileAppPlatform, string[]> = {
+  android: [
+    "Samsung Galaxy A54",
+    "Tecno Camon 20",
+    "Infinix Note 30",
+    "Xiaomi Redmi Note 12",
+  ],
+  ios: ["iPhone 13", "iPhone 14", "iPhone 15", "iPhone SE (3rd gen)"],
+};
+
+const MOBILE_OS_VERSIONS: Record<MobileAppPlatform, string[]> = {
+  android: ["Android 13", "Android 14", "Android 15"],
+  ios: ["iOS 17.2", "iOS 17.5", "iOS 18.1"],
+};
+
+function mobileAppForIndex(index: number) {
+  const platform: MobileAppPlatform = index % 5 < 3 ? "android" : "ios";
+  const releaseBucket = index % 20;
+  const releaseIndex =
+    releaseBucket < 11
+      ? 0
+      : releaseBucket < 16
+        ? 1
+        : releaseBucket < 19
+          ? 2
+          : 3;
+  const release = MOBILE_APP_RELEASES[platform][releaseIndex];
+  const unknownVersion = index % 12 === 0;
+  const models = MOBILE_DEVICE_MODELS[platform];
+  const osVersions = MOBILE_OS_VERSIONS[platform];
+  const lastVersionUpdateDays =
+    [3, 22, 48, 78][releaseIndex] + (index % 6);
+  const lastSeenDays = unknownVersion
+    ? (index * 3) % 59
+    : Math.min((index * 3) % 59, lastVersionUpdateDays);
+  const lastSeen = daysAgo(lastSeenDays);
+  const lastVersionUpdate = daysAgo(lastVersionUpdateDays);
+
+  return {
+    platform,
+    version: unknownVersion ? null : release.version,
+    buildNumber: unknownVersion ? null : release.buildNumber,
+    deviceModel: models[index % models.length],
+    osVersion: osVersions[index % osVersions.length],
+    lastSeenAt: lastSeen.toISOString(),
+    lastVersionUpdateAt: unknownVersion
+      ? null
+      : lastVersionUpdate.toISOString(),
+  };
+}
+
+function customerPhone(index: number) {
+  const first = String(3000000 + index * 137).slice(-3);
+  const second = String(1000 + index * 37).slice(-4);
+  return `+234 803 ${first} ${second}`;
+}
+
 function buildCustomers(): CustomerRecord[] {
   return Array.from({ length: 144 }, (_, index) => {
     const channel = TRANSACTION_CHANNELS[index % 5].id;
@@ -125,6 +184,8 @@ function buildCustomers(): CustomerRecord[] {
       state: index % 8 === 0 ? "onboarding" : "registered",
       tier: 1 + (index % 3),
       channel,
+      phone: customerPhone(index),
+      mobileApp: mobileAppForIndex(index),
       createdAt: createdAt.toISOString(),
     };
   });

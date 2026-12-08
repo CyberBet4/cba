@@ -156,9 +156,9 @@ test.describe("Sign in", () => {
     await verifyOtp(page);
 
     await expect(
-      page.getByRole("heading", { name: "Overview" }),
+      page.getByRole("heading", { name: "Dashboard" }),
     ).toBeVisible();
-    await expect(page.getByText("Welcome back, Demo Operator")).toBeVisible();
+    await expect(page.getByTestId("dashboard-kpi-transactions")).toBeVisible();
 
     await page
       .getByRole("button", { name: "Account menu for Demo Operator" })

@@ -15,6 +15,8 @@ export interface BarGroup {
     seriesId: string;
     value: number;
     tooltipLines?: string[];
+    /** Optional per-bar override for the series colour. */
+    color?: string;
   }>;
   tooltipLines?: string[];
 }
@@ -143,9 +145,10 @@ export function InteractiveBarChart({
               data-testid={`${testId}-group-${group.key}`}
             >
               {series.map((entry, seriesIndex) => {
-                const value =
-                  group.values.find((item) => item.seriesId === entry.id)
-                    ?.value ?? 0;
+                const valueEntry = group.values.find(
+                  (item) => item.seriesId === entry.id,
+                );
+                const value = valueEntry?.value ?? 0;
                 const barHeight = (value / maxValue) * plotHeight;
                 const x = startX + seriesIndex * (barWidth + barGap);
                 const y = baseY - barHeight;
@@ -158,7 +161,7 @@ export function InteractiveBarChart({
                     width={barWidth}
                     height={Math.max(0.8, barHeight)}
                     rx="1"
-                    fill={entry.color}
+                    fill={valueEntry?.color ?? entry.color}
                     tabIndex={0}
                     role="graphics-symbol"
                     aria-label={`${group.label} · ${entry.label}: ${formatValue(value)}`}

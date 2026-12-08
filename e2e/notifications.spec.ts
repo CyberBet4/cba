@@ -5,7 +5,7 @@ import { openWorkspace, setThemeFromAccountMenu } from "./helpers";
 test.describe("Notification centre", () => {
   test.beforeEach(async ({ page }) => {
     await openWorkspace(page, "/overview");
-    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   });
 
   test("shows unread state and mock notification content", async ({ page }) => {
@@ -86,7 +86,7 @@ test.describe("Notification centre", () => {
     await expect(page.getByText("All caught up")).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Notifications" }),
     ).toBeVisible();
@@ -113,7 +113,7 @@ test.describe("Notification centre", () => {
     await expect(
       page.getByRole("heading", { name: "Notifications" }),
     ).toBeVisible();
-    await page.getByRole("heading", { name: "Overview" }).click();
+    await page.getByRole("heading", { name: "Dashboard" }).click();
     await expect(
       page.getByRole("heading", { name: "Notifications" }),
     ).toBeHidden();

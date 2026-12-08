@@ -184,7 +184,7 @@ test.describe("Two-factor verification", () => {
     await verifyOtp(page);
 
     await expect(
-      page.getByRole("heading", { name: "Overview" }),
+      page.getByRole("heading", { name: "Dashboard" }),
     ).toBeVisible();
   });
 });

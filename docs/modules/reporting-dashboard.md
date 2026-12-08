@@ -4,7 +4,7 @@
 
 **Dashboard route:** `/reports`
 
-> Reports exposes three top-level tabs directly below the page heading: **Platform Overview** (`/reports`), **Transaction Reports** (`/reports/transactions`) and **Commission Report** (`/reports/commissions`). The tab control is shared by all three pages and uses the existing underline-tab styling. Platform Overview is the default Reports landing view and is linked first under Reports in the sidebar.
+> Reports exposes four top-level tabs directly below the page heading: **Platform Overview** (`/reports`), **Transaction Reports** (`/reports/transactions`), **Commission Report** (`/reports/commissions`) and **Mobile App Versions** (`/reports/mobile-app-versions`). The tab control is shared by all report pages and uses the existing underline-tab styling. Platform Overview is the default Reports landing view and is linked first under Reports in the sidebar.
 
 ## 1. Reporting categories
 
@@ -18,6 +18,7 @@
 | Products | `/reports/products` |
 | Teller Operations | `/reports/teller-operations` |
 | Commission Report | `/reports/commissions` |
+| Mobile App Versions | `/reports/mobile-app-versions` |
 
 Account categories have detailed activity routes:
 
@@ -46,7 +47,7 @@ The existing four-source Transaction Reports module remains at `/reports/transac
 
 The dashboard includes:
 
-- Shared **Platform Overview / Transaction Reports / Commission Report** tabs immediately below the page heading.
+- Shared **Platform Overview / Transaction Reports / Commission Report / Mobile App Versions** tabs immediately below the page heading.
 - Global reporting-period filter with Today, Yesterday, Last 7 days, Last 30 days, This month and Custom range presets.
 - Last-updated timestamp and a meaningful Refresh action.
 - Four clickable platform cards: Total Transactions, Total Transaction Value, Registered Customers and Total Accounts.
@@ -58,6 +59,7 @@ The dashboard includes:
 - All pie/doughnut widgets use a shared chart-left, legend-right layout on desktop, stacking on narrow screens; this applies to transaction status, customer state, account status, dispute status and the transaction-report status cards.
 - Account snapshot, period-scoped account counts, six-category distribution, active/inactive status visual and opening-channel breakdowns.
 - Commission overview, category contribution, adaptive commission trend and commission-only top/lowest account rankings on the Accounts report.
+- Mobile app version overview, platform distribution, adoption trend, release information and customer app/device list.
 - Product snapshot and type breakdown.
 - Teller operation summaries, distribution and trend.
 
@@ -176,6 +178,20 @@ The `/reports/commissions` route is a consolidated commission reporting experien
 
 Commission remains a distinct measure. The report does not repeat the Phase 3 top/lowest account ranking interface.
 
+### Mobile App Versions
+
+The `/reports/mobile-app-versions` page is a dedicated mobile telemetry report:
+
+- Total app users, latest-version users, outdated users and calculated latest-version adoption.
+- Version distribution by platform and version with latest/outdated/unknown colours and click-to-filter.
+- Android/iOS platform pie chart using the shared chart-left, legend-right layout.
+- Cumulative latest-version adoption trend with exact counts and percentages.
+- Platform-independent Android and iOS release information.
+- Searchable, sortable, paginated customer table linked to `/customers/[customerId]`.
+- Date, platform, version and status filters apply across the overview and table.
+
+The customer profile route displays the **Mobile App & Device Information** section with version, build, platform, device, OS, last seen, last version update and version status. Missing version fields show **Unavailable**; no values are inferred. Transaction failure attribution by app version is not available in the current data model.
+
 ### Products
 
 - Current snapshot only; the global date filter does not apply to product totals.
@@ -193,6 +209,8 @@ Commission remains a distinct measure. The report does not repeat the Phase 3 to
 - Commission rankings use commission only and never balances, transaction volume or transaction value.
 - The dedicated Commission Report keeps commission distinct from transaction value, revenue, fees and profit.
 - Commission channel attribution is shown only for channels with recorded commission; unsupported channels are omitted.
+- Mobile app version adoption is calculated from the illustrative customer/app snapshot; Android and iOS releases are classified independently.
+- App-version failure attribution is not modelled or displayed because the data does not support it.
 - Accounts without recorded commission are excluded from rankings; unsupported rankings are hidden.
 - Category inventory metrics are current snapshots, while transaction activity and commission respect the selected reporting period.
 - Account balances and total account value are not modelled or displayed.
@@ -240,9 +258,9 @@ The adapter is the replacement point for a confirmed reporting service. The UI c
 
 ## 9. Tests
 
-`e2e/reporting-dashboard.spec.ts` covers the shared Reports tabs, dashboard sections, clickable metrics/channels, global date filtering, channel detail and failure analysis, mobile category scoping, non-mobile category unavailability, dispute filter preservation, customer/account/tier pages, the six-category Accounts report and reconciliation, account category drill-downs, category inventory versus period activity, activity trends and type breakdowns, commission overview, commission category and trend charts, commission-only account rankings, ranking category filters, the unsupported-ranking state, the dedicated Commission Report, all-time versus period commission, channel attribution, commission records and empty-period handling, product snapshot, teller operations, dark theme and 320px containment.
+`e2e/reporting-dashboard.spec.ts` covers the shared Reports tabs, dashboard sections, clickable metrics/channels, global date filtering, channel detail and failure analysis, mobile category scoping, non-mobile category unavailability, dispute filter preservation, customer/account/tier pages, the six-category Accounts report and reconciliation, account category drill-downs, category inventory versus period activity, activity trends and type breakdowns, commission overview, commission category and trend charts, commission-only account rankings, ranking category filters, the unsupported-ranking state, the dedicated Commission Report, all-time versus period commission, channel attribution, commission records and empty-period handling, mobile app version KPIs, version and platform charts, adoption trend, version filtering, unknown versions, customer profile navigation and customer app/device fields, product snapshot, teller operations, dark theme and 320px containment.
 
-**122 tests total** across the application.
+**128 tests total** across the application.
 
 ## 10. QA and business definitions needed
 
@@ -259,14 +277,17 @@ The adapter is the replacement point for a confirmed reporting service. The UI c
 11. Confirm historical retention for period comparisons.
 12. Confirm permissions for customer, account, product and dispute reporting.
 13. Confirm the production commission rate, calculation basis, settlement rule and account-level attribution before replacing the illustrative commission fixtures.
+14. Confirm the mobile-to-backend app/device telemetry contract, per-platform release feed, retention and permission rules before using production app-version data.
 
 ## 11. Known limitations
 
 - No operational detail pages exist for disputes, accounts, products, customers or tier requests in the current frontend; record dialogs are reporting-only. Account category activity reports are reporting views, not account-management pages.
 - Commission figures are illustrative fixtures. No confirmed production commission rate, settlement rule or account-level attribution model exists in the prototype.
 - Commission channel attribution currently exists only for the mobile commission-bearing transaction types.
+- Mobile app version/device telemetry and release information are illustrative fixtures; no mobile-to-backend contract exists yet.
+- App-version transaction failure attribution is not modelled and is not displayed.
 - No teller/branch/terminal identifiers exist in the data model.
 - Failure reasons are unavailable.
 - Product configuration is illustrative and not sourced from an existing CBA product screen.
-- The dashboard is not in the sidebar, by explicit scope restriction.
+- Platform Overview is the first Reports sidebar entry; the sidebar hierarchy was otherwise preserved.
 - All data is client-side and illustrative.

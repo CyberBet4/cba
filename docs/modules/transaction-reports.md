@@ -386,7 +386,7 @@ src/features/transaction-reports/
 - `e2e/transaction-reports.spec.ts` — overview reconciliation, hourly activity and selected-hour type drill-down, filters, service separation, financial availability/profit, drill-down, export, validation, sorting, pagination, details, dark theme, 320px.
 - `e2e/source-detail-reports.spec.ts` — four clickable widgets, all source routes, source-scoped supported transaction types, date preservation, service/status filtering, date validation, trend switch, empty state, detail export, dark theme, 320px.
 - `e2e/report-comparisons-failures.spec.ts` — overview/detail comparison formulas, date adaptation, zero baseline, failure metrics/rates, response codes, failure-by-type availability, failure trend channel tooltips and modes, overview failure summary.
-- **122 tests total** across the application.
+- **128 tests total** across the application.
 
 ## 14. QA questions and assumptions
 

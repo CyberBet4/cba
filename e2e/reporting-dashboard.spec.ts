@@ -33,6 +33,14 @@ async function openCommissionReport(page: Page) {
   await expect(page.getByTestId("commission-report-total")).toBeVisible();
 }
 
+async function openMobileAppVersions(page: Page) {
+  await openWorkspace(page, "/reports/mobile-app-versions");
+  await expect(page.getByTestId("mobile-app-versions-report")).toBeVisible({
+    timeout: 10000,
+  });
+  await expect(page.getByTestId("mobile-app-total-users")).toBeVisible();
+}
+
 test.describe("Central reporting dashboard", () => {
   test("reports section tabs expose all reporting sections", async ({
     page,
@@ -83,6 +91,16 @@ test.describe("Central reporting dashboard", () => {
       "data-active",
       "false",
     );
+
+    await expect(
+      page.getByTestId("reports-tab-mobile-app-versions"),
+    ).toBeVisible();
+    await page.getByTestId("reports-tab-mobile-app-versions").click();
+    await expect(page).toHaveURL(/\/reports\/mobile-app-versions$/);
+    await expect(page.getByTestId("mobile-app-versions-report")).toBeVisible();
+    await expect(
+      page.getByTestId("reports-tab-mobile-app-versions"),
+    ).toHaveAttribute("data-active", "true");
 
     await page.getByTestId("reports-tab-overview").click();
     await expect(page).toHaveURL(/\/reports$/);
@@ -1001,6 +1019,201 @@ test.describe("Central reporting dashboard", () => {
     }
   });
 
+  test("mobile app versions overview reconciles, filters and opens profiles", async ({
+    page,
+  }) => {
+    await openMobileAppVersions(page);
+
+    const total = Number(
+      await page
+        .getByTestId("mobile-app-total-users")
+        .getAttribute("data-value"),
+    );
+    const latest = Number(
+      await page
+        .getByTestId("mobile-app-latest-users")
+        .getAttribute("data-value"),
+    );
+    const outdated = Number(
+      await page
+        .getByTestId("mobile-app-outdated-users")
+        .getAttribute("data-value"),
+    );
+    const adoption = Number(
+      await page.getByTestId("mobile-app-adoption").getAttribute("data-value"),
+    );
+    expect(total).toBeGreaterThan(0);
+    expect(latest).toBeGreaterThan(0);
+    expect(latest + outdated).toBeLessThanOrEqual(total);
+    expect(adoption).toBeCloseTo((latest / total) * 100, 1);
+
+    await expect(page.getByTestId("mobile-app-release-android")).toContainText(
+      "2.4.0",
+    );
+    await expect(page.getByTestId("mobile-app-release-ios")).toContainText(
+      "2.4.1",
+    );
+
+    await page.getByLabel("Version status", { exact: true }).selectOption(
+      "outdated",
+    );
+    await expect(page.getByTestId("mobile-app-total-users")).toHaveAttribute(
+      "data-value",
+      String(outdated),
+    );
+    await expect(page.getByTestId("mobile-app-latest-users")).toHaveAttribute(
+      "data-value",
+      "0",
+    );
+    await expect(page.getByTestId("mobile-app-adoption")).toHaveAttribute(
+      "data-value",
+      "0.00",
+    );
+    await page.getByRole("button", { name: "Reset filters" }).click();
+    await expect(page.getByTestId("mobile-app-total-users")).toHaveAttribute(
+      "data-value",
+      String(total),
+    );
+
+    const androidLatestBar = page.getByTestId(
+      "mobile-app-version-chart-bar-android:2.4.0-users",
+    );
+    await expect(androidLatestBar).toBeVisible();
+    await androidLatestBar.hover();
+    await expect(page.getByRole("tooltip")).toContainText("users");
+    await expect(page.getByRole("tooltip")).toContainText("%");
+    await expect(page.getByRole("tooltip")).toContainText("Latest");
+
+    const platformPie = page.getByTestId("mobile-app-platform-chart-pie");
+    await expect(platformPie).toBeVisible();
+    await expect(
+      page.getByTestId("mobile-app-platform-chart-android"),
+    ).toContainText("%");
+    await expect(
+      page.getByTestId("mobile-app-platform-chart-ios"),
+    ).toContainText("%");
+    await platformPie.hover({ position: { x: 90, y: 40 } });
+    await expect(page.getByRole("tooltip")).toContainText("users");
+    await expect(page.getByRole("tooltip")).toContainText("%");
+
+    const trendBars = page.locator(
+      '[data-testid^="mobile-app-adoption-trend-bar-"]',
+    );
+    expect(await trendBars.count()).toBeGreaterThan(0);
+    const trendIndex = await trendBars.evaluateAll((bars) =>
+      bars.findIndex((bar) => Number(bar.getAttribute("data-value")) > 0),
+    );
+    expect(trendIndex).toBeGreaterThanOrEqual(0);
+    await trendBars.nth(trendIndex).hover();
+    await expect(page.getByRole("tooltip")).toContainText("adoption");
+
+    const rows = page.locator('[data-testid="mobile-app-customer-row"]');
+    expect(await rows.count()).toBeGreaterThan(0);
+    await expect(rows.first()).toContainText("•••");
+
+    await androidLatestBar.click();
+    await expect(page.getByLabel("Platform", { exact: true })).toHaveValue(
+      "android",
+    );
+    await expect(page.getByLabel("App version", { exact: true })).toHaveValue(
+      "2.4.0",
+    );
+    await expect(page.getByTestId("mobile-app-selected-version")).toContainText(
+      "not available",
+    );
+    await expect(
+      page.getByTestId("mobile-app-selected-version-adoption"),
+    ).toContainText("%");
+
+    const filteredRows = page.locator(
+      '[data-testid="mobile-app-customer-row"]',
+    );
+    expect(await filteredRows.count()).toBeGreaterThan(0);
+    for (let index = 0; index < (await filteredRows.count()); index += 1) {
+      await expect(filteredRows.nth(index)).toHaveAttribute(
+        "data-platform",
+        "android",
+      );
+      await expect(filteredRows.nth(index)).toHaveAttribute(
+        "data-version",
+        "2.4.0",
+      );
+    }
+
+    const customerId = await filteredRows
+      .first()
+      .getAttribute("data-customer-id");
+    expect(customerId).toBeTruthy();
+    await page.getByLabel("Search customers").fill(customerId!);
+    await expect(
+      page.locator('[data-testid="mobile-app-customer-row"]'),
+    ).toHaveCount(1);
+
+    await page
+      .locator('[data-testid="mobile-app-customer-row"]')
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/customers\/cus_\d+/);
+    await expect(page.getByTestId("customer-profile")).toBeVisible();
+    await expect(page.getByTestId("customer-mobile-app-info")).toContainText(
+      "Mobile App & Device Information",
+    );
+    await expect(page.getByTestId("customer-mobile-app-info")).toContainText(
+      "App version",
+    );
+    await expect(page.getByTestId("customer-mobile-app-info")).toContainText(
+      "2.4.0",
+    );
+
+    await page
+      .getByRole("link", { name: /Back to Mobile App Versions/ })
+      .click();
+    await expect(page).toHaveURL(/\/reports\/mobile-app-versions/);
+
+    await page.getByLabel("Date range").selectOption("last7");
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect
+      .poll(async () =>
+        Number(
+          await page
+            .getByTestId("mobile-app-total-users")
+            .getAttribute("data-value"),
+        ),
+      )
+      .toBeLessThan(total);
+  });
+
+  test("unknown mobile app versions are shown without inferred values", async ({
+    page,
+  }) => {
+    await openMobileAppVersions(page);
+
+    await page.getByLabel("App version", { exact: true }).selectOption(
+      "unknown",
+    );
+    await expect(page.getByTestId("mobile-app-selected-version")).toContainText(
+      "Unknown",
+    );
+    const rows = page.locator('[data-testid="mobile-app-customer-row"]');
+    expect(await rows.count()).toBeGreaterThan(0);
+    for (let index = 0; index < (await rows.count()); index += 1) {
+      await expect(rows.nth(index)).toHaveAttribute("data-version", "unknown");
+      await expect(rows.nth(index)).toHaveAttribute("data-status", "unknown");
+    }
+
+    await rows.first().click();
+    await expect(page.getByTestId("customer-profile")).toBeVisible();
+    await expect(page.getByTestId("customer-mobile-app-info")).toContainText(
+      "App version",
+    );
+    await expect(page.getByTestId("customer-mobile-app-info")).toContainText(
+      "Unavailable",
+    );
+    await expect(page.getByTestId("customer-mobile-app-info")).toContainText(
+      "Unknown",
+    );
+  });
+
   test("products are a current snapshot with configuration fields", async ({
     page,
   }) => {
@@ -1119,6 +1332,28 @@ test.describe("Reporting responsive and theme behaviour", () => {
     ).toBeVisible();
     await expect(page.getByTestId("commission-report-trend-card")).toBeVisible();
     await expect(page.getByTestId("commission-records")).toBeVisible();
+  });
+
+  test("mobile app versions report stays inside a 320px viewport", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await openMobileAppVersions(page);
+
+    const hasOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    expect(hasOverflow).toBe(false);
+    await expect(
+      page.getByTestId("mobile-app-version-chart-card"),
+    ).toBeVisible();
+    await expect(page.getByTestId("mobile-app-platform-chart")).toBeVisible();
+    await expect(
+      page.getByTestId("mobile-app-adoption-trend-card"),
+    ).toBeVisible();
+    await expect(page.getByTestId("mobile-app-customer-table")).toBeVisible();
   });
 
   test("dashboard stays inside a 320px viewport", async ({ page }) => {

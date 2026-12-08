@@ -38,18 +38,18 @@ export function ReportingMetricCard({
       data-testid={testId}
       data-value={dataValue}
     >
-      <CardContent className={compact ? "p-3.5" : "p-4"}>
+      <CardContent className={compact ? "p-3.5 sm:p-3.5" : "p-4 sm:p-4"}>
         <div className="flex items-start justify-between gap-2">
-          <p className="text-[10px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
+          <p className="min-w-0 text-[10px] font-medium tracking-[0.06em] text-muted-foreground uppercase break-words">
             {title}
           </p>
-          <span className="flex size-7 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
             <Icon className="size-3.5" aria-hidden="true" />
           </span>
         </div>
         <p
           className={cn(
-            "mt-2 font-semibold tracking-[-0.02em] tabular-nums",
+            "mt-2 font-semibold tracking-[-0.02em] tabular-nums break-words",
             unavailable
               ? "text-[13px] text-muted-foreground"
               : compact
@@ -60,8 +60,8 @@ export function ReportingMetricCard({
         >
           {value}
         </p>
-        <div className="mt-1 flex items-end justify-between gap-2">
-          <p className="text-[10px] leading-4 text-muted-foreground">
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
+          <p className="min-w-0 text-[10px] leading-4 text-muted-foreground">
             {support}
           </p>
           {badge ?? null}

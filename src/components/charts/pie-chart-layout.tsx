@@ -24,7 +24,7 @@ export function PieChartLayout({
   return (
     <div
       className={cn(
-        "flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-6",
+        "flex flex-col items-center gap-5 xl:flex-row xl:items-center xl:gap-6",
         className,
       )}
       data-testid={testId}

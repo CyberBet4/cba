@@ -46,7 +46,7 @@ The sidebar is grouped for this prototype without renaming or removing observed 
 
 | Route | Status |
 | --- | --- |
-| `/reports` | Platform Overview reporting dashboard and default Reports landing view. Reachable from the shared **Platform Overview** tab on `/reports`, `/reports/transactions` and `/reports/commissions`, and linked first under Reports in the sidebar. |
+| `/reports` | Platform Overview reporting dashboard and default Reports landing view. Reachable from the shared **Platform Overview** tab on `/reports`, `/reports/transactions`, `/reports/commissions` and `/reports/mobile-app-versions`, and linked first under Reports in the sidebar. |
 | `/reports/transactions` | Transaction Reports tab and secondary Reports sidebar link. |
 | `/reports/transactions/overview` | Five-channel transaction overview. |
 | `/reports/transactions/channels/[channel]` | Mobile, POS, API/BaaS, USSD and Teller channel reports. |
@@ -56,6 +56,8 @@ The sidebar is grouped for this prototype without renaming or removing observed 
 | `/reports/accounts` | Account reporting. |
 | `/reports/accounts/[category]` | Detailed account category activity reports for the six existing categories. |
 | `/reports/commissions` | Dedicated commission reporting across categories, channels, trends and records. |
+| `/reports/mobile-app-versions` | Mobile app version, platform adoption, release and customer-device reporting. |
+| `/customers/[customerId]` | Reporting-focused customer profile containing mobile app/device information. |
 | `/reports/products` | Product reporting snapshot. |
 | `/reports/teller-operations` | Teller operation breakdown. |
 | `/reports/transactions/baas` | Source detail route; opened from the BaaS overview widget, not a sidebar item. |
@@ -128,7 +130,7 @@ All other module pages are structural foundations:
 
 Transaction Reports is the exception: it is a functional, labelled prototype with illustrative transactions, analytics, filters, four source widgets and source detail routes. It does not connect to CBA systems, and its access rules remain unconfirmed. See [modules/transaction-reports.md](modules/transaction-reports.md).
 
-The overview contains navigation shortcuts and a welcome area only. It intentionally contains no transaction volumes, balances, customer counts, performance metrics, risk indicators, or charts.
+The dashboard is the executive management cockpit. It summarises platform KPIs, transaction performance, channel performance, customer/account inventory, dispute resolution and mobile app adoption. Detailed analytics remain in the dedicated Reports tabs.
 
 ## 8. Mock profile data
 

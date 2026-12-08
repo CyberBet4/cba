@@ -61,6 +61,12 @@ export function maskAccount(accountNumber: string) {
   return `${accountNumber.slice(0, 3)}••••${accountNumber.slice(-3)}`;
 }
 
+export function maskPhone(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 10) return phone;
+  return `+${digits.slice(0, 3)} ${digits.slice(3, 6)} ••• ${digits.slice(-4)}`;
+}
+
 export function toDateInputValue(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");

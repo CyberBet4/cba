@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+
 import { InteractivePieChart } from "@/components/charts/interactive-pie-chart";
 import { PieChartLayout } from "@/components/charts/pie-chart-layout";
 import {
@@ -22,6 +25,7 @@ export function ReportingStatusBreakdown({
   description = "Confirmed status distribution for the filtered transactions.",
   testId = "reporting-status-breakdown",
   variant = "bar",
+  href,
 }: {
   distribution: {
     successful: number;
@@ -33,6 +37,7 @@ export function ReportingStatusBreakdown({
   description?: string;
   testId?: string;
   variant?: "bar" | "pie";
+  href?: string;
 }) {
   const legend = (
     <ul className={cn("space-y-1", variant === "bar" && "mt-4")}>
@@ -64,8 +69,21 @@ export function ReportingStatusBreakdown({
   return (
     <Card data-testid={testId} className="flex h-full flex-col">
       <CardHeader className="pb-3">
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <CardTitle>{title}</CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </div>
+          {href ? (
+            <Link
+              href={href}
+              className="inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-foreground"
+            >
+              View report
+              <ArrowRight className="size-3" aria-hidden="true" />
+            </Link>
+          ) : null}
+        </div>
       </CardHeader>
       <CardContent className="flex flex-1 items-center">
         {distribution.total === 0 ? (
