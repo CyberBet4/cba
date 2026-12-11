@@ -61,7 +61,13 @@ export const navigationSections: NavSection[] = [
         id: "customer-management",
         label: "Customer Management",
         icon: Users,
-        children: [{ label: "Customers", href: "/customers" }],
+        children: [
+          { label: "Customers", href: "/customers" },
+          {
+            label: "Tier Upgrade Requests",
+            href: "/customers/tier-upgrade-requests",
+          },
+        ],
       },
       {
         type: "group",
@@ -151,6 +157,15 @@ export const routeMeta: Record<string, RouteMeta> = {
     parent: "Customer Management",
     icon: Users,
     accessPending: true,
+  },
+  "/customers/tier-upgrade-requests": {
+    title: "Tier Upgrade Requests",
+    description:
+      "Review tier upgrade requests and their supporting documents with independent document-level decisions.",
+    section: "Operations",
+    parent: "Customer Management",
+    parentHref: "/customers",
+    icon: Users,
   },
   "/devices": {
     title: "Devices",
