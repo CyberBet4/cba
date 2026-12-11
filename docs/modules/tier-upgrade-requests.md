@@ -59,7 +59,7 @@ Key rules:
 Each document card shows the document name, required/optional marker, current file name, preview thumbnail, upload date, file type, current review status, and the reviewer/decision timestamp where applicable.
 
 - **View Full** opens an illustrative document preview with zoom controls. The original file is not stored in the prototype.
-- **Accept Document** records an accepted decision on the current submission and appends a history event.
+- **Accept Document** opens an **Approve Document?** confirmation dialog. The administrator must tick *"I confirm that I have reviewed this document and verified that it is correct."* before **Confirm Approval** becomes enabled. Cancelling leaves the document unchanged; confirming marks the current submission accepted, records the reviewer and timestamp, and shows a success toast.
 - **Reject Document** opens a rejection dialog that requires one of ten predefined reasons; `Other` additionally requires an explanation.
 - Rejecting one or more documents never declines the request. The request remains pending and approval stays blocked.
 - Approved and declined requests are read-only: no accept, reject or re-approval actions are rendered.
@@ -181,6 +181,7 @@ The prototype intentionally does not pretend to persist anything. To make this o
 - Absence of bulk selection and bulk rejection controls.
 - Listing pagination and row actions.
 - Independent document rejection leaving the request pending.
+- Document approval confirmation: disabled confirm until checked, cancel preserves status, confirm records the decision.
 - Required explanation for `Other`.
 - Approval gating and successful approval.
 - Read-only approved requests with preserved review history.

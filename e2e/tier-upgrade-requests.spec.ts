@@ -14,6 +14,14 @@ async function openRequest(page: Page, requestId: string) {
   await expect(page.getByTestId("tier-request-sidebar")).toBeVisible();
 }
 
+async function confirmDocumentApproval(page: Page) {
+  const dialog = page.getByTestId("approve-document-dialog");
+  await expect(dialog).toBeVisible();
+  await page.getByTestId("approve-document-confirmation").click();
+  await page.getByTestId("confirm-document-approval").click();
+  await expect(dialog).toHaveCount(0);
+}
+
 test.describe("Tier upgrade request document review", () => {
   test("lists requests with summary cards, tabs and filters", async ({
     page,
@@ -109,6 +117,7 @@ test.describe("Tier upgrade request document review", () => {
     await expect(page.getByText("Overall approval is blocked")).toBeVisible();
 
     await page.getByTestId("accept-document-proof-of-address").click();
+    await confirmDocumentApproval(page);
     await expect(page.getByTestId("tier-document-proof-of-address")).toHaveAttribute(
       "data-document-status",
       "accepted",
@@ -122,6 +131,44 @@ test.describe("Tier upgrade request document review", () => {
     await expect(page.getByText("This request is approved and read-only.")).toBeVisible();
     await expect(page.getByTestId("approve-request-button")).toHaveCount(0);
     await expect(page.getByTestId("decline-request-button")).toHaveCount(0);
+  });
+
+  test("document approval requires explicit confirmation", async ({ page }) => {
+    await openTierRequests(page);
+    await openRequest(page, "tier_req_001");
+
+    const card = page.getByTestId("tier-document-proof-of-address");
+    await page.getByTestId("accept-document-proof-of-address").click();
+
+    const dialog = page.getByTestId("approve-document-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole("heading", { name: "Approve Document?" }),
+    ).toBeVisible();
+    await expect(dialog).toContainText(
+      "Have you reviewed this document and confirmed that the information provided is correct?",
+    );
+    await expect(dialog).toContainText(
+      "I confirm that I have reviewed this document and verified that it is correct.",
+    );
+
+    const confirm = page.getByTestId("confirm-document-approval");
+    await expect(confirm).toBeDisabled();
+
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(card).toHaveAttribute("data-document-status", "pending");
+
+    await page.getByTestId("accept-document-proof-of-address").click();
+    await page.getByTestId("approve-document-confirmation").click();
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+
+    await expect(card).toHaveAttribute("data-document-status", "accepted");
+    await expect(card).toContainText("Demo Operator");
+    await expect(page.getByTestId("tier-review-toast")).toContainText(
+      "Document accepted.",
+    );
   });
 
   test("approved requests remain inspectable and read-only", async ({ page }) => {

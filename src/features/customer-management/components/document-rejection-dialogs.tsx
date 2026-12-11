@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -131,6 +132,66 @@ export function RejectDocumentDialog({
           </Button>
           <Button type="button" variant="destructive" onClick={submit}>
             Send Rejection
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ApproveDocumentDialog({
+  document,
+  onCancel,
+  onConfirm,
+}: {
+  document: TierRequestDocument;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const [confirmed, setConfirmed] = useState(false);
+
+  return (
+    <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
+      <DialogContent data-testid="approve-document-dialog">
+        <DialogTitle>Approve Document?</DialogTitle>
+        <DialogDescription>
+          Have you reviewed this document and confirmed that the information
+          provided is correct?
+        </DialogDescription>
+
+        <div className="mt-4 rounded-lg border border-border bg-surface-sunken px-3 py-2.5">
+          <p className="text-[9px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
+            Document
+          </p>
+          <p className="mt-1 text-[12px] font-medium text-foreground">
+            {document.name}
+          </p>
+        </div>
+
+        <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-3">
+          <Checkbox
+            checked={confirmed}
+            onCheckedChange={(checked) => setConfirmed(checked === true)}
+            data-testid="approve-document-confirmation"
+            className="mt-0.5"
+          />
+          <span className="text-[11px] leading-5 text-foreground">
+            I confirm that I have reviewed this document and verified that it
+            is correct.
+          </span>
+        </label>
+
+        <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
+          <Button type="button" variant="secondary" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            onClick={onConfirm}
+            disabled={!confirmed}
+            data-testid="confirm-document-approval"
+          >
+            Confirm Approval
           </Button>
         </div>
       </DialogContent>

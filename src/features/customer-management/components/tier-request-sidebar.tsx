@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { DocumentReviewCard } from "@/features/customer-management/components/document-review-card";
 import {
+  ApproveDocumentDialog,
   DeclineRequestDialog,
   RejectDocumentDialog,
 } from "@/features/customer-management/components/document-rejection-dialogs";
@@ -81,6 +82,8 @@ export function TierRequestSidebar({
   onDecline: (feedback: string) => void;
 }) {
   const [previewDocument, setPreviewDocument] =
+    useState<TierRequestDocument | null>(null);
+  const [approveDocument, setApproveDocument] =
     useState<TierRequestDocument | null>(null);
   const [rejectDocument, setRejectDocument] =
     useState<TierRequestDocument | null>(null);
@@ -233,7 +236,7 @@ export function TierRequestSidebar({
                     key={document.id}
                     document={document}
                     requestStatus={request.status}
-                    onAccept={() => onAcceptDocument(document.id)}
+                    onAccept={() => setApproveDocument(document)}
                     onReject={() => setRejectDocument(document)}
                     onPreview={() => setPreviewDocument(document)}
                   />
@@ -297,6 +300,18 @@ export function TierRequestSidebar({
             }
             documentName={previewDocument.name}
             submission={currentSubmission(previewDocument)}
+          />
+        ) : null}
+
+        {approveDocument ? (
+          <ApproveDocumentDialog
+            key={approveDocument.id}
+            document={approveDocument}
+            onCancel={() => setApproveDocument(null)}
+            onConfirm={() => {
+              onAcceptDocument(approveDocument.id);
+              setApproveDocument(null);
+            }}
           />
         ) : null}
 
