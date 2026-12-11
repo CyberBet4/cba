@@ -10,6 +10,18 @@ export type DocumentFileType = "image" | "pdf";
 
 export type CustomerKind = "customer" | "partner";
 
+/** Established CBA submission channels. */
+export type SubmissionChannelId =
+  | "mobile-banking"
+  | "api-baas"
+  | "teller"
+  | "ussd"
+  | "pos"
+  | "physical-bank";
+
+/** Account classification recorded against the request. */
+export type AccountTypeId = "personal" | "business";
+
 export interface DocumentReviewEvent {
   id: string;
   status: DocumentReviewStatus | "uploaded";
@@ -49,11 +61,13 @@ export interface TierUpgradeRequest {
   mobileNumber: string;
   customerKind: CustomerKind;
   partnerName?: string;
-  currentTier: number;
+  currentTier?: number;
   requestedTier: number;
   status: TierRequestStatus;
   submittedAt: string;
-  channel: string;
+  channel: SubmissionChannelId;
+  /** Undefined when the account classification is not recorded. */
+  accountType?: AccountTypeId;
   accountNumber?: string;
   documents: TierRequestDocument[];
   reviewedAt?: string;

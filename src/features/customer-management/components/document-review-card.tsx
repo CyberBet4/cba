@@ -12,7 +12,6 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { DocumentStatusBadge } from "@/features/customer-management/components/status-badges";
 import { DocumentPagePreview } from "@/features/customer-management/components/document-preview";
 import {
@@ -32,16 +31,12 @@ import { cn } from "@/lib/utils";
 export function DocumentReviewCard({
   document,
   requestStatus,
-  selected,
-  onSelect,
   onAccept,
   onReject,
   onPreview,
 }: {
   document: TierRequestDocument;
   requestStatus: TierRequestStatus;
-  selected: boolean;
-  onSelect: (checked: boolean) => void;
   onAccept: () => void;
   onReject: () => void;
   onPreview: () => void;
@@ -61,15 +56,6 @@ export function DocumentReviewCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2">
-          {reviewable ? (
-            <Checkbox
-              checked={selected}
-              onCheckedChange={(checked) => onSelect(checked === true)}
-              aria-label={`Select ${document.name}`}
-              data-testid={`select-document-${slug}`}
-              className="mt-0.5"
-            />
-          ) : null}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <p className="text-[11px] font-semibold text-foreground">

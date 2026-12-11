@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -14,12 +14,14 @@ import {
 } from "@/components/ui/dialog";
 import { DocumentReviewCard } from "@/features/customer-management/components/document-review-card";
 import {
-  BulkRejectDocumentsDialog,
   DeclineRequestDialog,
   RejectDocumentDialog,
 } from "@/features/customer-management/components/document-rejection-dialogs";
 import { DocumentPreviewDialog } from "@/features/customer-management/components/document-preview";
+import { TierJourney } from "@/features/customer-management/components/tier-journey";
 import {
+  AccountTypeBadge,
+  ChannelBadge,
   RequestStatusBadge,
 } from "@/features/customer-management/components/status-badges";
 import {
@@ -27,27 +29,34 @@ import {
   canApproveRequest,
   currentSubmission,
   documentStatusLabel,
-  reviewableDocuments,
-  tierLabel,
 } from "@/features/customer-management/lib/tier-requests";
 import type {
   TierRequestDocument,
   TierUpgradeRequest,
 } from "@/features/customer-management/types";
-import {
-  formatDate,
-  formatDateTime,
-} from "@/features/reporting/lib/format";
+import { formatDate, formatDateTime } from "@/features/reporting/lib/format";
 
-function InfoItem({ label, value }: { label: string; value: string }) {
+function InfoItem({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
   return (
     <div>
       <p className="text-[9px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
         {label}
       </p>
-      <p className="mt-0.5 text-[11px] break-words text-foreground">{value}</p>
+      <div className="mt-1 text-[11px] break-words text-foreground">
+        {children}
+      </div>
     </div>
   );
+}
+
+function InfoValue({ value }: { value: string }) {
+  return <p className="text-[11px] break-words text-foreground">{value}</p>;
 }
 
 export function TierRequestSidebar({
@@ -56,7 +65,6 @@ export function TierRequestSidebar({
   onClose,
   onAcceptDocument,
   onRejectDocument,
-  onRejectDocuments,
   onApprove,
   onDecline,
 }: {
@@ -69,45 +77,18 @@ export function TierRequestSidebar({
     reason: string,
     feedback: string,
   ) => void;
-  onRejectDocuments: (
-    decisions: Array<{ documentId: string; reason: string; feedback: string }>,
-  ) => void;
   onApprove: () => void;
   onDecline: (feedback: string) => void;
 }) {
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [previewDocument, setPreviewDocument] =
     useState<TierRequestDocument | null>(null);
   const [rejectDocument, setRejectDocument] =
     useState<TierRequestDocument | null>(null);
-  const [bulkOpen, setBulkOpen] = useState(false);
   const [declineOpen, setDeclineOpen] = useState(false);
 
-  const reviewable = useMemo(
-    () => reviewableDocuments(request),
-    [request],
-  );
   const blockers = useMemo(() => approvalBlockers(request), [request]);
-  const allSelected =
-    reviewable.length > 0 &&
-    reviewable.every((document) => selectedIds.includes(document.id));
-  const selectedDocuments = request.documents.filter((document) =>
-    selectedIds.includes(document.id),
-  );
   const approvalAllowed = canApproveRequest(request);
   const readOnly = request.status !== "pending";
-
-  function toggleSelection(documentId: string, selected: boolean) {
-    setSelectedIds((current) =>
-      selected
-        ? [...new Set([...current, documentId])]
-        : current.filter((id) => id !== documentId),
-    );
-  }
-
-  function toggleAll() {
-    setSelectedIds(allSelected ? [] : reviewable.map((document) => document.id));
-  }
 
   const currentDocumentForRejection = rejectDocument
     ? currentSubmission(rejectDocument)
@@ -145,40 +126,46 @@ export function TierRequestSidebar({
                 Customer and request information
               </h2>
               <dl className="mt-2 grid gap-3 sm:grid-cols-2">
-                <InfoItem label="Mobile number" value={request.mobileNumber} />
-                <InfoItem
-                  label="Current tier"
-                  value={tierLabel(request.currentTier)}
-                />
-                <InfoItem
-                  label="Requested tier"
-                  value={tierLabel(request.requestedTier)}
-                />
-                <InfoItem
-                  label="Submission date"
-                  value={formatDateTime(request.submittedAt)}
-                />
-                <InfoItem label="Channel" value={request.channel} />
-                <InfoItem
-                  label="Account number"
-                  value={request.accountNumber ?? "Not applicable"}
-                />
+                <InfoItem label="Mobile number">
+                  <InfoValue value={request.mobileNumber} />
+                </InfoItem>
+                <InfoItem label="Account type">
+                  <AccountTypeBadge accountType={request.accountType} />
+                </InfoItem>
+                <InfoItem label="Tier upgrade">
+                  <TierJourney
+                    currentTier={request.currentTier}
+                    requestedTier={request.requestedTier}
+                    size="large"
+                  />
+                </InfoItem>
+                <InfoItem label="Submission date">
+                  <InfoValue value={formatDateTime(request.submittedAt)} />
+                </InfoItem>
+                <InfoItem label="Channel">
+                  <ChannelBadge channel={request.channel} />
+                </InfoItem>
+                <InfoItem label="Account number">
+                  <InfoValue value={request.accountNumber ?? "Not applicable"} />
+                </InfoItem>
                 {request.partnerName ? (
-                  <InfoItem label="Partner" value={request.partnerName} />
+                  <InfoItem label="Partner">
+                    <InfoValue value={request.partnerName} />
+                  </InfoItem>
                 ) : null}
                 {request.reviewedAt ? (
-                  <InfoItem
-                    label="Request decision"
-                    value={`${formatDate(request.reviewedAt)}${
-                      request.reviewedBy ? ` · ${request.reviewedBy}` : ""
-                    }`}
-                  />
+                  <InfoItem label="Request decision">
+                    <InfoValue
+                      value={`${formatDate(request.reviewedAt)}${
+                        request.reviewedBy ? ` · ${request.reviewedBy}` : ""
+                      }`}
+                    />
+                  </InfoItem>
                 ) : null}
                 {request.decisionNote ? (
-                  <InfoItem
-                    label="Decision note"
-                    value={request.decisionNote}
-                  />
+                  <InfoItem label="Decision note">
+                    <InfoValue value={request.decisionNote} />
+                  </InfoItem>
                 ) : null}
               </dl>
             </section>
@@ -196,7 +183,7 @@ export function TierRequestSidebar({
                     Uploaded documents
                   </h2>
                   <p className="mt-0.5 text-[10px] text-muted-foreground">
-                    Review each document independently. A document rejection
+                    Review each document individually. A document rejection
                     does not decline the request.
                   </p>
                 </div>
@@ -205,48 +192,6 @@ export function TierRequestSidebar({
                   {request.documents.length === 1 ? "" : "s"}
                 </Badge>
               </div>
-
-              {!readOnly && reviewable.length > 0 ? (
-                <div className="mt-3 rounded-lg border border-border bg-surface-sunken px-3 py-2.5">
-                  <label className="flex items-center gap-2 text-[10px] font-medium text-foreground">
-                    <Checkbox
-                      checked={allSelected}
-                      onCheckedChange={toggleAll}
-                      aria-label="Select all reviewable documents"
-                      data-testid="select-all-documents"
-                    />
-                    Select all reviewable documents
-                  </label>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10px] text-muted-foreground">
-                      {selectedIds.length} document
-                      {selectedIds.length === 1 ? "" : "s"} selected
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {selectedIds.length > 0 ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setSelectedIds([])}
-                        >
-                          Clear selected
-                        </Button>
-                      ) : null}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="destructive"
-                        disabled={selectedIds.length === 0}
-                        onClick={() => setBulkOpen(true)}
-                        data-testid="bulk-reject-button"
-                      >
-                        Reject Selected Documents
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
 
               {!readOnly && blockers.length > 0 ? (
                 <div className="mt-3 flex items-start gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2.5 text-warning">
@@ -288,10 +233,6 @@ export function TierRequestSidebar({
                     key={document.id}
                     document={document}
                     requestStatus={request.status}
-                    selected={selectedIds.includes(document.id)}
-                    onSelect={(checked) =>
-                      toggleSelection(document.id, checked)
-                    }
                     onAccept={() => onAcceptDocument(document.id)}
                     onReject={() => setRejectDocument(document)}
                     onPreview={() => setPreviewDocument(document)}
@@ -351,7 +292,9 @@ export function TierRequestSidebar({
         {previewDocument ? (
           <DocumentPreviewDialog
             open
-            onOpenChange={(open) => (!open ? setPreviewDocument(null) : undefined)}
+            onOpenChange={(open) =>
+              !open ? setPreviewDocument(null) : undefined
+            }
             documentName={previewDocument.name}
             submission={currentSubmission(previewDocument)}
           />
@@ -365,19 +308,6 @@ export function TierRequestSidebar({
             onSubmit={(reason, feedback) => {
               onRejectDocument(rejectDocument.id, reason, feedback);
               setRejectDocument(null);
-            }}
-          />
-        ) : null}
-
-        {bulkOpen ? (
-          <BulkRejectDocumentsDialog
-            key={selectedIds.join("-")}
-            documents={selectedDocuments}
-            onCancel={() => setBulkOpen(false)}
-            onSubmit={(decisions) => {
-              onRejectDocuments(decisions);
-              setBulkOpen(false);
-              setSelectedIds([]);
             }}
           />
         ) : null}

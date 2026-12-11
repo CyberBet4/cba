@@ -19,13 +19,6 @@ export function isReviewable(submission: DocumentSubmission) {
   );
 }
 
-export function reviewableDocuments(request: TierUpgradeRequest) {
-  if (request.status !== "pending") return [];
-  return request.documents.filter((document) =>
-    isReviewable(currentSubmission(document)),
-  );
-}
-
 export function approvalBlockers(request: TierUpgradeRequest) {
   return request.documents.filter(
     (document) => currentSubmission(document).reviewStatus !== "accepted",
@@ -49,6 +42,20 @@ export function documentStatusLabel(value: DocumentSubmission["reviewStatus"]) {
   if (value === "accepted") return "Accepted";
   if (value === "rejected") return "Rejected";
   return "Resubmitted";
+}
+
+/** Platform-wide customer tier range. */
+export const TIER_MIN = 1;
+export const TIER_MAX = 5;
+export const CUSTOMER_TIERS = [1, 2, 3, 4, 5] as const;
+
+export function isValidTier(tier: number | undefined): tier is number {
+  return (
+    typeof tier === "number" &&
+    Number.isInteger(tier) &&
+    tier >= TIER_MIN &&
+    tier <= TIER_MAX
+  );
 }
 
 export function tierLabel(tier: number) {

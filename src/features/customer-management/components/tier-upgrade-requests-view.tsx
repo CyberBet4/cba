@@ -32,11 +32,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TierJourney } from "@/features/customer-management/components/tier-journey";
 import { TierRequestSidebar } from "@/features/customer-management/components/tier-request-sidebar";
 import {
+  AccountTypeBadge,
+  ChannelBadge,
   RequestStatusBadge,
 } from "@/features/customer-management/components/status-badges";
 import {
+  CUSTOMER_TIERS,
   canApproveRequest,
   tierLabel,
 } from "@/features/customer-management/lib/tier-requests";
@@ -145,14 +149,6 @@ export function TierUpgradeRequestsView() {
     [requests],
   );
 
-  const tierOptions = useMemo(
-    () =>
-      [...new Set(requests.map((request) => request.requestedTier))].sort(
-        (left, right) => left - right,
-      ),
-    [requests],
-  );
-
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return requests
@@ -248,35 +244,6 @@ export function TierUpgradeRequestsView() {
       ],
     }));
     notify("Document rejection sent. The overall request remains pending.");
-  }
-
-  function rejectDocuments(
-    requestId: string,
-    decisions: Array<{ documentId: string; reason: string; feedback: string }>,
-  ) {
-    const reviewedAt = new Date().toISOString();
-    for (const decision of decisions) {
-      updateCurrentSubmission(requestId, decision.documentId, (submission) => ({
-        ...submission,
-        reviewStatus: "rejected",
-        rejectionReason: decision.reason,
-        rejectionFeedback: decision.feedback || undefined,
-        reviewedAt,
-        reviewedBy: reviewer,
-        history: [
-          ...submission.history,
-          reviewEvent("rejected", reviewer, {
-            reason: decision.reason,
-            feedback: decision.feedback || undefined,
-          }),
-        ],
-      }));
-    }
-    notify(
-      `${decisions.length} document${
-        decisions.length === 1 ? "" : "s"
-      } rejected. The overall request remains pending.`,
-    );
   }
 
   function approveRequest(requestId: string) {
@@ -378,7 +345,7 @@ export function TierUpgradeRequestsView() {
             ))}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="tier-request-search">Search</Label>
               <div className="relative">
@@ -425,38 +392,24 @@ export function TierUpgradeRequestsView() {
                 }}
               >
                 <option value="all">All tiers</option>
-                {tierOptions.map((option) => (
+                {CUSTOMER_TIERS.map((option) => (
                   <option key={option} value={option}>
                     {tierLabel(option)}
                   </option>
                 ))}
               </Select>
             </div>
-            <div className="flex items-end">
-              <Button
-                type="button"
-                variant="secondary"
-                className="w-full"
-                onClick={() => {
-                  setStatus("all");
-                  setTier("all");
-                  setSearch("");
-                  setTab("all");
-                  setPage(1);
-                }}
-              >
-                Reset filters
-              </Button>
-            </div>
           </div>
 
-          <Table className="min-w-[980px]">
+          <Table className="min-w-[1180px]">
             <TableHeader>
               <TableRow>
                 <TableHead>S/N</TableHead>
                 <TableHead>Customer name</TableHead>
                 <TableHead>Mobile number</TableHead>
-                <TableHead>Requested tier</TableHead>
+                <TableHead>Account type</TableHead>
+                <TableHead>Channel</TableHead>
+                <TableHead>Tier Upgrade</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Date requested</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -465,7 +418,7 @@ export function TierUpgradeRequestsView() {
             <TableBody>
               {pageRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-12">
+                  <TableCell colSpan={9} className="py-12">
                     <div className="text-center">
                       <p className="text-[13px] font-medium text-foreground">
                         No requests match the current filters.
@@ -516,8 +469,17 @@ export function TierUpgradeRequestsView() {
                     <TableCell className="text-[11px] tabular-nums">
                       {request.mobileNumber}
                     </TableCell>
-                    <TableCell className="text-[11px]">
-                      {tierLabel(request.requestedTier)}
+                    <TableCell>
+                      <AccountTypeBadge accountType={request.accountType} />
+                    </TableCell>
+                    <TableCell>
+                      <ChannelBadge channel={request.channel} />
+                    </TableCell>
+                    <TableCell>
+                      <TierJourney
+                        currentTier={request.currentTier}
+                        requestedTier={request.requestedTier}
+                      />
                     </TableCell>
                     <TableCell>
                       <RequestStatusBadge status={request.status} />
@@ -599,9 +561,6 @@ export function TierUpgradeRequestsView() {
           }
           onRejectDocument={(documentId, reason, feedback) =>
             rejectDocument(selectedRequest.id, documentId, reason, feedback)
-          }
-          onRejectDocuments={(decisions) =>
-            rejectDocuments(selectedRequest.id, decisions)
           }
           onApprove={() => approveRequest(selectedRequest.id)}
           onDecline={(feedback) =>
