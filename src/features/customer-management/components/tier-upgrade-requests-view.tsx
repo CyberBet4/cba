@@ -42,6 +42,7 @@ import {
 import {
   CUSTOMER_TIERS,
   canApproveRequest,
+  isTier5UpgradeRequest,
   tierLabel,
 } from "@/features/customer-management/lib/tier-requests";
 import { createTierUpgradeRequests } from "@/features/customer-management/mock-tier-upgrade-requests";
@@ -49,6 +50,8 @@ import type {
   DocumentReviewEvent,
   DocumentReviewStatus,
   DocumentSubmission,
+  TierRequestHistoryEvent,
+  TierRequestHistoryEventType,
   TierUpgradeRequest,
 } from "@/features/customer-management/types";
 import { usePrototypeSession } from "@/features/auth/hooks/use-prototype-session";
@@ -75,6 +78,25 @@ function reviewEvent(
     status,
     at: new Date().toISOString(),
     reviewer,
+    ...options,
+  };
+}
+
+function requestHistoryEvent(
+  type: TierRequestHistoryEventType,
+  actor: string,
+  options?: {
+    detail?: string;
+    reason?: string;
+    feedback?: string;
+    tierAfter?: number;
+  },
+): TierRequestHistoryEvent {
+  return {
+    id: `request_hist_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    type,
+    at: new Date().toISOString(),
+    actor,
     ...options,
   };
 }
@@ -154,6 +176,7 @@ export function TierUpgradeRequestsView() {
     return requests
       .filter(
         (request) =>
+          isTier5UpgradeRequest(request) &&
           (tab === "all" || request.customerKind === tab) &&
           (status === "all" || request.status === status) &&
           (tier === "all" || request.requestedTier === Number(tier)) &&
@@ -228,6 +251,10 @@ export function TierUpgradeRequestsView() {
     feedback: string,
   ) {
     const reviewedAt = new Date().toISOString();
+    const request = requests.find((entry) => entry.id === requestId);
+    const document = request?.documents.find((entry) => entry.id === documentId);
+    if (!request || !document) return;
+
     updateCurrentSubmission(requestId, documentId, (submission) => ({
       ...submission,
       reviewStatus: "rejected",
@@ -243,30 +270,83 @@ export function TierUpgradeRequestsView() {
         }),
       ],
     }));
-    notify("Document rejection sent. The overall request remains pending.");
+
+    if (document.required && request.status === "pending") {
+      updateRequest(requestId, (current) => ({
+        ...current,
+        status: "declined",
+        reviewedAt,
+        reviewedBy: reviewer,
+        decisionNote: `Tier 5 request declined after required document rejection: ${document.name}.`,
+        history: [
+          ...current.history,
+          requestHistoryEvent("document-rejected", reviewer, {
+            detail: `Required document rejected during Tier 5 verification: ${document.name}.`,
+            reason,
+            feedback: feedback || undefined,
+          }),
+          requestHistoryEvent("declined", "System", {
+            detail: `Tier 5 upgrade request declined because ${document.name} was rejected.`,
+            reason,
+            feedback: feedback || undefined,
+          }),
+          requestHistoryEvent("tier-reverted", "System", {
+            detail: "Customer tier reverted from Tier 4 to Tier 3.",
+            tierAfter: 3,
+          }),
+        ],
+      }));
+      notify(
+        "Document rejected. The Tier 5 request was declined and the customer reverted to Tier 3.",
+      );
+      return;
+    }
+
+    notify("Document rejected.");
   }
 
   function approveRequest(requestId: string) {
     const request = requests.find((entry) => entry.id === requestId);
     if (!request || !canApproveRequest(request)) return;
+    const reviewedAt = new Date().toISOString();
     updateRequest(requestId, (current) => ({
       ...current,
       status: "approved",
-      reviewedAt: new Date().toISOString(),
+      reviewedAt,
       reviewedBy: reviewer,
+      history: [
+        ...current.history,
+        requestHistoryEvent("approved", reviewer, {
+          detail: "Tier 5 upgrade approved. Customer tier updated to Tier 5.",
+          tierAfter: 5,
+        }),
+      ],
     }));
-    notify("Tier upgrade request approved.");
+    notify("Tier 5 upgrade request approved. Customer tier updated to Tier 5.");
   }
 
   function declineRequest(requestId: string, feedback: string) {
+    const reviewedAt = new Date().toISOString();
     updateRequest(requestId, (current) => ({
       ...current,
       status: "declined",
-      reviewedAt: new Date().toISOString(),
+      reviewedAt,
       reviewedBy: reviewer,
       decisionNote: feedback || undefined,
+      history: [
+        ...current.history,
+        requestHistoryEvent("declined", reviewer, {
+          detail: feedback
+            ? `Tier 5 upgrade request declined. ${feedback}`
+            : "Tier 5 upgrade request declined.",
+        }),
+        requestHistoryEvent("tier-reverted", "System", {
+          detail: "Customer tier reverted from Tier 4 to Tier 3.",
+          tierAfter: 3,
+        }),
+      ],
     }));
-    notify("Tier upgrade request declined.");
+    notify("Tier 5 request declined. Customer tier reverted to Tier 3.");
   }
 
   return (
@@ -281,7 +361,7 @@ export function TierUpgradeRequestsView() {
 
       <PageHeader
         title="Tier Upgrade Requests"
-        description="Review customer and partner tier upgrade requests, inspect supporting documents and make independent document-level decisions. Illustrative prototype data."
+        description="Review Tier 4 → Tier 5 upgrade requests. Tier 4 documents were auto-approved during onboarding and must be manually verified for Tier 5. Illustrative prototype data."
         actions={<Badge variant="warning">Illustrative data</Badge>}
       />
 
@@ -507,8 +587,9 @@ export function TierUpgradeRequestsView() {
               )}
             </TableBody>
             <TableCaption>
-              Select a request to review documents in the right-hand sidebar.
-              Document rejection does not decline the overall request.
+              Select a Tier 5 request to review its Tier 4 documents. Rejecting
+              a required document declines the request and reverts the
+              customer to Tier 3.
             </TableCaption>
           </Table>
 

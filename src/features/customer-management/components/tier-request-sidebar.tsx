@@ -29,8 +29,12 @@ import {
   approvalBlockers,
   canApproveRequest,
   currentSubmission,
+  customerTierForRequest,
   documentStatusLabel,
+  requestHistoryLabel,
+  tierLabel,
 } from "@/features/customer-management/lib/tier-requests";
+import { rejectionReasonLabel } from "@/features/customer-management/mock-tier-upgrade-requests";
 import type {
   TierRequestDocument,
   TierUpgradeRequest,
@@ -92,6 +96,7 @@ export function TierRequestSidebar({
   const blockers = useMemo(() => approvalBlockers(request), [request]);
   const approvalAllowed = canApproveRequest(request);
   const readOnly = request.status !== "pending";
+  const customerTier = customerTierForRequest(request);
 
   const currentDocumentForRejection = rejectDocument
     ? currentSubmission(rejectDocument)
@@ -142,6 +147,27 @@ export function TierRequestSidebar({
                     size="large"
                   />
                 </InfoItem>
+                <InfoItem label="Customer tier">
+                  <Badge
+                    variant={
+                      request.status === "approved"
+                        ? "success"
+                        : request.status === "declined"
+                          ? "destructive"
+                          : "warning"
+                    }
+                    data-testid="customer-tier-badge"
+                  >
+                    {tierLabel(customerTier)}
+                  </Badge>
+                  <p className="mt-1 text-[9px] text-muted-foreground">
+                    {request.status === "pending"
+                      ? "Tier 4 until the Tier 5 request is approved."
+                      : request.status === "approved"
+                        ? "Upgraded to Tier 5 on approval."
+                        : "Reverted to Tier 3 on decline."}
+                  </p>
+                </InfoItem>
                 <InfoItem label="Submission date">
                   <InfoValue value={formatDateTime(request.submittedAt)} />
                 </InfoItem>
@@ -186,8 +212,10 @@ export function TierRequestSidebar({
                     Uploaded documents
                   </h2>
                   <p className="mt-0.5 text-[10px] text-muted-foreground">
-                    Review each document individually. A document rejection
-                    does not decline the request.
+                    Tier 4 documents were auto-approved during onboarding and
+                    now require manual Tier 5 verification. Rejecting any
+                    required document declines the request and reverts the
+                    customer to Tier 3.
                   </p>
                 </div>
                 <Badge variant="outline">
@@ -224,8 +252,8 @@ export function TierRequestSidebar({
                 <div className="mt-3 flex items-center gap-2 rounded-lg border border-success-border bg-success-soft px-3 py-2.5 text-success">
                   <CheckCircle2 className="size-3.5" aria-hidden="true" />
                   <p className="text-[10px] font-medium">
-                    All required documents are accepted. Overall approval is
-                    available.
+                    All required documents are manually accepted for Tier 5.
+                    Overall approval is available.
                   </p>
                 </div>
               ) : null}
@@ -243,16 +271,67 @@ export function TierRequestSidebar({
                 ))}
               </div>
             </section>
+
+            <section
+              aria-labelledby="request-history-heading"
+              className="mt-5"
+              data-testid="request-history"
+            >
+              <h2
+                id="request-history-heading"
+                className="text-[12px] font-semibold text-foreground"
+              >
+                Request history
+              </h2>
+              <p className="mt-0.5 text-[10px] text-muted-foreground">
+                Append-only record of this Tier 5 request and customer tier
+                changes. Original Tier 4 upgrade records are preserved.
+              </p>
+              <ol className="mt-2 space-y-2.5 rounded-md border border-border bg-surface-sunken px-3 py-2.5">
+                {request.history.map((historyEvent) => (
+                  <li
+                    key={historyEvent.id}
+                    className="text-[9px] text-muted-foreground"
+                    data-testid={`request-history-${historyEvent.type}`}
+                  >
+                    <p className="font-medium text-foreground">
+                      {requestHistoryLabel(historyEvent.type)}
+                    </p>
+                    <p className="mt-0.5">
+                      {formatDateTime(historyEvent.at)} ·{" "}
+                      {historyEvent.actor}
+                      {historyEvent.tierAfter !== undefined
+                        ? ` · Customer tier: Tier ${historyEvent.tierAfter}`
+                        : ""}
+                    </p>
+                    {historyEvent.detail ? (
+                      <p className="mt-0.5 leading-4">{historyEvent.detail}</p>
+                    ) : null}
+                    {historyEvent.reason ? (
+                      <p className="mt-0.5">
+                        Reason: {rejectionReasonLabel(historyEvent.reason)}
+                      </p>
+                    ) : null}
+                    {historyEvent.feedback ? (
+                      <p className="mt-0.5">
+                        Feedback: {historyEvent.feedback}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            </section>
           </div>
 
           <footer className="shrink-0 border-t border-border bg-card px-5 py-4">
             {request.status === "pending" ? (
               <div className="flex flex-col gap-3">
                 <p className="text-[9px] text-muted-foreground">
-                  Reviewing as {reviewer}. Overall request decisions are
-                  separate from document review.
+                  Reviewing as {reviewer}. Approving upgrades the customer to
+                  Tier 5; rejecting a required document or declining the
+                  request reverts the customer to Tier 3.
                   {blockers.length > 0
-                    ? " Approval remains disabled until all required documents are accepted."
+                    ? " Approval remains disabled until all required documents are manually accepted for Tier 5."
                     : ""}
                 </p>
                 <div className="flex items-center justify-between gap-2">
@@ -282,7 +361,10 @@ export function TierRequestSidebar({
             ) : (
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[10px] text-muted-foreground">
-                  This request is {request.status} and read-only.
+                  This request is {request.status} and read-only.{" "}
+                  {request.status === "approved"
+                    ? "Customer tier updated to Tier 5."
+                    : "Customer tier reverted to Tier 3."}
                 </p>
                 <Button type="button" variant="secondary" onClick={onClose}>
                   Close

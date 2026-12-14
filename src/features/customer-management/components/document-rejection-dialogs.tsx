@@ -49,10 +49,11 @@ export function RejectDocumentDialog({
   return (
     <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
       <DialogContent data-testid="reject-document-dialog">
-        <DialogTitle>Reject document</DialogTitle>
+        <DialogTitle>Reject Tier 5 document</DialogTitle>
         <DialogDescription>
-          This rejects only this document. The overall tier upgrade request
-          remains pending.
+          Rejecting this required document declines the Tier 5 upgrade request
+          and reverts the customer to Tier 3. The document and its history are
+          preserved.
         </DialogDescription>
 
         <div className="mt-4 rounded-lg border border-border bg-surface-sunken px-3 py-2.5">
@@ -215,8 +216,9 @@ export function DeclineRequestDialog({
       <DialogContent data-testid="decline-request-dialog">
         <DialogTitle>Decline tier upgrade request</DialogTitle>
         <DialogDescription>
-          This declines the entire request {requestReference}. It is separate
-          from rejecting an individual document.
+          This declines the entire Tier 5 request {requestReference} and
+          reverts the customer to Tier 3. It is separate from rejecting an
+          individual document.
         </DialogDescription>
         <div className="mt-4 space-y-1.5">
           <Label htmlFor="decline-request-feedback">

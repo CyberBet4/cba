@@ -24,7 +24,7 @@ export type AccountTypeId = "personal" | "business";
 
 export interface DocumentReviewEvent {
   id: string;
-  status: DocumentReviewStatus | "uploaded";
+  status: DocumentReviewStatus | "uploaded" | "auto-approved";
   at: string;
   reviewer?: string;
   reason?: string;
@@ -42,7 +42,33 @@ export interface DocumentSubmission {
   rejectionFeedback?: string;
   reviewedAt?: string;
   reviewedBy?: string;
+  /**
+   * Documents submitted during the automatic Tier 3 → Tier 4 upgrade were
+   * approved automatically. They still require manual verification for Tier 5.
+   */
+  autoApprovedDuringTier4?: boolean;
+  autoApprovedAt?: string;
+  autoApprovedBy?: string;
   history: DocumentReviewEvent[];
+}
+
+export type TierRequestHistoryEventType =
+  | "submitted"
+  | "document-rejected"
+  | "approved"
+  | "declined"
+  | "tier-reverted";
+
+export interface TierRequestHistoryEvent {
+  id: string;
+  type: TierRequestHistoryEventType;
+  at: string;
+  actor: string;
+  detail?: string;
+  reason?: string;
+  feedback?: string;
+  /** Customer tier after this event, where the event changes it. */
+  tierAfter?: number;
 }
 
 export interface TierRequestDocument {
@@ -73,4 +99,6 @@ export interface TierUpgradeRequest {
   reviewedAt?: string;
   reviewedBy?: string;
   decisionNote?: string;
+  /** Append-only request lifecycle, including tier changes. */
+  history: TierRequestHistoryEvent[];
 }

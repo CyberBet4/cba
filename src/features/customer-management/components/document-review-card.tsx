@@ -12,7 +12,10 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DocumentStatusBadge } from "@/features/customer-management/components/status-badges";
+import {
+  DocumentStatusBadge,
+  Tier4AutoApprovedBadge,
+} from "@/features/customer-management/components/status-badges";
 import { DocumentPagePreview } from "@/features/customer-management/components/document-preview";
 import {
   currentSubmission,
@@ -72,7 +75,12 @@ export function DocumentReviewCard({
             </p>
           </div>
         </div>
-        <DocumentStatusBadge status={current.reviewStatus} />
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <DocumentStatusBadge status={current.reviewStatus} />
+          {current.autoApprovedDuringTier4 ? (
+            <Tier4AutoApprovedBadge />
+          ) : null}
+        </div>
       </div>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-[130px_minmax(0,1fr)]">
@@ -105,9 +113,28 @@ export function DocumentReviewCard({
             {current.fileType === "pdf" ? "PDF document" : "Image document"}
           </p>
 
+          {current.autoApprovedDuringTier4 ? (
+            <p
+              className="text-[9px] text-muted-foreground"
+              data-testid="tier4-auto-approval-note"
+            >
+              Automatically approved during the Tier 4 upgrade
+              {current.autoApprovedAt
+                ? ` on ${formatDate(current.autoApprovedAt)}`
+                : ""}
+              . Not final for Tier 5.
+            </p>
+          ) : null}
+
+          {current.reviewStatus === "pending" ? (
+            <p className="text-[9px] font-medium text-warning">
+              Awaiting Tier 5 administrative review.
+            </p>
+          ) : null}
+
           {current.reviewStatus === "resubmitted" ? (
             <p className="text-[9px] font-medium text-warning">
-              Replacement uploaded. Ready for review.
+              Replacement uploaded. Awaiting Tier 5 review.
             </p>
           ) : null}
 
@@ -127,14 +154,16 @@ export function DocumentReviewCard({
                 {current.reviewedBy ? ` · ${current.reviewedBy}` : ""}
               </p>
               <p className="mt-1 text-[8px] font-medium text-destructive">
-                Awaiting customer replacement.
+                Rejected during Tier 5 verification. A rejected required
+                document declines the request and reverts the customer to
+                Tier 3.
               </p>
             </div>
           ) : null}
 
           {current.reviewStatus === "accepted" ? (
             <p className="text-[9px] text-success">
-              Accepted
+              Accepted for Tier 5
               {current.reviewedAt
                 ? ` ${formatDateTime(current.reviewedAt)}`
                 : ""}
@@ -172,7 +201,7 @@ export function DocumentReviewCard({
             Reject Document
           </Button>
           <span className="text-[9px] text-muted-foreground">
-            Document decision only
+            Tier 5 document decision
           </span>
         </div>
       ) : null}
@@ -224,7 +253,15 @@ export function DocumentReviewCard({
                   className="text-[8px] text-muted-foreground"
                 >
                   {formatDateTime(reviewEvent.at)} ·{" "}
-                  {reviewEvent.status.replaceAll("-", " ")}
+                  {reviewEvent.status === "auto-approved"
+                    ? "Automatically approved during Tier 4 upgrade"
+                    : reviewEvent.status === "accepted"
+                      ? "Accepted for Tier 5"
+                      : reviewEvent.status === "rejected"
+                        ? "Rejected during Tier 5 verification"
+                        : reviewEvent.status === "uploaded"
+                          ? "Uploaded"
+                          : "Resubmitted"}
                   {reviewEvent.reviewer ? ` · ${reviewEvent.reviewer}` : ""}
                   {reviewEvent.reason
                     ? ` · ${rejectionReasonLabel(reviewEvent.reason)}`

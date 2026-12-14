@@ -1,4 +1,4 @@
-import { Building2, UserRound } from "lucide-react";
+import { BadgeCheck, Building2, UserRound } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -57,4 +57,17 @@ export function AccountTypeBadge({
 
 export function ChannelBadge({ channel }: { channel: SubmissionChannelId }) {
   return <Badge variant="outline">{submissionChannelLabel(channel)}</Badge>;
+}
+
+/**
+ * Origin marker for documents that were approved automatically during the
+ * customer's Tier 3 → Tier 4 upgrade. This is not a Tier 5 review decision.
+ */
+export function Tier4AutoApprovedBadge() {
+  return (
+    <Badge variant="outline">
+      <BadgeCheck className="size-3" aria-hidden="true" />
+      Auto-approved · Tier 4
+    </Badge>
+  );
 }
