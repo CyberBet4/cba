@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 
-import { CustomerMobileProfileView } from "@/features/reporting/components/mobile-app/customer-profile-view";
+import { CustomerDetailsView } from "@/features/customer-details/components/customer-details-view";
 
 export const metadata: Metadata = {
-  title: "Customer Profile",
+  title: "Customer Details",
   description:
-    "Customer identity and recorded mobile app/device information. Reporting-only prototype view.",
+    "Proposed Customer Details experience with Savings and unified Transactions tabs. Illustrative prototype data.",
 };
 
-export default async function CustomerProfilePage({
+export default async function CustomerDetailsPage({
   params,
 }: {
   params: Promise<{ customerId: string }>;
 }) {
   const { customerId } = await params;
-  return <CustomerMobileProfileView customerId={customerId} />;
+  return <CustomerDetailsView customerId={customerId} />;
 }
