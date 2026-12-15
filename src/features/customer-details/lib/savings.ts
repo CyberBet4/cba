@@ -139,6 +139,9 @@ export function subscriptionBalance(
   subscription: SavingsSubscription,
   savingsTransactions: SavingsTransaction[],
 ) {
+  // Disabled accounts have returned their remaining balance to Main Balance.
+  // The historical transactions remain in the ledger; the live balance is 0.
+  if (subscription.status === "disabled") return 0;
   if (subscription.productType === "target") {
     return subscription.amountSaved;
   }
@@ -476,4 +479,129 @@ export function subscriptionStatusTone(
   if (status === "paused") return "warning";
   if (status === "disabled" || status === "withdrawn") return "destructive";
   return "muted";
+}
+
+
+export interface DisableOutcome {
+  /** Withdrawable amount before configured fees. */
+  grossBalance: number;
+  /** Configured early-withdrawal/breaking fee. */
+  feeAmount: number;
+  feeRate?: number;
+  feeLabel?: string;
+  /** Accrued but unposted interest forfeited under product terms. */
+  forfeitedInterest: number;
+  /** Net amount that would be returned to Main Balance. */
+  returnAmount: number;
+  currency: string;
+  /** Human-readable calculation assumptions for the confirmation modal. */
+  notes: string[];
+}
+
+export function roundMoney(value: number) {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * Prototype disable calculation. Rates and forfeiture flags come from the mock
+ * product configuration; assumptions are shown in the confirmation modal rather
+ * than treated as approved production business rules.
+ */
+export function calculateDisableOutcome(
+  subscription: SavingsSubscription,
+  interestRecords: InterestRecord[],
+  savingsTransactions: SavingsTransaction[],
+): DisableOutcome {
+  const product = getSavingsProduct(subscription.productId);
+  const interest = interestTotalsForSubscription(
+    interestRecords,
+    subscription.id,
+  );
+  const currency = subscription.currency;
+
+  if (subscription.productType === "target") {
+    const grossBalance = roundMoney(
+      subscription.amountSaved + interest.posted,
+    );
+    const feeRate =
+      product && product.type === "target"
+        ? product.earlyWithdrawalFeePct
+        : undefined;
+    const feeAmount =
+      feeRate !== undefined ? roundMoney((grossBalance * feeRate) / 100) : 0;
+    const forfeits =
+      product && product.type === "target"
+        ? product.forfeitsAccruedInterestOnEarlyWithdrawal
+        : true;
+    const forfeitedInterest = forfeits ? roundMoney(interest.accruedUnposted) : 0;
+    return {
+      grossBalance,
+      feeAmount,
+      feeRate,
+      feeLabel:
+        feeRate !== undefined
+          ? `Early withdrawal fee (${feeRate}% of withdrawable balance)`
+          : "No early withdrawal fee configured",
+      forfeitedInterest,
+      returnAmount: roundMoney(grossBalance - feeAmount),
+      currency,
+      notes: [
+        "Withdrawable balance = amount saved + posted interest.",
+        "Accrued but unposted interest is excluded and forfeited under the configured product terms.",
+        feeRate !== undefined
+          ? `Fee calculated on ${grossBalance.toLocaleString("en-NG", { minimumFractionDigits: 2 })} before return.`
+          : "No fee is configured for this product.",
+      ],
+    };
+  }
+
+  if (subscription.productType === "safebox") {
+    const grossBalance = roundMoney(subscription.currentBalance);
+    const feeRate =
+      product && product.type === "safebox" ? product.breakFeePct : undefined;
+    const feeAmount =
+      feeRate !== undefined ? roundMoney((grossBalance * feeRate) / 100) : 0;
+    const forfeits =
+      product && product.type === "safebox"
+        ? product.forfeitsAccruedInterestOnBreak
+        : true;
+    const forfeitedInterest = forfeits ? roundMoney(interest.accruedUnposted) : 0;
+    return {
+      grossBalance,
+      feeAmount,
+      feeRate,
+      feeLabel:
+        feeRate !== undefined
+          ? `Breaking fee (${feeRate}% of Safebox balance)`
+          : "No breaking fee configured",
+      forfeitedInterest,
+      returnAmount: roundMoney(grossBalance - feeAmount),
+      currency,
+      notes: [
+        "Withdrawable balance = current Safebox balance.",
+        "Accrued but unposted interest is excluded and forfeited under the configured product terms.",
+        feeRate !== undefined
+          ? `Breaking fee calculated on ${grossBalance.toLocaleString("en-NG", { minimumFractionDigits: 2 })}.`
+          : "No breaking fee is configured for this product.",
+      ],
+    };
+  }
+
+  const walletBalance = spendSaveTotalsForSubscription(
+    savingsTransactions,
+    subscription.id,
+  ).totalSaved;
+  return {
+    grossBalance: roundMoney(walletBalance),
+    feeAmount: 0,
+    feeLabel: "No disable fee configured",
+    forfeitedInterest: 0,
+    returnAmount: roundMoney(walletBalance),
+    currency,
+    notes: [
+      "Remaining Spend & Save Wallet balance is returned in full.",
+      "No fee or interest forfeiture is configured for Spend & Save disable.",
+      "Original customer transactions and previous deductions are not reversed.",
+    ],
+  };
 }

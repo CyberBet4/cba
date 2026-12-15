@@ -15,18 +15,22 @@ import {
   PROTOTYPE_ADMINISTRATOR,
 } from "@/features/customer-details/mock-data";
 import {
+  calculateDisableOutcome,
   calculateNextDepositDate,
   calculateSuggestedContribution,
 } from "@/features/customer-details/lib/savings";
+import { formatNaira } from "@/features/customer-details/lib/format";
 import { formatDate } from "@/features/reporting/lib/format";
 import type {
   ActivityLogEntry,
   ContributionScheduleEntry,
   Customer,
   CustomerDetailsData,
+  InterestRecord,
   SafeboxSubscription,
   SavingsFrequency,
   SavingsSubscription,
+  SavingsTransaction,
   SpendSaveSubscription,
   TargetSavingsSubscription,
 } from "@/features/customer-details/types";
@@ -104,6 +108,12 @@ function addScheduleDates(
   return dates;
 }
 
+let localIdCounter = 0;
+function createLocalId(prefix: string) {
+  localIdCounter += 1;
+  return `${prefix}_${Date.now().toString(36)}_${localIdCounter}`;
+}
+
 export type CreateSubscriptionPayload =
   | {
       productType: "target";
@@ -137,6 +147,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
   const staticCustomer = getCustomer(customerId);
 
   const [fallback, setFallback] = useState<Customer | null>(null);
+  const [mainBalance, setMainBalance] = useState<number | null>(null);
   const [data, setData] = useState<CustomerDetailsData | null>(() =>
     createCustomerDetailsData(customerId),
   );
@@ -150,7 +161,13 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
   const [toast, setToast] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const customer = staticCustomer ?? fallback;
+  const customerRecord = staticCustomer ?? fallback;
+  const customer = customerRecord
+    ? {
+        ...customerRecord,
+        mainBalance: mainBalance ?? customerRecord.mainBalance,
+      }
+    : null;
 
   useEffect(() => {
     if (staticCustomer) return;
@@ -193,7 +210,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
   ) {
     const record: ActivityLogEntry = {
       ...entry,
-      id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: createLocalId("act"),
       administrator,
       at: new Date().toISOString(),
     };
@@ -335,7 +352,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
     }
 
     const activity: ActivityLogEntry = {
-      id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: createLocalId("act"),
       customerId: customer.id,
       subscriptionId: subscription.id,
       productName: subscription.productName,
@@ -380,43 +397,101 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
     );
   }
 
-  function handleSafeboxStatus(
-    subscription: SafeboxSubscription,
-    action: "pause" | "resume" | "disable",
+  function nextScheduleEntries(
+    subscription: SavingsSubscription,
+  ): ContributionScheduleEntry[] {
+    const start = MOCK_NOW.slice(0, 10);
+    if (subscription.productType === "target") {
+      return addScheduleDates(start, subscription.frequency, 3).map(
+        (dueDate, index) => ({
+          id: `sch_resume_${subscription.id}_${Date.now()}_${index}`,
+          customerId: subscription.customerId,
+          subscriptionId: subscription.id,
+          dueDate,
+          dueTime: "07:30",
+          expectedAmount: subscription.suggestedContribution,
+          status: "scheduled",
+        }),
+      );
+    }
+    if (subscription.productType === "safebox") {
+      return addScheduleDates(start, subscription.frequency, 3).map(
+        (dueDate, index) => ({
+          id: `sch_resume_${subscription.id}_${Date.now()}_${index}`,
+          customerId: subscription.customerId,
+          subscriptionId: subscription.id,
+          dueDate,
+          dueTime: subscription.autoDepositTime,
+          expectedAmount: subscription.fixedAmount,
+          status: "scheduled",
+        }),
+      );
+    }
+    return [];
+  }
+
+  function handlePauseSavings(
+    subscription: SavingsSubscription,
+    reason: string,
   ) {
-    const nextStatus =
-      action === "pause" ? "paused" : action === "resume" ? "enabled" : "disabled";
     const previousValue = subscription.status;
-    const nextDepositDate =
-      nextStatus === "enabled"
-        ? calculateNextDepositDate(MOCK_NOW.slice(0, 10), subscription.frequency)
-        : undefined;
+    const now = new Date().toISOString();
     try {
-      updateSubscription(subscription.id, (current) =>
-        current.productType === "safebox"
-          ? { ...current, status: nextStatus, nextDepositDate }
+      updateSubscription(subscription.id, (current) => {
+        if (current.productType === "target") {
+          return {
+            ...current,
+            status: "paused",
+            pausedAt: now,
+            pauseReason: reason,
+          };
+        }
+        if (current.productType === "safebox") {
+          return {
+            ...current,
+            status: "paused",
+            pausedAt: now,
+            pauseReason: reason,
+            nextDepositDate: undefined,
+          };
+        }
+        return {
+          ...current,
+          status: "paused",
+          pausedAt: now,
+          pauseReason: reason,
+        };
+      });
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              schedules: current.schedules.filter(
+                (entry) =>
+                  entry.subscriptionId !== subscription.id ||
+                  entry.status !== "scheduled",
+              ),
+            }
           : current,
       );
       pushActivity({
         customerId: subscription.customerId,
         subscriptionId: subscription.id,
         productName: subscription.productName,
-        action:
-          action === "pause"
-            ? "Safebox paused"
-            : action === "resume"
-              ? "Safebox resumed"
-              : "Safebox disabled",
+        action: "Savings account paused",
         previousValue,
-        newValue: nextStatus,
+        newValue: "paused",
         outcome: "success",
+        reason,
+        note:
+          subscription.productType === "safebox"
+            ? "Automatic deposits stopped. Balance retained; no funds returned to Main Balance."
+            : subscription.productType === "target"
+              ? "Scheduled contributions stopped. Balance and interest records retained; no funds returned to Main Balance."
+              : "Future Spend & Save deductions stopped. Wallet balance retained; original transactions preserved.",
       });
       notify(
-        action === "pause"
-          ? "Safebox paused."
-          : action === "resume"
-            ? "Safebox resumed."
-            : "Safebox disabled.",
+        `${subscription.productName} paused. Automatic contributions and deductions have stopped.`,
       );
       setActionError(null);
     } catch {
@@ -424,13 +499,251 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
         customerId: subscription.customerId,
         subscriptionId: subscription.id,
         productName: subscription.productName,
-        action: "Safebox status update failed",
+        action: "Savings account pause failed",
         previousValue,
-        newValue: nextStatus,
+        newValue: "paused",
         outcome: "failed",
+        reason,
       });
-      setActionError("The prototype could not update the Safebox status.");
+      setActionError("The prototype could not pause this savings account.");
     }
+  }
+
+  function handleResumeSavings(
+    subscription: SavingsSubscription,
+    reason: string,
+  ) {
+    const previousValue = subscription.status;
+    try {
+      updateSubscription(subscription.id, (current) => {
+        if (current.productType === "target") {
+          return {
+            ...current,
+            status: "active",
+            pausedAt: undefined,
+            pauseReason: undefined,
+          };
+        }
+        if (current.productType === "safebox") {
+          return {
+            ...current,
+            status: "enabled",
+            pausedAt: undefined,
+            pauseReason: undefined,
+            nextDepositDate: calculateNextDepositDate(
+              MOCK_NOW.slice(0, 10),
+              current.frequency,
+            ),
+          };
+        }
+        return {
+          ...current,
+          status: "active",
+          pausedAt: undefined,
+          pauseReason: undefined,
+        };
+      });
+      const upcoming = nextScheduleEntries(subscription);
+      if (upcoming.length > 0) {
+        setData((current) =>
+          current
+            ? {
+                ...current,
+                schedules: [...current.schedules, ...upcoming],
+              }
+            : current,
+        );
+      }
+      pushActivity({
+        customerId: subscription.customerId,
+        subscriptionId: subscription.id,
+        productName: subscription.productName,
+        action: "Savings account resumed",
+        previousValue,
+        newValue:
+          subscription.productType === "safebox" ? "enabled" : "active",
+        outcome: "success",
+        reason: reason || undefined,
+        note: "Automatic schedule or savings deductions reactivated.",
+      });
+      notify(`${subscription.productName} resumed.`);
+      setActionError(null);
+    } catch {
+      pushActivity({
+        customerId: subscription.customerId,
+        subscriptionId: subscription.id,
+        productName: subscription.productName,
+        action: "Savings account resume failed",
+        previousValue,
+        newValue: "active",
+        outcome: "failed",
+        reason: reason || undefined,
+      });
+      setActionError("The prototype could not resume this savings account.");
+    }
+  }
+
+  function handleDisableSavings(
+    subscription: SavingsSubscription,
+    reason: string,
+  ) {
+    if (!customer || !data || subscription.status === "disabled") return;
+    const outcome = calculateDisableOutcome(
+      subscription,
+      data.interestRecords,
+      data.savingsTransactions,
+    );
+    const now = new Date().toISOString();
+    const previousValue = subscription.status;
+    const suffix = Date.now().toString(36).toUpperCase();
+    const returnReference = `SVR-${subscription.accountId}-${suffix}`;
+    const feeReference = `SVF-${subscription.accountId}-${suffix}`;
+    const returnTransaction: SavingsTransaction = {
+      id: `stx_close_${suffix}`,
+      reference: returnReference,
+      customerId: subscription.customerId,
+      subscriptionId: subscription.id,
+      savingsProduct: subscription.productType,
+      type: "Withdrawal",
+      direction: "debit",
+      amount: outcome.returnAmount,
+      currency: subscription.currency,
+      status: "successful",
+      date: now,
+      narration: `${subscription.productName} disabled — remaining balance returned to Main Balance`,
+      sourceAccount:
+        subscription.productType === "spend-save"
+          ? subscription.destinationWallet
+          : subscription.accountId,
+      destinationAccount: `Main Balance · ${customer.accountNumber}`,
+      channel: "System",
+      feeAmount: outcome.feeAmount,
+      feeNote: outcome.feeLabel,
+    };
+    const newTransactions: SavingsTransaction[] = [returnTransaction];
+    if (outcome.feeAmount > 0) {
+      newTransactions.push({
+        id: `stx_fee_${suffix}`,
+        reference: feeReference,
+        customerId: subscription.customerId,
+        subscriptionId: subscription.id,
+        savingsProduct: subscription.productType,
+        type: subscription.productType === "safebox" ? "Breaking Fee" : "Penalty",
+        direction: "debit",
+        amount: outcome.feeAmount,
+        currency: subscription.currency,
+        status: "successful",
+        date: now,
+        narration: `${outcome.feeLabel ?? "Disable fee"} applied on account disable`,
+        sourceAccount: subscription.accountId,
+        destinationAccount: "CBA Fee Income",
+        channel: "System",
+      });
+    }
+    const newInterestRecords: InterestRecord[] = [];
+    if (
+      outcome.forfeitedInterest > 0 &&
+      (subscription.productType === "target" ||
+        subscription.productType === "safebox")
+    ) {
+      newInterestRecords.push({
+        id: `int_forfeit_${suffix}`,
+        customerId: subscription.customerId,
+        subscriptionId: subscription.id,
+        productType: subscription.productType,
+        accrualPeriod: "Account disable",
+        accrualDate: now,
+        accruedAmount: 0,
+        rate:
+          getSavingsProduct(subscription.productId)?.interestRate ?? 0,
+        forfeiture: outcome.forfeitedInterest,
+        adjustmentNote:
+          "Accrued but unposted interest forfeited on account disable per illustrative product terms.",
+      });
+    }
+
+    updateSubscription(subscription.id, (current) => {
+      if (current.productType === "target") {
+        return {
+          ...current,
+          status: "disabled",
+          disabledAt: now,
+          disableReason: reason || undefined,
+          returnedAmount: outcome.returnAmount,
+          disableFeeAmount: outcome.feeAmount,
+        };
+      }
+      if (current.productType === "safebox") {
+        return {
+          ...current,
+          status: "disabled",
+          disabledAt: now,
+          disableReason: reason || undefined,
+          returnedAmount: outcome.returnAmount,
+          disableFeeAmount: outcome.feeAmount,
+          currentBalance: 0,
+          nextDepositDate: undefined,
+        };
+      }
+      return {
+        ...current,
+        status: "disabled",
+        disabledAt: now,
+        disableReason: reason || undefined,
+        returnedAmount: outcome.returnAmount,
+        disableFeeAmount: outcome.feeAmount,
+      };
+    });
+
+    setData((current) =>
+      current
+        ? {
+            ...current,
+            schedules: current.schedules.filter(
+              (entry) =>
+                entry.subscriptionId !== subscription.id ||
+                entry.status !== "scheduled",
+            ),
+            savingsTransactions: [
+              ...newTransactions,
+              ...current.savingsTransactions,
+            ],
+            interestRecords: [
+              ...newInterestRecords,
+              ...current.interestRecords,
+            ],
+          }
+        : current,
+    );
+    setMainBalance(
+      (current) =>
+        (current ?? customer.mainBalance) + outcome.returnAmount,
+    );
+    pushActivity({
+      customerId: subscription.customerId,
+      subscriptionId: subscription.id,
+      productName: subscription.productName,
+      action: "Savings account disabled",
+      previousValue,
+      newValue: "disabled",
+      outcome: "success",
+      reason: reason || undefined,
+      amountReturned: outcome.returnAmount,
+      feeAmount: outcome.feeAmount,
+      note: `${formatNaira(outcome.returnAmount, outcome.currency)} returned to Main Balance${
+        outcome.feeAmount > 0
+          ? ` after ${formatNaira(outcome.feeAmount, outcome.currency)} fee`
+          : ""
+      }${
+        outcome.forfeitedInterest > 0
+          ? `; ${formatNaira(outcome.forfeitedInterest, outcome.currency)} accrued interest forfeited`
+          : ""
+      }. Return transaction ${returnReference}.`,
+    });
+    notify(
+      `${subscription.productName} disabled. ${formatNaira(outcome.returnAmount, outcome.currency)} returned to Main Balance.`,
+    );
+    setActionError(null);
   }
 
   function handleSpendSaveRule(
@@ -463,25 +776,6 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
       outcome: "success",
     });
     notify("Spend & Save rule updated.");
-  }
-
-  function handleDisableSpendSave(subscription: SpendSaveSubscription) {
-    if (subscription.status === "disabled") return;
-    updateSubscription(subscription.id, (current) =>
-      current.productType === "spend-save"
-        ? { ...current, status: "disabled" }
-        : current,
-    );
-    pushActivity({
-      customerId: subscription.customerId,
-      subscriptionId: subscription.id,
-      productName: subscription.productName,
-      action: "Spend & Save subscription disabled",
-      previousValue: subscription.status,
-      newValue: "disabled",
-      outcome: "success",
-    });
-    notify("Spend & Save subscription disabled.");
   }
 
   return (
@@ -597,7 +891,10 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
                 <p className="text-[9px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
                   Main Balance ({customer.currency})
                 </p>
-                <p className="text-lg font-semibold tabular-nums text-foreground">
+                <p
+                  className="text-lg font-semibold tabular-nums text-foreground"
+                  data-testid="customer-main-balance"
+                >
                   ₦
                   {customer.mainBalance.toLocaleString("en-NG", {
                     minimumFractionDigits: 2,
@@ -706,9 +1003,10 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
               data={data}
               customer={customer}
               onClose={() => setSelectedSubscriptionId(null)}
-              onSafeboxStatus={handleSafeboxStatus}
+              onPause={handlePauseSavings}
+              onResume={handleResumeSavings}
+              onDisable={handleDisableSavings}
               onEditSpendSaveRule={handleSpendSaveRule}
-              onDisableSpendSave={handleDisableSpendSave}
             />
           ) : null}
 

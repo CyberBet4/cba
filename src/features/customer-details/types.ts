@@ -28,6 +28,8 @@ export interface TargetSavingsProduct extends SavingsProductBase {
   categories: string[];
   autoContributionSupported: boolean;
   earlyWithdrawalFeePct: number;
+  /** Product terms: accrued but unposted interest is forfeited on early closure. */
+  forfeitsAccruedInterestOnEarlyWithdrawal: boolean;
 }
 
 export interface SafeboxProduct extends SavingsProductBase {
@@ -36,6 +38,8 @@ export interface SafeboxProduct extends SavingsProductBase {
   maxAmount: number;
   frequencies: SavingsFrequency[];
   breakFeePct: number;
+  /** Product terms: accrued but unposted interest is forfeited on early break. */
+  forfeitsAccruedInterestOnBreak: boolean;
 }
 
 export interface SpendSaveProduct extends SavingsProductBase {
@@ -71,9 +75,14 @@ export interface Customer {
   mainBalance: number;
 }
 
-export type TargetSavingsStatus = "active" | "matured" | "withdrawn";
+export type TargetSavingsStatus =
+  | "active"
+  | "paused"
+  | "disabled"
+  | "matured"
+  | "withdrawn";
 export type SafeboxStatus = "enabled" | "paused" | "disabled";
-export type SpendSaveStatus = "active" | "disabled";
+export type SpendSaveStatus = "active" | "paused" | "disabled";
 
 interface SubscriptionBase {
   id: string;
@@ -84,6 +93,14 @@ interface SubscriptionBase {
   currency: string;
   fundingSource: string;
   openedAt: string;
+  pausedAt?: string;
+  pauseReason?: string;
+  disabledAt?: string;
+  disableReason?: string;
+  /** Net amount returned to Main Balance on disable. */
+  returnedAmount?: number;
+  /** Fee/penalty deducted during disable, where configured. */
+  disableFeeAmount?: number;
 }
 
 export interface TargetSavingsSubscription extends SubscriptionBase {
@@ -187,6 +204,9 @@ export interface SavingsTransaction {
   savingsDeductionAmount?: number;
   interestRate?: number;
   interestPeriod?: string;
+  /** Fee deducted when returning a disabled account's balance. */
+  feeAmount?: number;
+  feeNote?: string;
 }
 
 export interface ContributionScheduleEntry {
@@ -230,6 +250,9 @@ export interface ActivityLogEntry {
   at: string;
   outcome: "success" | "failed";
   note?: string;
+  reason?: string;
+  amountReturned?: number;
+  feeAmount?: number;
 }
 
 export interface CustomerDetailsData {

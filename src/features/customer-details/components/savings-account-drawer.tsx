@@ -20,6 +20,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import {
+  DisableSavingsDialog,
+  PauseResumeDialog,
+} from "@/features/customer-details/components/account-control-dialogs";
+import {
   EmptyState,
   Field,
   InlineNotice,
@@ -36,6 +40,7 @@ import {
   formatTitleCase,
 } from "@/features/customer-details/lib/format";
 import {
+  calculateDisableOutcome,
   interestTotalsForSubscription,
   isSafeboxSubscription,
   isSpendSaveSubscription,
@@ -60,38 +65,6 @@ import type {
   TargetSavingsSubscription,
 } from "@/features/customer-details/types";
 import { cn } from "@/lib/utils";
-
-type ConfirmAction = "pause" | "resume" | "disable" | "disable-spend";
-
-const ACTION_COPY: Record<
-  ConfirmAction,
-  { title: string; description: string; confirmLabel: string }
-> = {
-  pause: {
-    title: "Pause Safebox?",
-    description:
-      "Auto-deposits will stop until the Safebox is resumed. Existing savings and posted interest remain in the account.",
-    confirmLabel: "Pause Safebox",
-  },
-  resume: {
-    title: "Resume Safebox?",
-    description:
-      "Auto-deposits will restart from the next scheduled cycle date at the configured auto-deposit time.",
-    confirmLabel: "Resume Safebox",
-  },
-  disable: {
-    title: "Disable Safebox?",
-    description:
-      "Disabling stops auto-deposits permanently in this prototype and records the change in the customer activity log. This action does not simulate a payout or breaking fee.",
-    confirmLabel: "Disable Safebox",
-  },
-  "disable-spend": {
-    title: "Disable Spend & Save?",
-    description:
-      "No further savings deductions will be made from future eligible transactions. Existing savings wallet balance and historical deductions are preserved.",
-    confirmLabel: "Disable Subscription",
-  },
-};
 
 function HistoryFilters({
   type,
@@ -541,43 +514,6 @@ function ScheduleSection({
   );
 }
 
-function ConfirmActionDialog({
-  action,
-  onCancel,
-  onConfirm,
-}: {
-  action: ConfirmAction;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const copy = ACTION_COPY[action];
-  return (
-    <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
-      <DialogContent data-testid="confirm-account-action-dialog">
-        <DialogTitle>{copy.title}</DialogTitle>
-        <DialogDescription>{copy.description}</DialogDescription>
-        <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant={
-              action === "disable" || action === "disable-spend"
-                ? "destructive"
-                : "default"
-            }
-            onClick={onConfirm}
-            data-testid="confirm-account-action"
-          >
-            {copy.confirmLabel}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function EditSpendSaveRuleDialog({
   subscription,
   product,
@@ -770,18 +706,18 @@ export function SavingsAccountDrawer({
   data,
   customer,
   onClose,
-  onSafeboxStatus,
+  onPause,
+  onResume,
+  onDisable,
   onEditSpendSaveRule,
-  onDisableSpendSave,
 }: {
   subscription: SavingsSubscription;
   data: CustomerDetailsData;
   customer: Customer;
   onClose: () => void;
-  onSafeboxStatus: (
-    subscription: SafeboxSubscription,
-    action: "pause" | "resume" | "disable",
-  ) => void;
+  onPause: (subscription: SavingsSubscription, reason: string) => void;
+  onResume: (subscription: SavingsSubscription, reason: string) => void;
+  onDisable: (subscription: SavingsSubscription, reason: string) => void;
   onEditSpendSaveRule: (
     subscription: SpendSaveSubscription,
     rule: {
@@ -790,9 +726,11 @@ export function SavingsAccountDrawer({
       fixedAmount?: number;
     },
   ) => void;
-  onDisableSpendSave: (subscription: SpendSaveSubscription) => void;
 }) {
-  const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
+  const [pauseAction, setPauseAction] = useState<"pause" | "resume" | null>(
+    null,
+  );
+  const [disableOpen, setDisableOpen] = useState(false);
   const [editRuleOpen, setEditRuleOpen] = useState(false);
 
   const product = getSavingsProduct(subscription.productId);
@@ -812,6 +750,19 @@ export function SavingsAccountDrawer({
   const interestRecords = data.interestRecords.filter(
     (record) => record.subscriptionId === subscription.id,
   );
+  const disableOutcome = calculateDisableOutcome(
+    subscription,
+    data.interestRecords,
+    data.savingsTransactions,
+  );
+  const isPaused = subscription.status === "paused";
+  const isDisabled = subscription.status === "disabled";
+  const controlPrefix =
+    subscription.productType === "safebox"
+      ? "safebox"
+      : subscription.productType === "spend-save"
+        ? "spend-save"
+        : "target";
 
   return (
     <SideDrawer
@@ -870,68 +821,21 @@ export function SavingsAccountDrawer({
         ) : null}
 
         {isSafeboxSubscription(subscription) ? (
-          <>
-            <SafeboxDetails
-              subscription={subscription}
-              currency={subscription.currency}
-              interestRecords={interestRecords}
-              scheduleRows={scheduleRows}
-              transactions={subscriptionTransactions}
-              withdrawalConditions={
-                product?.withdrawalConditions ?? "Unavailable"
-              }
-              breakFeePct={
-                product && product.type === "safebox"
-                  ? product.breakFeePct
-                  : undefined
-              }
-            />
-            <SectionCard
-              title="Account controls"
-              description="Safebox status controls. Each action requires confirmation and is recorded in the activity log."
-              testId="safebox-controls"
-            >
-              {subscription.status === "disabled" ? (
-                <InlineNotice>
-                  This Safebox is disabled. No further controls are available;
-                  historical deposits, interest and withdrawals remain visible.
-                </InlineNotice>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  {subscription.status === "enabled" ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setConfirmAction("pause")}
-                      data-testid="safebox-pause-button"
-                    >
-                      Pause
-                    </Button>
-                  ) : null}
-                  {subscription.status === "paused" ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setConfirmAction("resume")}
-                      data-testid="safebox-resume-button"
-                    >
-                      Resume
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => setConfirmAction("disable")}
-                    data-testid="safebox-disable-button"
-                  >
-                    Disable
-                  </Button>
-                </div>
-              )}
-            </SectionCard>
-          </>
+          <SafeboxDetails
+            subscription={subscription}
+            currency={subscription.currency}
+            interestRecords={interestRecords}
+            scheduleRows={scheduleRows}
+            transactions={subscriptionTransactions}
+            withdrawalConditions={
+              product?.withdrawalConditions ?? "Unavailable"
+            }
+            breakFeePct={
+              product && product.type === "safebox"
+                ? product.breakFeePct
+                : undefined
+            }
+          />
         ) : null}
 
         {isSpendSaveSubscription(subscription) ? (
@@ -942,25 +846,116 @@ export function SavingsAccountDrawer({
             currency={subscription.currency}
             transactions={subscriptionTransactions}
             onEditRule={() => setEditRuleOpen(true)}
-            onDisable={() => setConfirmAction("disable-spend")}
           />
         ) : null}
+
+        <SectionCard
+          title="Account controls"
+          description="Pause stops future schedules or savings deductions and keeps the balance in the account. Disable terminates the subscription and returns the remaining balance to Main Balance after configured fees or forfeiture."
+          testId="savings-account-controls"
+        >
+          {isDisabled ? (
+            <div className="space-y-2">
+              <InlineNotice>
+                This savings account is disabled. It no longer earns or accepts
+                contributions, and its remaining balance was returned to the
+                customer&apos;s Main Balance. Historical savings transactions,
+                interest records and administrative history remain preserved.
+              </InlineNotice>
+              <dl className="grid gap-2 text-[10px] sm:grid-cols-3">
+                <Field label="Amount returned">
+                  {subscription.returnedAmount !== undefined
+                    ? formatNaira(subscription.returnedAmount, subscription.currency)
+                    : "—"}
+                </Field>
+                <Field label="Fee applied">
+                  {subscription.disableFeeAmount !== undefined
+                    ? formatNaira(subscription.disableFeeAmount, subscription.currency)
+                    : "None"}
+                </Field>
+                <Field label="Disabled at">
+                  {subscription.disabledAt
+                    ? formatDateTime(subscription.disabledAt)
+                    : "—"}
+                </Field>
+              </dl>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {isPaused ? (
+                <InlineNotice tone="warning">
+                  This account is paused. Scheduled contributions/deposits or
+                  Spend &amp; Save deductions are stopped; the existing balance
+                  remains in the account.
+                  {subscription.pauseReason
+                    ? ` Reason: ${subscription.pauseReason}`
+                    : ""}
+                </InlineNotice>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                {!isPaused ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setPauseAction("pause")}
+                    data-testid={`${controlPrefix}-pause-button`}
+                  >
+                    Pause
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setPauseAction("resume")}
+                    data-testid={`${controlPrefix}-resume-button`}
+                  >
+                    Resume
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => setDisableOpen(true)}
+                  data-testid={`${controlPrefix}-disable-button`}
+                >
+                  Disable
+                </Button>
+              </div>
+              <p className="text-[9px] text-muted-foreground">
+                Disabling returns the expected{" "}
+                {formatNaira(disableOutcome.returnAmount, subscription.currency)}{" "}
+                to Main Balance after applicable fees and interest forfeiture.
+                The confirmation step shows the full calculation.
+              </p>
+            </div>
+          )}
+        </SectionCard>
       </div>
 
-      {confirmAction ? (
-        <ConfirmActionDialog
-          action={confirmAction}
-          onCancel={() => setConfirmAction(null)}
-          onConfirm={() => {
-            if (confirmAction === "disable-spend" && isSpendSaveSubscription(subscription)) {
-              onDisableSpendSave(subscription);
-            } else if (isSafeboxSubscription(subscription)) {
-              onSafeboxStatus(
-                subscription,
-                confirmAction === "disable-spend" ? "disable" : confirmAction,
-              );
-            }
-            setConfirmAction(null);
+      {pauseAction ? (
+        <PauseResumeDialog
+          subscription={subscription}
+          action={pauseAction}
+          onCancel={() => setPauseAction(null)}
+          onSubmit={(reason) => {
+            if (pauseAction === "pause") onPause(subscription, reason);
+            else onResume(subscription, reason);
+            setPauseAction(null);
+          }}
+        />
+      ) : null}
+
+      {disableOpen ? (
+        <DisableSavingsDialog
+          subscription={subscription}
+          customer={customer}
+          outcome={disableOutcome}
+          onCancel={() => setDisableOpen(false)}
+          onConfirm={(reason) => {
+            onDisable(subscription, reason);
+            setDisableOpen(false);
           }}
         />
       ) : null}
@@ -1317,7 +1312,6 @@ function SpendSaveDetails({
   currency,
   transactions,
   onEditRule,
-  onDisable,
 }: {
   subscription: SpendSaveSubscription;
   product?: SpendSaveProduct;
@@ -1325,7 +1319,6 @@ function SpendSaveDetails({
   currency: string;
   transactions: SavingsTransaction[];
   onEditRule: () => void;
-  onDisable: () => void;
 }) {
   const totals = spendSaveTotalsForSubscription(
     data.savingsTransactions,
@@ -1460,29 +1453,13 @@ function SpendSaveDetails({
         </div>
       </div>
 
-      {subscription.status === "active" ? (
-        <SectionCard
-          title="Subscription controls"
-          description="Disabling stops future deductions. Existing wallet balance and history remain unchanged."
-          testId="spend-save-controls"
-        >
-          <Button
-            type="button"
-            size="sm"
-            variant="destructive"
-            onClick={onDisable}
-            data-testid="spend-save-disable-button"
-          >
-            Disable subscription
-          </Button>
-        </SectionCard>
-      ) : (
+      {subscription.status === "disabled" ? (
         <InlineNotice>
           This Spend &amp; Save subscription is disabled. Rule editing and
           further deductions are unavailable; historical records remain
           preserved.
         </InlineNotice>
-      )}
+      ) : null}
 
       <SectionCard
         title="Successful deductions"

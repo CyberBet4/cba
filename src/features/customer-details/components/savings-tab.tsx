@@ -152,6 +152,23 @@ function SubscriptionCard({
         <SpendSaveBody subscription={subscription} data={data} />
       ) : null}
 
+      {subscription.status === "disabled" ? (
+        <p
+          className="mt-3 rounded-md border border-border bg-surface-sunken px-2.5 py-1.5 text-[9px] text-muted-foreground"
+          data-testid={`disabled-return-note-${subscription.id}`}
+        >
+          Disabled —{" "}
+          {subscription.returnedAmount !== undefined
+            ? `${formatNaira(subscription.returnedAmount, subscription.currency)} returned to Main Balance`
+            : "remaining balance returned to Main Balance"}
+          {subscription.disableFeeAmount !== undefined &&
+          subscription.disableFeeAmount > 0
+            ? ` after a ${formatNaira(subscription.disableFeeAmount, subscription.currency)} fee`
+            : ""}
+          . Previous transactions and interest records are preserved.
+        </p>
+      ) : null}
+
       <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <p className="min-w-0 flex-1 truncate text-[9px] text-muted-foreground">
           Funding source: {subscription.fundingSource}

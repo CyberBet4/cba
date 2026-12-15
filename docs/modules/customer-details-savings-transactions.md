@@ -93,9 +93,34 @@ Account overview, deposit/withdrawal history (filterable, includes breaking fees
 
 Subscription overview, savings rule, summary (total saved, successful/failed counts derived from ledger), successful deductions with original banking transaction trace, failed deductions with failure reason and original transaction status, filterable savings transaction history with original references, and controls: **Edit savings rule** (validated against product limits, confirmation via dialog, records previous/new values) and **Disable subscription** (confirmation dialog). Disabled subscriptions hide rule editing and disabling.
 
+### Global account controls (Target Savings, Safebox and Spend & Save)
+
+Every individual savings account detail view exposes **Pause** and **Disable**, with **Resume** for paused accounts.
+
+- **Pause** requires a reason and uses a confirmation dialog. It sets the account status to `Paused`, stops future automatic contributions/deposits (future scheduled entries are removed until resume) or Spend & Save deductions, keeps the savings balance in the account and does not move funds to Main Balance. Previous transactions and interest records are retained. The activity log records administrator, date/time, previous/new status, reason and outcome. **Disable** remains available for paused accounts.
+- **Resume** (available only while paused) restores the active/enabled status, reactivates the schedule (regenerating the next three scheduled entries for Target/Safebox from the current prototype date) or Spend & Save deduction rule, and records an optional reason in the activity log.
+- **Disable** opens a confirmation modal showing customer name, savings product, account/subscription ID, current savings balance, applicable fee/penalty and rate, interest forfeiture where applicable, expected amount returned and destination (Customer's Main Balance). `Cancel` leaves the account unchanged; `Confirm Disable`:
+  1. Sets the account status to `Disabled` and permanently removes future scheduled entries.
+  2. Calculates the withdrawable balance from the mock product configuration (see below).
+  3. Returns the net amount to the customer's Main Balance (the displayed Main Balance increases immediately).
+  4. Creates a successful illustrative savings `Withdrawal` transaction (`SVR-…`) from the savings account/wallet to `Main Balance · <account number>`, with a separate fee transaction (`SVF-…`) of type `Penalty` (Target) or `Breaking Fee` (Safebox) where a fee applies. The return transaction stores the fee amount/note so its detail drawer shows the applied fee and net amount returned. No savings transactions, interest records or original banking transactions are deleted.
+  5. For Target/Safebox, appends a new interest adjustment record (`Account disable`) for forfeited accrued-but-unposted interest rather than altering prior records.
+  6. Appends an activity-log entry recording administrator, date/time, previous/new status, reason, amount returned, fee, outcome and the return transaction reference.
+  7. Updates the Savings summary: disabled accounts contribute 0 to live Total Savings and no longer count as active, while all history remains inspectable.
+
+**Prototype disable calculation (derived from mock product configuration, documented as an assumption):**
+
+| Product | Withdrawable balance | Configured fee | Interest forfeiture | Returned to Main Balance |
+| --- | --- | --- | --- | --- |
+| Target Savings | Amount saved + posted interest | `earlyWithdrawalFeePct` (1% Target Plus / 0.5% Basic) of withdrawable balance | Accrued unposted interest when `forfeitsAccruedInterestOnEarlyWithdrawal` is true | Withdrawable − fee |
+| Safebox | Current Safebox balance | `breakFeePct` (1%) of current balance | Accrued unposted interest when `forfeitsAccruedInterestOnBreak` is true | Withdrawable − fee |
+| Spend & Save | Remaining wallet balance (successful deductions) | None configured | Not applicable | Full wallet balance |
+
+Disabling Spend & Save only stops future deductions and returns the wallet balance; original customer transactions and prior deduction records are never reversed.
+
 ### Activity Log
 
-Append-only in-memory records showing timestamp, administrator (`Demo Operator` or prototype session name), action, product/subscription, previous value, updated value, outcome and note. Seeded from subscription creation and the illustrative Safebox early-break example; all prototype actions append entries.
+Append-only in-memory records showing timestamp, administrator (`Demo Operator` or prototype session name), action, product/subscription, previous value, updated value, reason, amount returned / fee, outcome and note. Seeded from subscription creation and the illustrative Safebox early-break example; all prototype actions append entries.
 
 ## 5. Unified Transactions tab
 
@@ -158,7 +183,9 @@ No PRD attachment or production Savings Management module exists in this reposit
 - Prototype product names, interest rates (12%/8%/10%/6% p.a.), amount limits, duration ranges (1–24 or 1–12 months), frequencies, early-withdrawal/breaking fees (1% / 0.5%) and category lists.
 - Interest is credited via `Interest Credit` savings transactions for posted amounts; unposted accrual amounts are held in interest records only.
 - Safebox "Disable" stops future deposits without simulating a payout or breaking fee; the illustrative disabled fixture (`cus_1006`) separately demonstrates withdrawal + breaking fee records.
-- Spend & Save savings wallet has no separate withdrawal control in this prototype; the product withdrawal condition is displayed as reference text.
+- Spend & Save savings wallet has no separate withdrawal control in this prototype beyond disabling the subscription (which returns the full wallet balance); the product withdrawal condition is displayed as reference text.
+- Disable fee and interest-forfeiture treatment is driven by explicit mock product flags/rates (`earlyWithdrawalFeePct`, `breakFeePct`, `forfeitsAccruedInterestOnEarlyWithdrawal`, `forfeitsAccruedInterestOnBreak`) derived from the withdrawal conditions text. These calculations are illustrative prototype assumptions, not approved production fee rules.
+- Paused/disabled accounts do not accrue new mock interest or process new deductions in this frontend prototype; no scheduler runs.
 - Suggested contribution formula (rounded up to nearest ₦100) is a prototype calculation and the review shows it explicitly.
 - Target maturity reaching maturity does not automatically move funds in the prototype; statuses are illustrative data.
 - Administrator identity uses the prototype session display name with a `Demo Operator` fallback; no real permission system exists in the prototype. Controls are exposed only where supported by the mock product requirements.
@@ -189,4 +216,4 @@ The development team will need:
 
 ## 11. Tests performed
 
-`e2e/customer-details.spec.ts` (13 tests) covers tabs/mobile app reporting deep link, savings metrics and all three product types, multiple Target accounts, failed deduction integrity, empty states, all three subscription flows with validation/review/creation and no Main Balance debit, Safebox pause/resume/disable confirmation and activity log, Spend & Save rule edit/disable and activity log, Target detail sections/filters/interest, unified transaction categories/search/filters/sorting/pagination, Spend & Save trace, failed deduction original-transaction preservation, interest detail context and 390px responsive overflow. Existing `app-shell` placeholder checks, 320px shell checks and Mobile App Versions reporting profile tests were re-run unchanged.
+`e2e/customer-details.spec.ts` (14 tests) covers tabs/mobile app reporting deep link, savings metrics and all three product types, multiple Target accounts, failed deduction integrity, empty states, all three subscription flows with validation/review/creation and no Main Balance debit, Safebox/Target/Spend & Save pause-requires-reason + resume + disable modals with fee/forfeiture/return calculations, Main Balance credit, return and fee transactions in unified history, preserved historical records and activity log, Spend & Save rule edit, Target detail sections/filters/interest, unified transaction categories/search/filters/sorting/pagination, Spend & Save trace, failed deduction original-transaction preservation, interest detail context and 390px responsive overflow. Existing `app-shell` placeholder checks, 320px shell checks and Mobile App Versions reporting profile tests were re-run unchanged.

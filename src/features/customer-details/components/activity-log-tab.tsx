@@ -6,6 +6,7 @@ import {
   StatusBadge,
 } from "@/features/customer-details/components/shared";
 import { formatDateTime } from "@/features/reporting/lib/format";
+import { formatNaira } from "@/features/customer-details/lib/format";
 import type { ActivityLogEntry } from "@/features/customer-details/types";
 
 export function ActivityLogTab({ entries }: { entries: ActivityLogEntry[] }) {
@@ -35,6 +36,10 @@ export function ActivityLogTab({ entries }: { entries: ActivityLogEntry[] }) {
                 <th className="py-2 pr-3 font-medium">Savings product</th>
                 <th className="py-2 pr-3 font-medium">Previous value</th>
                 <th className="py-2 pr-3 font-medium">Updated value</th>
+                <th className="py-2 pr-3 font-medium">Reason</th>
+                <th className="py-2 pr-3 font-medium">
+                  Amount returned / fee
+                </th>
                 <th className="py-2 pr-3 font-medium">Outcome</th>
                 <th className="py-2 font-medium">Note</th>
               </tr>
@@ -64,6 +69,17 @@ export function ActivityLogTab({ entries }: { entries: ActivityLogEntry[] }) {
                   </td>
                   <td className="py-2.5 pr-3 align-top text-muted-foreground">
                     {entry.newValue ?? "—"}
+                  </td>
+                  <td className="py-2.5 pr-3 align-top text-muted-foreground">
+                    {entry.reason ?? "—"}
+                  </td>
+                  <td className="py-2.5 pr-3 align-top whitespace-nowrap text-muted-foreground">
+                    {entry.amountReturned !== undefined
+                      ? formatNaira(entry.amountReturned)
+                      : "—"}
+                    {entry.feeAmount !== undefined
+                      ? ` · Fee ${formatNaira(entry.feeAmount)}`
+                      : ""}
                   </td>
                   <td className="py-2.5 pr-3 align-top">
                     <StatusBadge

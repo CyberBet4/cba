@@ -137,6 +137,17 @@ export function TransactionDetailDrawer({
                 </span>
               </Field>
             ) : null}
+            {savings?.feeAmount !== undefined ? (
+              <Field label="Applicable fee on return">
+                {formatNaira(savings.feeAmount, transaction.currency)}
+                {savings.feeNote ? ` · ${savings.feeNote}` : ""}
+              </Field>
+            ) : null}
+            {savings?.feeAmount !== undefined ? (
+              <Field label="Net amount returned">
+                {formatNaira(savings.amount, transaction.currency)}
+              </Field>
+            ) : null}
           </dl>
         </SectionCard>
 

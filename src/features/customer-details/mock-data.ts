@@ -61,6 +61,7 @@ export const SAVINGS_PRODUCTS: SavingsProduct[] = [
     ],
     autoContributionSupported: true,
     earlyWithdrawalFeePct: 1,
+    forfeitsAccruedInterestOnEarlyWithdrawal: true,
     withdrawalConditions:
       "Withdrawals before maturity attract a 1% early-withdrawal fee on the amount withdrawn. Accrued but unposted interest is forfeited on early closure. Posted interest remains in the account.",
   },
@@ -81,6 +82,7 @@ export const SAVINGS_PRODUCTS: SavingsProduct[] = [
     categories: ["Education", "Emergency", "Other"],
     autoContributionSupported: true,
     earlyWithdrawalFeePct: 0.5,
+    forfeitsAccruedInterestOnEarlyWithdrawal: true,
     withdrawalConditions:
       "Early withdrawal closes the target and attracts a 0.5% fee on the amount withdrawn. Accrued but unposted interest is forfeited; posted interest is retained.",
   },
@@ -97,6 +99,7 @@ export const SAVINGS_PRODUCTS: SavingsProduct[] = [
     maxAmount: 10_000_000,
     frequencies: ["weekly", "monthly"],
     breakFeePct: 1,
+    forfeitsAccruedInterestOnBreak: true,
     withdrawalConditions:
       "Partial withdrawals are not supported. Breaking a Safebox early attracts a 1% breaking fee on the account balance and forfeits accrued but unposted interest. The remaining balance is returned to Main Balance.",
   },
@@ -135,6 +138,7 @@ export const SAVINGS_PRODUCTS: SavingsProduct[] = [
     categories: ["Other"],
     autoContributionSupported: false,
     earlyWithdrawalFeePct: 1,
+    forfeitsAccruedInterestOnEarlyWithdrawal: true,
     withdrawalConditions: "Closed to new subscriptions.",
   },
 ];

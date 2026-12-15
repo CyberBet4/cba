@@ -422,7 +422,7 @@ test.describe("Customer details — savings and unified transactions", () => {
     ).toContainText("Fixed Amount");
   });
 
-  test("supports Safebox pause, resume and disable with confirmation and activity log", async ({
+  test("Safebox pause, resume and disable returns balance minus breaking fee and forfeited interest", async ({
     page,
   }) => {
     await openSavingsTab(page, "cus_1001");
@@ -432,49 +432,233 @@ test.describe("Customer details — savings and unified transactions", () => {
     await expect(page.getByTestId("savings-detail-overview")).toContainText(
       "Enabled",
     );
+    await expect(page.getByTestId("customer-main-balance")).toContainText(
+      "842,300.50",
+    );
+    await expect(page.getByTestId("automatic-deposit-schedule")).toContainText(
+      "Scheduled",
+    );
 
+    // Pause requires a reason and retains the balance in the account.
     await page.getByTestId("safebox-pause-button").click();
-    const confirmDialog = page.getByTestId("confirm-account-action-dialog");
-    await expect(confirmDialog).toContainText("Pause Safebox?");
-    await confirmDialog.getByRole("button", { name: "Cancel" }).click();
+    const pauseDialog = page.getByTestId("pause-savings-dialog");
+    await expect(pauseDialog).toContainText("Pause Safebox Savings?");
+    await expect(page.getByTestId("confirm-pause-action")).toBeDisabled();
+    await pauseDialog.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByTestId("safebox-pause-button")).toBeVisible();
 
     await page.getByTestId("safebox-pause-button").click();
-    await page.getByTestId("confirm-account-action").click();
+    await page.getByTestId("pause-reason").fill("Customer requested pause on auto-deposits.");
+    await page.getByTestId("confirm-pause-action").click();
     await expect(drawer).toContainText("Paused");
     await expect(page.getByTestId("safebox-resume-button")).toBeVisible();
     await expect(page.getByTestId("safebox-pause-button")).toHaveCount(0);
+    await expect(page.getByTestId("automatic-deposit-schedule")).not.toContainText(
+      "Scheduled",
+    );
+    await expect(page.getByTestId("customer-main-balance")).toContainText(
+      "842,300.50",
+    );
+    await expect(page.getByTestId("savings-detail-overview")).toContainText(
+      "402,400.00",
+    );
 
+    // Resume reactivates the schedule.
     await page.getByTestId("safebox-resume-button").click();
-    await expect(page.getByTestId("confirm-account-action-dialog")).toContainText(
-      "Resume Safebox?",
+    await expect(page.getByTestId("pause-savings-dialog")).toContainText(
+      "Resume Safebox Savings?",
     );
-    await page.getByTestId("confirm-account-action").click();
+    await page.getByTestId("pause-reason").fill("Customer confirmed restart.");
+    await page.getByTestId("confirm-pause-action").click();
     await expect(page.getByTestId("safebox-pause-button")).toBeVisible();
-
-    await page.getByTestId("safebox-disable-button").click();
-    await expect(page.getByTestId("confirm-account-action-dialog")).toContainText(
-      "Disable Safebox?",
+    await expect(page.getByTestId("automatic-deposit-schedule")).toContainText(
+      "Scheduled",
     );
-    await page.getByTestId("confirm-account-action").click();
+
+    // Disable confirmation shows fee, forfeiture and expected return.
+    await page.getByTestId("safebox-disable-button").click();
+    const disableDialog = page.getByTestId("disable-savings-dialog");
+    await expect(disableDialog).toBeVisible();
+    await expect(disableDialog).toContainText("Adaeze Okafor");
+    await expect(disableDialog).toContainText("PayRep Safebox");
+    await expect(disableDialog).toContainText("SBX-1001-01");
+    await expect(disableDialog).toContainText("402,400.00");
+    await expect(page.getByTestId("disable-fee-amount")).toContainText(
+      "4,024.00",
+    );
+    await expect(page.getByTestId("disable-forfeiture-amount")).toContainText(
+      "650.00",
+    );
+    await expect(page.getByTestId("disable-return-amount")).toContainText(
+      "398,376.00",
+    );
+    await expect(disableDialog).toContainText("Customer's Main Balance");
+    await expect(disableDialog).toContainText("2014488720");
+    await page.getByTestId("disable-reason").fill("Customer requested account closure.");
+    await page.getByTestId("confirm-disable-account").click();
+
     await expect(drawer).toContainText("Disabled");
+    await expect(drawer).toContainText("398,376.00");
+    await expect(page.getByTestId("customer-main-balance")).toContainText(
+      "1,240,676.50",
+    );
     await expect(page.getByTestId("safebox-pause-button")).toHaveCount(0);
     await expect(page.getByTestId("safebox-resume-button")).toHaveCount(0);
     await expect(page.getByTestId("safebox-disable-button")).toHaveCount(0);
+    await expect(page.getByTestId("automatic-deposit-schedule")).not.toContainText(
+      "Scheduled",
+    );
 
     await drawer.getByRole("button", { name: "Close", exact: true }).last().click();
+
+    // Savings summary excludes the returned balance; history remains intact.
+    await expect(page.getByTestId("savings-total")).toContainText("1,867,550.00");
+    await expect(page.getByTestId("savings-active-count")).toContainText("3");
+    await expect(page.getByTestId("disabled-return-note-sub_sbx_1001_1")).toContainText(
+      "398,376.00 returned to Main Balance",
+    );
+
+    // Return transaction and separate breaking fee appear in unified history.
+    await page.getByTestId("customer-tab-transactions").click();
+    await page.getByTestId("transaction-search").fill("SVR-");
+    await expect(page.locator('[data-testid^="transaction-row-SVR-"]')).toHaveCount(1);
+    await page.locator('[data-testid^="view-transaction-SVR-"]').click();
+    const txDrawer = page.getByTestId("transaction-detail-drawer");
+    await expect(txDrawer).toContainText("SBX-1001-01");
+    await expect(txDrawer).toContainText("Main Balance · 2014488720");
+    await expect(txDrawer).toContainText("398,376.00");
+    await expect(txDrawer).toContainText("4,024.00");
+    await expect(txDrawer).toContainText("Net amount returned");
+    await txDrawer.getByRole("button", { name: "Close", exact: true }).last().click();
+
+    await page.getByTestId("transaction-search").fill("SVF-");
+    await expect(page.locator('[data-testid^="transaction-row-SVF-"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid^="transaction-row-SVF-"]')).toContainText(
+      "Breaking Fee",
+    );
+    await expect(page.locator('[data-testid^="transaction-row-SVF-"]')).toContainText(
+      "4,024.00",
+    );
+
+    // Previous deposits remain in history.
+    await page.getByTestId("transaction-search").fill("SBX-1001-01-08");
+    await expect(page.getByTestId("transaction-row-SBX-1001-01-08")).toBeVisible();
+
+    // Activity log records administrator, reason, amount returned and fee.
     await page.getByTestId("customer-tab-activity").click();
     const log = page.getByTestId("activity-log-section");
-    await expect(log).toContainText("Safebox paused");
-    await expect(log).toContainText("Safebox resumed");
-    await expect(log).toContainText("Safebox disabled");
-    await expect(log).toContainText("enabled");
-    await expect(log).toContainText("paused");
-    await expect(log).toContainText("disabled");
+    await expect(log).toContainText("Savings account paused");
+    await expect(log).toContainText("Savings account resumed");
+    await expect(log).toContainText("Savings account disabled");
+    await expect(log).toContainText("Customer requested pause on auto-deposits.");
+    await expect(log).toContainText("Customer requested account closure.");
+    await expect(log).toContainText("398,376.00");
+    await expect(log).toContainText("Fee ₦4,024.00");
     await expect(log).toContainText("Demo Operator");
   });
 
-  test("supports editing Spend & Save rule and disabling the subscription", async ({
+  test("Target Savings pause, resume and disable forfeits accrued interest and applies early withdrawal fee", async ({
+    page,
+  }) => {
+    await openSavingsTab(page, "cus_1001");
+    await page.getByTestId("open-subscription-sub_tgt_1001_1").click();
+    const drawer = page.getByTestId("savings-detail-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(page.getByTestId("contribution-schedule")).toContainText(
+      "Scheduled",
+    );
+
+    await page.getByTestId("target-pause-button").click();
+    const pauseDialog = page.getByTestId("pause-savings-dialog");
+    await expect(pauseDialog).toContainText("Pause Target Savings?");
+    await page.getByTestId("pause-reason").fill("Temporary pause requested by customer.");
+    await page.getByTestId("confirm-pause-action").click();
+    await expect(drawer).toContainText("Paused");
+    await expect(page.getByTestId("contribution-schedule")).not.toContainText(
+      "Scheduled",
+    );
+    await expect(page.getByTestId("customer-main-balance")).toContainText(
+      "842,300.50",
+    );
+
+    await page.getByTestId("target-resume-button").click();
+    await page.getByTestId("pause-reason").fill("Customer confirmed resumption.");
+    await page.getByTestId("confirm-pause-action").click();
+    await expect(page.getByTestId("target-pause-button")).toBeVisible();
+    await expect(page.getByTestId("contribution-schedule")).toContainText(
+      "Scheduled",
+    );
+
+    await page.getByTestId("target-disable-button").click();
+    const disableDialog = page.getByTestId("disable-savings-dialog");
+    await expect(disableDialog).toContainText("Target Savings Plus");
+    await expect(disableDialog).toContainText("TSA-1001-01");
+    // 1,250,000 saved + 30,300 posted interest = 1,280,300 withdrawable.
+    await expect(disableDialog).toContainText("1,280,300.00");
+    // 1% early withdrawal fee = 12,803.00; return = 1,267,497.00.
+    await expect(page.getByTestId("disable-fee-amount")).toContainText(
+      "12,803.00",
+    );
+    await expect(page.getByTestId("disable-forfeiture-amount")).toContainText(
+      "24,600.00",
+    );
+    await expect(page.getByTestId("disable-return-amount")).toContainText(
+      "1,267,497.00",
+    );
+    await expect(disableDialog).toContainText("Main Balance");
+    await page.getByTestId("disable-reason").fill("Customer requested early closure.");
+    await page.getByTestId("confirm-disable-account").click();
+
+    await expect(drawer).toContainText("Disabled");
+    await expect(page.getByTestId("customer-main-balance")).toContainText(
+      "2,109,797.50",
+    );
+    await expect(page.getByTestId("target-pause-button")).toHaveCount(0);
+    await expect(page.getByTestId("target-disable-button")).toHaveCount(0);
+    await expect(page.getByTestId("contribution-schedule")).not.toContainText(
+      "Scheduled",
+    );
+
+    // Interest history preserves prior records and shows separate forfeiture.
+    const interest = page.getByTestId("interest-history");
+    await expect(interest).toContainText("Account disable");
+    await expect(interest).toContainText("Forfeited ₦24,600.00");
+    await expect(interest).toContainText("Jul 2026");
+
+    await drawer.getByRole("button", { name: "Close", exact: true }).last().click();
+    // Remaining savings: 600,000 + 402,400 + 17,550 = 1,019,950.
+    await expect(page.getByTestId("savings-total")).toContainText("1,019,950.00");
+    await expect(page.getByTestId("disabled-return-note-sub_tgt_1001_1")).toContainText(
+      "1,267,497.00 returned to Main Balance",
+    );
+
+    await page.getByTestId("customer-tab-transactions").click();
+    await page.getByTestId("transaction-search").fill("SVR-");
+    await expect(page.locator('[data-testid^="transaction-row-SVR-"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid^="transaction-row-SVR-"]')).toContainText(
+      "Withdrawal",
+    );
+    await expect(page.locator('[data-testid^="transaction-row-SVR-"]')).toContainText(
+      "1,267,497.00",
+    );
+    await page.getByTestId("transaction-search").fill("SVF-");
+    await expect(page.locator('[data-testid^="transaction-row-SVF-"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid^="transaction-row-SVF-"]')).toContainText(
+      "Penalty",
+    );
+    await expect(page.locator('[data-testid^="transaction-row-SVF-"]')).toContainText(
+      "12,803.00",
+    );
+
+    await page.getByTestId("customer-tab-activity").click();
+    const log = page.getByTestId("activity-log-section");
+    await expect(log).toContainText("Savings account disabled");
+    await expect(log).toContainText("Customer requested early closure.");
+    await expect(log).toContainText("1,267,497.00");
+    await expect(log).toContainText("Fee ₦12,803.00");
+  });
+
+  test("supports editing, pausing and disabling Spend & Save while preserving originals", async ({
     page,
   }) => {
     await openSavingsTab(page, "cus_1001");
@@ -496,22 +680,88 @@ test.describe("Customer details — savings and unified transactions", () => {
     await expect(editDialog).toHaveCount(0);
     await expect(page.getByTestId("spend-save-rule")).toContainText("15%");
 
-    await page.getByTestId("spend-save-disable-button").click();
-    await expect(page.getByTestId("confirm-account-action-dialog")).toContainText(
-      "Disable Spend & Save?",
+    // Pause stops future deductions and keeps the wallet balance.
+    await page.getByTestId("spend-save-pause-button").click();
+    const pauseDialog = page.getByTestId("pause-savings-dialog");
+    await expect(pauseDialog).toContainText("Pause Spend & Save?");
+    await page.getByTestId("pause-reason").fill("Temporary stop on deductions.");
+    await page.getByTestId("confirm-pause-action").click();
+    await expect(drawer).toContainText("Paused");
+    await expect(page.getByTestId("spend-save-total")).toContainText("17,550.00");
+    await expect(page.getByTestId("customer-main-balance")).toContainText(
+      "842,300.50",
     );
-    await page.getByTestId("confirm-account-action").click();
+
+    await page.getByTestId("spend-save-resume-button").click();
+    await page.getByTestId("pause-reason").fill("Deductions should resume.");
+    await page.getByTestId("confirm-pause-action").click();
+    await expect(page.getByTestId("spend-save-pause-button")).toBeVisible();
+
+    // Disable returns the full wallet balance with no fee.
+    await page.getByTestId("spend-save-disable-button").click();
+    const disableDialog = page.getByTestId("disable-savings-dialog");
+    await expect(disableDialog).toContainText("PayRep Spend & Save");
+    await expect(disableDialog).toContainText("SSV-1001-01");
+    await expect(disableDialog).toContainText("17,550.00");
+    await expect(page.getByTestId("disable-fee-amount")).toContainText(
+      "None configured",
+    );
+    await expect(page.getByTestId("disable-forfeiture-amount")).toContainText(
+      "Not applicable",
+    );
+    await expect(page.getByTestId("disable-return-amount")).toContainText(
+      "17,550.00",
+    );
+    await page.getByTestId("disable-reason").fill("Customer moved savings to another goal.");
+    await page.getByTestId("confirm-disable-account").click();
+
     await expect(drawer).toContainText("Disabled");
+    await expect(page.getByTestId("customer-main-balance")).toContainText(
+      "859,850.50",
+    );
     await expect(page.getByTestId("edit-rule-button")).toHaveCount(0);
     await expect(page.getByTestId("spend-save-disable-button")).toHaveCount(0);
+    await expect(page.getByTestId("spend-save-pause-button")).toHaveCount(0);
+    // Historical deductions and failed attempts remain visible.
+    await expect(page.getByTestId("spend-save-successful-list")).toContainText(
+      "SD-1001-01",
+    );
+    await expect(page.getByTestId("spend-save-failed-list")).toContainText(
+      "SD-1001-07",
+    );
+    await expect(page.getByTestId("spend-save-successful")).toContainText("6");
+    await expect(page.getByTestId("spend-save-failed")).toContainText("1");
 
     await drawer.getByRole("button", { name: "Close", exact: true }).last().click();
+    await expect(page.getByTestId("savings-total")).toContainText("2,252,400.00");
+    await expect(page.getByTestId("savings-active-count")).toContainText("3");
+
+    await page.getByTestId("customer-tab-transactions").click();
+    await page.getByTestId("transaction-search").fill("SVR-");
+    await expect(page.locator('[data-testid^="transaction-row-SVR-"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid^="transaction-row-SVR-"]')).toContainText(
+      "Spend & Save Wallet · SSV-1001-01",
+    );
+    await expect(page.locator('[data-testid^="transaction-row-SVR-"]')).toContainText(
+      "Main Balance · 2014488720",
+    );
+    await page.getByTestId("transaction-search").fill("SD-1001-01");
+    await expect(page.getByTestId("transaction-row-SD-1001-01")).toBeVisible();
+    await page.getByTestId("transaction-search").fill("BNK-1001-007");
+    await expect(page.getByTestId("transaction-row-BNK-1001-007")).toContainText(
+      "Successful",
+    );
+
     await page.getByTestId("customer-tab-activity").click();
     const log = page.getByTestId("activity-log-section");
     await expect(log).toContainText("Savings rule updated");
     await expect(log).toContainText("10% (percentage)");
     await expect(log).toContainText("15% (percentage)");
-    await expect(log).toContainText("Spend & Save subscription disabled");
+    await expect(log).toContainText("Savings account paused");
+    await expect(log).toContainText("Savings account resumed");
+    await expect(log).toContainText("Savings account disabled");
+    await expect(log).toContainText("Customer moved savings to another goal.");
+    await expect(log).toContainText("17,550.00");
   });
 
   test("shows Target Savings account detail sections, schedules, filtered history and interest", async ({
