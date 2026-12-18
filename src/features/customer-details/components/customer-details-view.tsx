@@ -20,13 +20,40 @@ import {
   calculateSuggestedContribution,
 } from "@/features/customer-details/lib/savings";
 import { formatNaira } from "@/features/customer-details/lib/format";
+import {
+  administratorAccountId,
+  getKycPolicySnapshot,
+  hasResetVerificationLimitPermission,
+  resetLimitReachedMessage,
+} from "@/features/customer-details/lib/kyc";
+import {
+  appendKycReset,
+  buildCustomerManagementData,
+  consumeKycException,
+  createKycSeedActivity,
+  createKycVerifications,
+  getKycExceptionApprovals,
+  getKycResets,
+} from "@/features/customer-details/mock-customer-sections";
+import {
+  AddressUpdatesTab,
+  BonusStructuresTab,
+  DocumentsTab,
+  NotificationsTab,
+  SecurityTab,
+} from "@/features/customer-details/components/customer-management-tabs";
+import { KycTab } from "@/features/customer-details/components/kyc-tab";
+import type { KycResetResult } from "@/features/customer-details/components/kyc-tab";
 import { formatDate } from "@/features/reporting/lib/format";
 import type {
   ActivityLogEntry,
   ContributionScheduleEntry,
   Customer,
   CustomerDetailsData,
+  CustomerManagementData,
   InterestRecord,
+  KycVerificationRecord,
+  NotificationChannel,
   SafeboxSubscription,
   SavingsFrequency,
   SavingsSubscription,
@@ -52,15 +79,49 @@ type CustomerTab =
   | "accounts"
   | "transactions"
   | "savings"
-  | "activity";
+  | "kyc"
+  | "documents"
+  | "security"
+  | "notifications"
+  | "bonuses"
+  | "activity"
+  | "addresses";
 
 const TABS: Array<{ id: CustomerTab; label: string }> = [
   { id: "overview", label: "Overview" },
   { id: "accounts", label: "Accounts" },
   { id: "transactions", label: "Transactions" },
   { id: "savings", label: "Savings" },
+  { id: "kyc", label: "KYC" },
+  { id: "documents", label: "Documents" },
+  { id: "security", label: "Security" },
+  { id: "notifications", label: "Notifications" },
+  { id: "bonuses", label: "Bonus Structures" },
   { id: "activity", label: "Activity Log" },
+  { id: "addresses", label: "Address Updates" },
 ];
+
+let kycResetSequence = 0;
+function nextKycResetReference(type: "BVN" | "NIN", at: string) {
+  kycResetSequence += 1;
+  return `RST-${type}-${new Date(at).getFullYear()}-${String(100 + kycResetSequence)}`;
+}
+
+function withKycActivity(
+  base: CustomerDetailsData,
+  customer: Customer | null,
+): CustomerDetailsData {
+  if (!customer) return base;
+  const verifications = createKycVerifications(customer);
+  const seed = createKycSeedActivity(customer, verifications);
+  return {
+    ...base,
+    activityLog: [...seed, ...base.activityLog].sort(
+      (left, right) =>
+        new Date(right.at).getTime() - new Date(left.at).getTime(),
+    ),
+  };
+}
 
 function emptyDetails(): CustomerDetailsData {
   return {
@@ -148,9 +209,16 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
 
   const [fallback, setFallback] = useState<Customer | null>(null);
   const [mainBalance, setMainBalance] = useState<number | null>(null);
-  const [data, setData] = useState<CustomerDetailsData | null>(() =>
-    createCustomerDetailsData(customerId),
+  const [management, setManagement] = useState<CustomerManagementData | null>(
+    () => (staticCustomer ? buildCustomerManagementData(staticCustomer) : null),
   );
+  const [kycRevision, setKycRevision] = useState(0);
+  const [data, setData] = useState<CustomerDetailsData | null>(() => {
+    const base = createCustomerDetailsData(customerId);
+    return base
+      ? withKycActivity(base, getCustomer(customerId) ?? null)
+      : null;
+  });
   const [tab, setTab] = useState<CustomerTab>("overview");
   const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [selectedSubscriptionId, setSelectedSubscriptionId] = useState<
@@ -180,8 +248,10 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
           (entry) => entry.customerId === customerId,
         );
         if (record) {
-          setFallback(fallbackCustomer(record));
-          setData(emptyDetails());
+          const nextFallback = fallbackCustomer(record);
+          setFallback(nextFallback);
+          setData(withKycActivity(emptyDetails(), nextFallback));
+          setManagement(buildCustomerManagementData(nextFallback));
         }
       })
       .catch(() => {
@@ -778,6 +848,156 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
     notify("Spend & Save rule updated.");
   }
 
+  function handleKycReset(
+    verification: KycVerificationRecord,
+    reason: string,
+  ): KycResetResult {
+    if (!customer) {
+      return { ok: false, error: "Customer record is unavailable." };
+    }
+    if (!hasResetVerificationLimitPermission(session?.user.role)) {
+      return {
+        ok: false,
+        error:
+          "Your role does not include the Reset Verification Limit permission.",
+      };
+    }
+    if (!reason.trim()) {
+      return { ok: false, error: "Enter the reason for resetting this verification limit." };
+    }
+
+    const resets = getKycResets(verification.identifierKey);
+    const approvals = getKycExceptionApprovals(verification.identifierKey);
+    const now = new Date().toISOString();
+    const policy = getKycPolicySnapshot({
+      resets,
+      approvals,
+      now: new Date(now),
+    });
+
+    if (!policy.canReset) {
+      pushActivity({
+        customerId: customer.id,
+        action: "Reset limit reached",
+        outcome: "failed",
+        verificationType: verification.type,
+        verificationReference: `${verification.type} ${verification.maskedIdentifier}`,
+        previousValue: `${verification.attemptsUsed} attempts used`,
+        newValue: "Reset blocked",
+        reason,
+        note: resetLimitReachedMessage(verification.type),
+      });
+      return { ok: false, error: resetLimitReachedMessage(verification.type) };
+    }
+
+    const useException = !policy.canNormalReset;
+    const exception = useException ? policy.approvedException : undefined;
+    const reference = nextKycResetReference(verification.type, now);
+    const record = {
+      id: createLocalId("kyc_rst"),
+      reference,
+      verificationType: verification.type,
+      identifierKey: verification.identifierKey,
+      previousAttempts: verification.attemptsUsed,
+      newAttempts: 0,
+      reason: reason.trim(),
+      resetBy: administrator,
+      resetByAccountId: administratorAccountId(administrator),
+      resetAt: now,
+      resetType: useException
+        ? ("exception-authorised" as const)
+        : ("normal" as const),
+      exceptionReference: exception?.reference,
+    };
+    appendKycReset(record);
+    if (exception) {
+      consumeKycException({
+        identifierKey: verification.identifierKey,
+        reference: exception.reference,
+        resetReference: reference,
+        consumedBy: administrator,
+        consumedAt: now,
+      });
+    }
+
+    setManagement((current) =>
+      current
+        ? {
+            ...current,
+            kyc: current.kyc.map((entry) =>
+              entry.type === verification.type
+                ? { ...entry, attemptsUsed: 0 }
+                : entry,
+            ),
+          }
+        : current,
+    );
+    pushActivity({
+      customerId: customer.id,
+      action: "Verification limit reset",
+      outcome: "success",
+      verificationType: verification.type,
+      verificationReference: `${verification.type} ${verification.maskedIdentifier}`,
+      previousValue: `${verification.attemptsUsed} attempts used`,
+      newValue: "0 attempts used",
+      reason: reason.trim(),
+      note: `${useException ? "Exception-authorised reset" : "Normal reset"} ${reference}${
+        exception ? ` · Exception approval ${exception.reference} consumed` : ""
+      }. Reset reference ${reference}.`,
+    });
+    if (exception) {
+      pushActivity({
+        customerId: customer.id,
+        action: "Exception approval consumed",
+        outcome: "success",
+        verificationType: verification.type,
+        verificationReference: `${verification.type} ${verification.maskedIdentifier}`,
+        previousValue: "approved",
+        newValue: "consumed",
+        reason: reason.trim(),
+        note: `System Administrator approval ${exception.reference} was consumed by reset ${reference}. Approvals are single-use; attempts were reset by the separate reset action.`,
+      });
+    }
+    setKycRevision((current) => current + 1);
+    notify(
+      useException
+        ? `${verification.type} limit reset using exception ${exception?.reference}. Attempts used changed from ${verification.attemptsUsed} to 0.`
+        : `${verification.type} limit reset. Attempts used changed from ${verification.attemptsUsed} to 0.`,
+    );
+    return { ok: true, reset: record, exceptionConsumed: exception };
+  }
+
+  function handleNotificationToggle(
+    preferenceId: string,
+    channel: NotificationChannel,
+    enabled: boolean,
+  ) {
+    setManagement((current) => {
+      if (!current) return current;
+      const preference = current.notifications.preferences.find(
+        (entry) => entry.id === preferenceId,
+      );
+      const next = {
+        ...current,
+        notifications: {
+          ...current.notifications,
+          preferences: current.notifications.preferences.map((entry) =>
+            entry.id === preferenceId
+              ? {
+                  ...entry,
+                  channels: { ...entry.channels, [channel]: enabled },
+                }
+              : entry,
+          ),
+        },
+      };
+      notify(
+        `${preference?.category ?? "Notification"} ${channel} preference ${enabled ? "enabled" : "disabled"} (prototype).`,
+      );
+      return next;
+    });
+  }
+
   return (
     <div className="space-y-5" data-testid="customer-profile">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -984,8 +1204,72 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
                 onGoToTransactions={() => setTab("transactions")}
               />
             ) : null}
+            {tab === "kyc" ? (
+              management ? (
+                <KycTab
+                  customer={customer}
+                  verifications={management.kyc}
+                  role={session?.user.role}
+                  revision={kycRevision}
+                  onResetVerification={handleKycReset}
+                />
+              ) : (
+                <InlineNotice>Loading customer management data…</InlineNotice>
+              )
+            ) : null}
+            {tab === "documents" ? (
+              management ? (
+                <DocumentsTab
+                  customer={customer}
+                  documents={management.documents}
+                />
+              ) : (
+                <InlineNotice>Loading customer management data…</InlineNotice>
+              )
+            ) : null}
+            {tab === "security" ? (
+              management ? (
+                <SecurityTab
+                  customer={customer}
+                  security={management.security}
+                />
+              ) : (
+                <InlineNotice>Loading customer management data…</InlineNotice>
+              )
+            ) : null}
+            {tab === "notifications" ? (
+              management ? (
+                <NotificationsTab
+                  customer={customer}
+                  notifications={management.notifications}
+                  onTogglePreference={handleNotificationToggle}
+                />
+              ) : (
+                <InlineNotice>Loading customer management data…</InlineNotice>
+              )
+            ) : null}
+            {tab === "bonuses" ? (
+              management ? (
+                <BonusStructuresTab
+                  customer={customer}
+                  bonusStructures={management.bonusStructures}
+                />
+              ) : (
+                <InlineNotice>Loading customer management data…</InlineNotice>
+              )
+            ) : null}
             {tab === "activity" ? (
               <ActivityLogTab entries={data.activityLog} />
+            ) : null}
+            {tab === "addresses" ? (
+              management ? (
+                <AddressUpdatesTab
+                  customer={customer}
+                  addresses={management.addresses}
+                />
+              ) : (
+                <InlineNotice>Loading customer management data…</InlineNotice>
+              )
             ) : null}
           </div>
 

@@ -253,6 +253,9 @@ export interface ActivityLogEntry {
   reason?: string;
   amountReturned?: number;
   feeAmount?: number;
+  verificationType?: VerificationType;
+  /** Masked verification identifier or reset reference for traceability. */
+  verificationReference?: string;
 }
 
 export interface CustomerDetailsData {
@@ -280,4 +283,186 @@ export interface UnifiedTransaction {
   channel?: string;
   failureReason?: string;
   savings?: SavingsTransaction;
+}
+
+
+// ---------------------------------------------------------------------------
+// KYC & additional customer management sections
+// ---------------------------------------------------------------------------
+
+export type VerificationType = "BVN" | "NIN";
+
+export type KycVerificationStatus =
+  | "verified"
+  | "pending"
+  | "failed"
+  | "unverified";
+
+export type KycLookupOutcome = "successful" | "failed";
+
+export interface KycLookupRecord {
+  id: string;
+  verificationType: VerificationType;
+  administratorName: string;
+  administratorAccountId: string;
+  lookupAt: string;
+  attemptNumber: number;
+  outcome: KycLookupOutcome;
+}
+
+export type KycResetType = "normal" | "exception-authorised";
+
+export interface KycResetRecord {
+  id: string;
+  reference: string;
+  verificationType: VerificationType;
+  /** Underlying BVN/NIN key used to enforce the shared reset policy. */
+  identifierKey: string;
+  previousAttempts: number;
+  newAttempts: number;
+  reason: string;
+  resetBy: string;
+  resetByAccountId: string;
+  resetAt: string;
+  resetType: KycResetType;
+  exceptionReference?: string;
+}
+
+export interface KycExceptionApproval {
+  reference: string;
+  verificationType: VerificationType;
+  identifierKey: string;
+  approvedBy: string;
+  approvedByAccountId: string;
+  approvedAt: string;
+  note?: string;
+  status: "approved" | "consumed";
+  consumedAt?: string;
+  consumedBy?: string;
+  consumedByResetReference?: string;
+}
+
+export interface KycVerificationRecord {
+  type: VerificationType;
+  maskedIdentifier: string;
+  /** Underlying identifier key — used only for the shared reset policy. */
+  identifierKey: string;
+  status: KycVerificationStatus;
+  attemptsUsed: number;
+  maxAttempts: number;
+  lookupHistory: KycLookupRecord[];
+}
+
+export type DocumentVerificationStatus =
+  | "verified"
+  | "pending"
+  | "rejected"
+  | "expired";
+
+export interface CustomerDocumentRecord {
+  id: string;
+  name: string;
+  documentType: string;
+  reference: string;
+  uploadedAt: string;
+  expiryDate?: string;
+  status: DocumentVerificationStatus;
+  verifiedBy?: string;
+  note?: string;
+}
+
+export interface SecurityActivityRecord {
+  id: string;
+  at: string;
+  action: string;
+  channel: string;
+  status: "successful" | "failed";
+  detail?: string;
+}
+
+export interface CustomerSecurityProfile {
+  securityStatus: "protected" | "attention-required";
+  twoFactorEnabled: boolean;
+  transactionPinSet: boolean;
+  biometricLoginEnabled: boolean;
+  lastPasswordChangeAt: string;
+  lastLoginAt: string;
+  failedLoginAttemptsLast30Days: number;
+  activeSessions: number;
+  activity: SecurityActivityRecord[];
+}
+
+export type NotificationChannel = "Email" | "SMS" | "Push" | "In-app";
+
+export interface NotificationPreference {
+  id: string;
+  category: string;
+  description: string;
+  channels: Record<NotificationChannel, boolean>;
+}
+
+export interface NotificationHistoryRecord {
+  id: string;
+  title: string;
+  message: string;
+  channel: NotificationChannel;
+  sentAt: string;
+  status: "delivered" | "failed" | "pending";
+  destination: string;
+}
+
+export interface CustomerNotificationsData {
+  preferences: NotificationPreference[];
+  history: NotificationHistoryRecord[];
+}
+
+export interface BonusStructureRecord {
+  id: string;
+  name: string;
+  type: string;
+  status: "active" | "inactive" | "expired";
+  startDate: string;
+  endDate?: string;
+  summary: string;
+  value: string;
+  qualification?: string;
+}
+
+export interface AddressRecord {
+  id: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  country: string;
+  postalCode?: string;
+  effectiveFrom: string;
+  effectiveTo?: string;
+  status: "current" | "previous";
+}
+
+export interface AddressActivityRecord {
+  id: string;
+  at: string;
+  action: string;
+  status: "verified" | "pending" | "rejected";
+  changedBy: string;
+  note?: string;
+}
+
+export interface CustomerAddressesData {
+  current: AddressRecord;
+  previous: AddressRecord[];
+  updateStatus: "verified" | "pending-verification";
+  lastUpdatedAt: string;
+  activity: AddressActivityRecord[];
+}
+
+export interface CustomerManagementData {
+  kyc: KycVerificationRecord[];
+  documents: CustomerDocumentRecord[];
+  security: CustomerSecurityProfile;
+  notifications: CustomerNotificationsData;
+  bonusStructures: BonusStructureRecord[];
+  addresses: CustomerAddressesData;
 }

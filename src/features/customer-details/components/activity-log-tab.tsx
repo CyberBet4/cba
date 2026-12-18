@@ -33,7 +33,7 @@ export function ActivityLogTab({ entries }: { entries: ActivityLogEntry[] }) {
                 <th className="py-2 pr-3 font-medium">Date and time</th>
                 <th className="py-2 pr-3 font-medium">Administrator</th>
                 <th className="py-2 pr-3 font-medium">Action</th>
-                <th className="py-2 pr-3 font-medium">Savings product</th>
+                <th className="py-2 pr-3 font-medium">Related record</th>
                 <th className="py-2 pr-3 font-medium">Previous value</th>
                 <th className="py-2 pr-3 font-medium">Updated value</th>
                 <th className="py-2 pr-3 font-medium">Reason</th>
@@ -62,7 +62,15 @@ export function ActivityLogTab({ entries }: { entries: ActivityLogEntry[] }) {
                     ) : null}
                   </td>
                   <td className="py-2.5 pr-3 align-top text-muted-foreground">
-                    {entry.productName ?? "—"}
+                    {entry.productName ??
+                      (entry.verificationType
+                        ? `${entry.verificationType} Verification`
+                        : "—")}
+                    {entry.verificationReference ? (
+                      <p className="mt-0.5 text-[9px]">
+                        {entry.verificationReference}
+                      </p>
+                    ) : null}
                   </td>
                   <td className="py-2.5 pr-3 align-top text-muted-foreground">
                     {entry.previousValue ?? "—"}

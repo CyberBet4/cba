@@ -1,0 +1,145 @@
+import type {
+  KycExceptionApproval,
+  KycResetRecord,
+  VerificationType,
+} from "@/features/customer-details/types";
+
+export const KYC_RESET_WINDOW_HOURS = 24;
+export const KYC_MAX_NORMAL_RESETS = 2;
+export const RESET_VERIFICATION_LIMIT_PERMISSION = "Reset Verification Limit";
+
+export const ADMINISTRATOR_ACCOUNTS: Record<string, string> = {
+  "Demo Operator": "ADM-1001",
+  "Triumph Anazia": "ADM-1002",
+  "Amina Bello": "SYS-0001",
+};
+
+/** Mock role → permission map for the prototype. */
+export const MOCK_ROLE_PERMISSIONS: Record<string, string[]> = {
+  "Banking Operations": [
+    RESET_VERIFICATION_LIMIT_PERMISSION,
+    "Subscribe Customer",
+    "Manage Savings Controls",
+  ],
+  "System Administrator": [
+    RESET_VERIFICATION_LIMIT_PERMISSION,
+    "Approve Verification Exception",
+    "Subscribe Customer",
+    "Manage Savings Controls",
+  ],
+  "Compliance Officer": ["View Customer Details", "View KYC"],
+  "Support Officer": ["View Customer Details"],
+};
+
+export function administratorAccountId(name: string) {
+  return ADMINISTRATOR_ACCOUNTS[name] ?? "ADM-2000";
+}
+
+export function hasPermission(
+  role: string | undefined,
+  permission: string,
+) {
+  const effectiveRole = role?.trim() || "Banking Operations";
+  return MOCK_ROLE_PERMISSIONS[effectiveRole]?.includes(permission) ?? false;
+}
+
+export function hasResetVerificationLimitPermission(role?: string) {
+  return hasPermission(role, RESET_VERIFICATION_LIMIT_PERMISSION);
+}
+
+export interface KycPolicySnapshot {
+  windowHours: number;
+  maxNormalResets: number;
+  totalSuccessfulResets: number;
+  resetsLast24h: number;
+  normalResetsLast24h: number;
+  normalResetsRemaining: number;
+  normalLimitReached: boolean;
+  nextNormalAllowanceAt?: string;
+  lastReset?: KycResetRecord;
+  approvedException?: KycExceptionApproval;
+  canNormalReset: boolean;
+  canExceptionReset: boolean;
+  canReset: boolean;
+}
+
+/**
+ * Rolling-window policy calculation for a BVN/NIN identifier. All reset
+ * records for the underlying identifier are shared across customer records.
+ */
+export function getKycPolicySnapshot({
+  resets,
+  approvals,
+  now = new Date(),
+}: {
+  resets: KycResetRecord[];
+  approvals: KycExceptionApproval[];
+  now?: Date;
+}): KycPolicySnapshot {
+  const cutoff = now.getTime() - KYC_RESET_WINDOW_HOURS * 3_600_000;
+  const sortedResets = [...resets].sort(
+    (left, right) =>
+      new Date(right.resetAt).getTime() - new Date(left.resetAt).getTime(),
+  );
+  const resetsInWindow = sortedResets.filter(
+    (record) => new Date(record.resetAt).getTime() > cutoff,
+  );
+  const normalInWindow = resetsInWindow
+    .filter((record) => record.resetType === "normal")
+    .sort(
+      (left, right) =>
+        new Date(left.resetAt).getTime() - new Date(right.resetAt).getTime(),
+    );
+  const nextNormalAllowanceAt =
+    normalInWindow.length >= KYC_MAX_NORMAL_RESETS
+      ? new Date(
+          new Date(normalInWindow[0].resetAt).getTime() +
+            KYC_RESET_WINDOW_HOURS * 3_600_000,
+        ).toISOString()
+      : undefined;
+  const approvedException = approvals.find(
+    (approval) => approval.status === "approved",
+  );
+  const normalResetsRemaining = Math.max(
+    0,
+    KYC_MAX_NORMAL_RESETS - normalInWindow.length,
+  );
+  const canNormalReset = normalInWindow.length < KYC_MAX_NORMAL_RESETS;
+  const canExceptionReset = !canNormalReset && Boolean(approvedException);
+
+  return {
+    windowHours: KYC_RESET_WINDOW_HOURS,
+    maxNormalResets: KYC_MAX_NORMAL_RESETS,
+    totalSuccessfulResets: resets.length,
+    resetsLast24h: resetsInWindow.length,
+    normalResetsLast24h: normalInWindow.length,
+    normalResetsRemaining,
+    normalLimitReached: !canNormalReset,
+    nextNormalAllowanceAt,
+    lastReset: sortedResets[0],
+    approvedException,
+    canNormalReset,
+    canExceptionReset,
+    canReset: canNormalReset || canExceptionReset,
+  };
+}
+
+export function resetLimitReachedMessage(type: VerificationType) {
+  return `This ${type} has reached its maximum of ${KYC_MAX_NORMAL_RESETS} resets within ${KYC_RESET_WINDOW_HOURS} hours. Contact a System Administrator to request approval for an additional reset.`;
+}
+
+export function kycVerificationStatusLabel(status: string) {
+  if (status === "verified") return "Verified";
+  if (status === "pending") return "Pending";
+  if (status === "failed") return "Failed";
+  return "Unverified";
+}
+
+export function kycVerificationStatusTone(
+  status: string,
+): "success" | "warning" | "destructive" | "muted" {
+  if (status === "verified") return "success";
+  if (status === "pending") return "warning";
+  if (status === "failed") return "destructive";
+  return "muted";
+}

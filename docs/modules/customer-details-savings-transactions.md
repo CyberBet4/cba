@@ -9,7 +9,9 @@
 | Route | Purpose |
 | --- | --- |
 | `/customers` | Existing module placeholder retained, plus a **Customer directory prototype** table linking to customer details |
-| `/customers/[customerId]` | Proposed **Customer Details** experience with five tabs: Overview, Accounts, Transactions, Savings, Activity Log |
+| `/customers/[customerId]` | Proposed **Customer Details** experience with eleven tabs: Overview, Accounts, Transactions, Savings, KYC, Documents, Security, Notifications, Bonus Structures, Activity Log, Address Updates |
+
+> KYC and the additional management tabs are documented in [customer-kyc.md](./customer-kyc.md). Savings, transactions, Activity Log and customer overview behaviour below remain unchanged.
 
 - Existing reporting deep links to `/customers/[customerId]` remain supported: the Overview tab preserves the `customer-profile` wrapper, the **Mobile App & Device Information** card (`customer-mobile-app-info`) and the *Back to Mobile App Versions* link, and unknown reporting customer IDs resolve from the reporting snapshot with empty savings/transaction data.
 - `/customers/tier-upgrade-requests` and all unrelated prototype modules are unchanged.
