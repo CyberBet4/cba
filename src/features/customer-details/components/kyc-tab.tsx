@@ -690,8 +690,6 @@ function VerificationIdentifierDialog({
     }
   }
 
-  const dialogTitle =
-    result?.outcome === "success" ? `${type} verified successfully.` : title;
   const failureMessage =
     result && result.attemptsRemaining <= 0
       ? "Verification limit reached. Contact a System Administrator."
@@ -708,9 +706,48 @@ function VerificationIdentifierDialog({
         className="max-h-[88vh] max-w-lg overflow-y-auto"
         data-testid="kyc-verify-dialog"
       >
-        <DialogTitle>{dialogTitle}</DialogTitle>
+        {result?.outcome === "success" ? (
+          <div
+            className="flex min-h-[380px] animate-in flex-col items-center justify-center py-2 text-center duration-300 ease-out fade-in zoom-in-95 motion-reduce:animate-none"
+            data-testid="kyc-verify-success"
+          >
+            <div className="flex size-24 items-center justify-center rounded-full bg-success-soft ring-1 ring-success-border/60">
+              <CheckCircle2
+                className="size-16 text-success"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+            </div>
+            <DialogTitle className="mt-6 text-center text-[20px] leading-7 font-semibold tracking-[-0.02em] text-foreground sm:text-[22px]">
+              {type} verified successfully
+            </DialogTitle>
+            <DialogDescription className="mt-2 max-w-sm text-center text-[12px] leading-5 text-muted-foreground">
+              The customer&apos;s verification information has been confirmed.
+            </DialogDescription>
+            <div
+              className="mt-6 w-full max-w-xs rounded-xl border border-border bg-surface-sunken px-4 py-3"
+              data-testid="kyc-verify-success-identifier"
+            >
+              <p className="text-[14px] font-semibold tracking-[0.04em] tabular-nums text-foreground">
+                <span className="sr-only">Masked {type} identifier: </span>
+                {result.verification.maskedIdentifier}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="lg"
+              className="mt-8 w-full"
+              onClick={onCancel}
+              data-testid="kyc-verify-done"
+            >
+              Done
+            </Button>
+          </div>
+        ) : (
+          <>
+            <DialogTitle>{title}</DialogTitle>
 
-        {!result && !loading ? (
+            {!result && !loading ? (
           <>
             <DialogDescription>
               Enter the customer&apos;s identifier and verify.
@@ -818,55 +855,37 @@ function VerificationIdentifierDialog({
           </div>
         ) : null}
 
-        {result && result.outcome === "success" ? (
-          <div data-testid="kyc-verify-success">
-            <div className="mt-1 flex items-center gap-2 text-success">
-              <CheckCircle2 className="size-5" aria-hidden="true" />
-              <p className="text-[13px] font-medium tabular-nums">
-                {result.verification.maskedIdentifier}
-              </p>
-            </div>
-            <div className="mt-5 flex justify-end border-t border-border pt-4">
-              <Button
-                type="button"
-                onClick={onCancel}
-                data-testid="kyc-verify-done"
-              >
-                Done
-              </Button>
-            </div>
-          </div>
-        ) : null}
-
-        {result && result.outcome !== "success" ? (
-          <div data-testid="kyc-verify-failure">
-            <div className="mt-1 rounded-lg border border-destructive-border bg-destructive-soft px-3 py-2.5 text-destructive">
-              <p className="text-[12px] font-medium">{failureMessage}</p>
-            </div>
-            <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={onCancel}
-                data-testid="kyc-verify-close"
-              >
-                Close
-              </Button>
-              {result.attemptsRemaining > 0 ? (
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setResult(null);
-                    setError(null);
-                  }}
-                  data-testid="kyc-verify-retry"
-                >
-                  Try Again
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
+            {result ? (
+              <div data-testid="kyc-verify-failure">
+                <div className="mt-1 rounded-lg border border-destructive-border bg-destructive-soft px-3 py-2.5 text-destructive">
+                  <p className="text-[12px] font-medium">{failureMessage}</p>
+                </div>
+                <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={onCancel}
+                    data-testid="kyc-verify-close"
+                  >
+                    Close
+                  </Button>
+                  {result.attemptsRemaining > 0 ? (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setResult(null);
+                        setError(null);
+                      }}
+                      data-testid="kyc-verify-retry"
+                    >
+                      Try Again
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -128,9 +128,21 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
     const success = page.getByTestId("kyc-verify-success");
     await expect(success).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "BVN verified successfully." }),
+      dialog.getByRole("heading", { name: "BVN verified successfully" }),
     ).toBeVisible();
-    await expect(success).toContainText("222••••••555");
+    await expect(success).toContainText(
+      "The customer's verification information has been confirmed.",
+    );
+    await expect(
+      page.getByTestId("kyc-verify-success-identifier"),
+    ).toHaveText("Masked BVN identifier: 222••••••555");
+    const successIcon = success.locator("svg").first();
+    const iconBox = await successIcon.boundingBox();
+    expect(iconBox?.width ?? 0).toBeGreaterThanOrEqual(60);
+    expect(iconBox?.height ?? 0).toBeGreaterThanOrEqual(60);
+    await expect(
+      dialog.getByRole("button", { name: "Close dialog" }),
+    ).toBeVisible();
     await expect(dialog).not.toContainText("Simulated verification result");
     await page.getByTestId("kyc-verify-done").click();
     await expect(dialog).toHaveCount(0);
@@ -328,7 +340,7 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
     await expect(page.getByTestId("kyc-verify-loading")).toBeVisible();
     await expect(page.getByTestId("kyc-verify-success")).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "BVN verified successfully." }),
+      dialog.getByRole("heading", { name: "BVN verified successfully" }),
     ).toBeVisible();
     await expect(page.getByTestId("kyc-verify-success")).toContainText(
       "222••••••677",
@@ -352,7 +364,7 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
     await page.getByTestId("kyc-verify-submit").click();
     await expect(page.getByTestId("kyc-verify-success")).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "NIN verified successfully." }),
+      dialog.getByRole("heading", { name: "NIN verified successfully" }),
     ).toBeVisible();
     await expect(page.getByTestId("kyc-verify-success")).toContainText(
       "556••••••678",
@@ -405,7 +417,7 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
     await page.getByTestId("kyc-verify-submit").click();
     await expect(page.getByTestId("kyc-verify-success")).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "NIN verified successfully." }),
+      dialog.getByRole("heading", { name: "NIN verified successfully" }),
     ).toBeVisible();
     await page.getByTestId("kyc-verify-done").click();
 
@@ -449,7 +461,15 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
     await openKyc(page, "cus_1001");
     await page.getByTestId("kyc-update-bvn").click();
     await expect(page.getByTestId("kyc-verify-dialog")).toBeVisible();
-    const hasOverflow = await page.evaluate(
+    let hasOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    expect(hasOverflow).toBe(false);
+    await page.getByTestId("kyc-verify-submit").click();
+    await expect(page.getByTestId("kyc-verify-success")).toBeVisible();
+    hasOverflow = await page.evaluate(
       () =>
         document.documentElement.scrollWidth >
         document.documentElement.clientWidth,
