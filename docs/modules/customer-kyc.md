@@ -64,7 +64,13 @@ Documented in `src/features/customer-details/lib/kyc.ts`.
   - When a normal reset is no longer allowed and an approved exception exists, **Reset Verification Limit** opens the reset confirmation dialog in exception mode; confirming requires a separate reset reason, records `resetType: exception-authorised`, links the approval reference, and marks the approval **consumed** (single use).
   - Consumed approvals are no longer offered; further resets are blocked.
   - Seed approval: `EXC-BVN-2026-041` (approved by System Administrator Amina Bello) for the shared BVN. No exception exists for the seeded NIN, which starts at its limit.
-- Reset confirmation modal displays customer name, verification type, masked identifier, attempts used, maximum attempts, remaining attempts, total successful resets, resets within last 24 hours, last reset date, last reset administrator, and a mandatory **Reason for reset** textarea with placeholder *"Enter the reason for resetting this verification limit."*. **Confirm Reset** remains disabled until a reason is entered.
+- Reset confirmation modal layout:
+  - Compact customer metadata line: customer name, verification type, masked identifier and verification status.
+  - A prominent **Verification Attempts** section showing the large used-attempt count, `"X of Y attempts used"`, a horizontal progress bar (`attemptsUsed / maximumAttempts × 100`, neutral for normal usage, warning at high usage ≥ 2/3, destructive at limit), and left/right labels `"X used"` / `"Y remaining"`. Attempts used, maximum attempts and remaining attempts are not repeated as separate rows.
+  - Two side-by-side compact reset statistics only: **Total successful resets** and **Resets within last 24 hours** (`X of 2`).
+  - Short secondary explanation: *"After confirmation, the verification attempt counter will reset to 0. Previous lookup and reset records will be preserved."*
+  - Last reset date and last reset administrator are not shown in the modal; they remain available in Verification Details and Reset History.
+  - Mandatory **Reason for reset** textarea with placeholder *"Enter the reason for resetting this verification limit."*. **Confirm Reset** remains disabled until a reason is entered.
 - On success: attempt counter resets to 0, previous/new attempts, administrator, reason, timestamp and reset type are recorded, successful reset count increments, reset history updates immediately, and prior lookup/reset records remain accessible.
 
 ### Permission model

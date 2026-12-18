@@ -241,19 +241,46 @@ test.describe("Customer Details — KYC and additional management sections", () 
     await openKycResetDialog(page, "bvn");
     let dialog = page.getByTestId("kyc-reset-dialog");
     await expect(dialog).toContainText("Reset BVN Verification Limit");
-    await expect(dialog).toContainText("Adaeze Okafor");
-    await expect(dialog).toContainText("BVN");
-    await expect(dialog).toContainText("222••••••901");
-    await expect(dialog).toContainText("Attempts used");
-    await expect(dialog).toContainText("2");
-    await expect(dialog).toContainText("Maximum attempts");
-    await expect(dialog).toContainText("3");
-    await expect(dialog).toContainText("Remaining attempts");
-    await expect(dialog).toContainText("Total successful resets");
-    await expect(dialog).toContainText("Resets within last 24 hours");
-    await expect(dialog).toContainText("Last reset date");
-    await expect(dialog).toContainText("Last reset administrator");
-    await expect(dialog).toContainText("Triumph Anazia");
+    await expect(dialog).toContainText(
+      "After confirmation, the verification attempt counter will reset to 0. Previous lookup and reset records will be preserved.",
+    );
+    const customerMeta = page.getByTestId("kyc-reset-customer");
+    await expect(customerMeta).toContainText("Adaeze Okafor");
+    await expect(customerMeta).toContainText("BVN Verification");
+    await expect(customerMeta).toContainText("222••••••901");
+    await expect(customerMeta).toContainText("Verified");
+
+    // Attempt usage is presented once as a progress component.
+    const attemptSummary = page.getByTestId("kyc-attempt-summary");
+    await expect(attemptSummary).toContainText("Verification Attempts");
+    await expect(attemptSummary).toContainText("2 of 3 attempts used");
+    await expect(attemptSummary).toContainText("2 used");
+    await expect(attemptSummary).toContainText("1 remaining");
+    await expect(page.getByTestId("kyc-attempt-used")).toContainText("2");
+    await expect(attemptSummary).toHaveAttribute("data-usage-level", "high");
+    await expect(page.getByTestId("kyc-attempt-progress")).toHaveAttribute(
+      "data-fill",
+      "66.7",
+    );
+    await expect(page.getByTestId("kyc-attempt-progress")).toHaveAttribute(
+      "aria-valuenow",
+      "67",
+    );
+    await expect(dialog).not.toContainText("Maximum attempts");
+    await expect(dialog).not.toContainText("Remaining attempts");
+    await expect(dialog).not.toContainText("Normal resets remaining");
+    await expect(dialog).not.toContainText("Last reset date");
+    await expect(dialog).not.toContainText("Last reset administrator");
+    await expect(dialog).not.toContainText("Triumph Anazia");
+
+    // Only two compact reset statistics are shown.
+    const stats = page.getByTestId("kyc-reset-stats");
+    await expect(stats).toContainText("Total successful resets");
+    await expect(stats).toContainText("Resets within last 24 hours");
+    await expect(page.getByTestId("kyc-total-resets")).toContainText("1");
+    await expect(page.getByTestId("kyc-resets-24h")).toContainText("0 of 2");
+    await expect(dialog).not.toContainText("1 of 2");
+
     const reason = page.getByTestId("kyc-reset-reason");
     await expect(reason).toHaveAttribute(
       "placeholder",
@@ -277,8 +304,19 @@ test.describe("Customer Details — KYC and additional management sections", () 
     // Second normal reset reaches the limit.
     await openKycResetDialog(page, "bvn");
     dialog = page.getByTestId("kyc-reset-dialog");
-    await expect(dialog).toContainText("Resets within last 24 hours");
-    await expect(dialog).toContainText("1 of 2");
+    await expect(dialog).toContainText("0 of 3 attempts used");
+    await expect(dialog).toContainText("0 used");
+    await expect(dialog).toContainText("3 remaining");
+    await expect(page.getByTestId("kyc-attempt-progress")).toHaveAttribute(
+      "data-fill",
+      "0.0",
+    );
+    await expect(page.getByTestId("kyc-attempt-summary")).toHaveAttribute(
+      "data-usage-level",
+      "normal",
+    );
+    await expect(page.getByTestId("kyc-resets-24h")).toContainText("1 of 2");
+    await expect(page.getByTestId("kyc-total-resets")).toContainText("2");
     await page
       .getByTestId("kyc-reset-reason")
       .fill("Second reset requested after repeated verification failures.");

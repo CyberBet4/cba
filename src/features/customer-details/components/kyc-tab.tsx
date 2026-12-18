@@ -36,6 +36,7 @@ import {
 } from "@/features/customer-details/components/shared";
 import { textareaClass } from "@/features/customer-details/components/shared";
 import { formatDateTime } from "@/features/reporting/lib/format";
+import { cn } from "@/lib/utils";
 import {
   getKycExceptionApprovals,
   getKycResets,
@@ -421,63 +422,74 @@ export function KycTab({
               Reset {resetDialog.verification.type} Verification Limit
             </DialogTitle>
             <DialogDescription>
-              The verification attempt counter for this{" "}
-              {resetDialog.verification.type} will be reset to 0. Previous
-              lookup and reset records are preserved.
+              After confirmation, the verification attempt counter will reset
+              to 0. Previous lookup and reset records will be preserved.
             </DialogDescription>
 
-            <div className="mt-3 rounded-lg border border-border bg-surface-sunken px-3 py-2.5">
-              <dl className="grid gap-2.5 sm:grid-cols-2">
-                <Field label="Customer name">{customer.name}</Field>
-                <Field label="Verification type">
-                  {resetDialog.verification.type}
-                </Field>
-                <Field label="Masked verification identifier">
-                  <span className="tabular-nums">
-                    {resetDialog.verification.maskedIdentifier}
-                  </span>
-                </Field>
-                <Field label="Verification status">
-                  <StatusBadge
-                    tone={kycVerificationStatusTone(
-                      resetDialog.verification.status,
-                    )}
-                  >
-                    {kycVerificationStatusLabel(
-                      resetDialog.verification.status,
-                    )}
-                  </StatusBadge>
-                </Field>
-                <Field label="Attempts used">
-                  {resetDialog.verification.attemptsUsed}
-                </Field>
-                <Field label="Maximum attempts">
-                  {resetDialog.verification.maxAttempts}
-                </Field>
-                <Field label="Remaining attempts">
-                  {remainingAttempts(resetDialog.verification)}
-                </Field>
-                <Field label="Total successful resets">
+            <div
+              className="mt-3 rounded-lg border border-border bg-surface-sunken px-3 py-2.5"
+              data-testid="kyc-reset-customer"
+            >
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[11px]">
+                <span className="font-semibold text-foreground">
+                  {customer.name}
+                </span>
+                <span className="text-muted-foreground" aria-hidden="true">
+                  ·
+                </span>
+                <span className="font-medium text-foreground">
+                  {resetDialog.verification.type} Verification
+                </span>
+                <span
+                  className="tabular-nums text-muted-foreground"
+                  data-testid="kyc-reset-masked-identifier"
+                >
+                  {resetDialog.verification.maskedIdentifier}
+                </span>
+                <StatusBadge
+                  tone={kycVerificationStatusTone(
+                    resetDialog.verification.status,
+                  )}
+                >
+                  {kycVerificationStatusLabel(
+                    resetDialog.verification.status,
+                  )}
+                </StatusBadge>
+              </div>
+            </div>
+
+            <VerificationAttemptsProgress
+              used={resetDialog.verification.attemptsUsed}
+              max={resetDialog.verification.maxAttempts}
+            />
+
+            <div
+              className="mt-3 grid grid-cols-2 gap-2.5"
+              data-testid="kyc-reset-stats"
+            >
+              <div className="rounded-lg border border-border bg-surface-sunken px-3 py-2.5">
+                <p className="text-[9px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
+                  Total successful resets
+                </p>
+                <p
+                  className="mt-1 text-[13px] font-semibold tabular-nums text-foreground"
+                  data-testid="kyc-total-resets"
+                >
                   {resetDialog.policy.totalSuccessfulResets}
-                </Field>
-                <Field label="Resets within last 24 hours">
-                  {resetDialog.policy.resetsLast24h}
-                </Field>
-                <Field label="Normal resets remaining">
-                  {resetDialog.policy.normalResetsRemaining} of{" "}
+                </p>
+              </div>
+              <div className="rounded-lg border border-border bg-surface-sunken px-3 py-2.5">
+                <p className="text-[9px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
+                  Resets within last 24 hours
+                </p>
+                <p
+                  className="mt-1 text-[13px] font-semibold tabular-nums text-foreground"
+                  data-testid="kyc-resets-24h"
+                >
+                  {resetDialog.policy.resetsLast24h} of{" "}
                   {KYC_MAX_NORMAL_RESETS}
-                </Field>
-                <Field label="Last reset date">
-                  {resetDialog.policy.lastReset
-                    ? formatDateTime(resetDialog.policy.lastReset.resetAt)
-                    : "No resets recorded"}
-                </Field>
-                <Field label="Last reset administrator">
-                  {resetDialog.policy.lastReset
-                    ? `${resetDialog.policy.lastReset.resetBy} (${resetDialog.policy.lastReset.resetByAccountId})`
-                    : "—"}
-                </Field>
-              </dl>
+                </p>
+              </div>
             </div>
 
             {resetDialog.policy.canNormalReset ? (
@@ -485,9 +497,7 @@ export function KycTab({
                 <InlineNotice>
                   This will use one normal reset from the allowance of{" "}
                   {KYC_MAX_NORMAL_RESETS} successful resets per{" "}
-                  {KYC_RESET_WINDOW_HOURS} hours. After confirmation the
-                  attempt counter becomes 0 and attempts used changes from{" "}
-                  {resetDialog.verification.attemptsUsed} to 0.
+                  {KYC_RESET_WINDOW_HOURS} hours.
                 </InlineNotice>
               </div>
             ) : resetDialog.policy.approvedException ? (
@@ -573,6 +583,74 @@ export function KycTab({
           </DialogContent>
         </Dialog>
       ) : null}
+    </div>
+  );
+}
+
+function VerificationAttemptsProgress({
+  used,
+  max,
+}: {
+  used: number;
+  max: number;
+}) {
+  const remaining = Math.max(0, max - used);
+  const percent =
+    max > 0 ? Math.min(100, Math.max(0, (used / max) * 100)) : 0;
+  const level: "normal" | "high" | "limit" =
+    max > 0 && used >= max
+      ? "limit"
+      : max > 0 && used / max >= 2 / 3
+        ? "high"
+        : "normal";
+  const fillClass =
+    level === "limit"
+      ? "bg-destructive"
+      : level === "high"
+        ? "bg-warning"
+        : "bg-foreground/55";
+
+  return (
+    <div
+      className="mt-3 rounded-lg border border-border px-3.5 py-3"
+      data-testid="kyc-attempt-summary"
+      data-usage-level={level}
+    >
+      <p className="text-[9px] font-medium tracking-[0.06em] text-muted-foreground uppercase">
+        Verification Attempts
+      </p>
+      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+        <span
+          className="text-2xl leading-7 font-semibold tabular-nums text-foreground"
+          data-testid="kyc-attempt-used"
+        >
+          {used}
+        </span>
+        <span className="text-[11px] text-muted-foreground">
+          {" "}of {max} attempts used
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(percent)}
+        aria-label="Verification attempts used"
+        data-testid="kyc-attempt-progress"
+        data-fill={percent.toFixed(1)}
+        data-level={level}
+        className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-muted"
+      >
+        <div
+          className={cn("h-full rounded-full transition-[width]", fillClass)}
+          style={{ width: `${percent}%` }}
+          data-testid="kyc-attempt-progress-fill"
+        />
+      </div>
+      <div className="mt-1.5 flex items-center justify-between text-[9px] text-muted-foreground">
+        <span>{used} used</span>
+        <span>{remaining} remaining</span>
+      </div>
     </div>
   );
 }
