@@ -34,6 +34,43 @@ async function openKycResetDialog(page: Page, type: "bvn" | "nin") {
   await expect(page.getByTestId("kyc-reset-dialog")).toBeVisible();
 }
 
+async function switchRole(
+  page: Page,
+  role: "banking-operations" | "system-administrator",
+) {
+  const label =
+    role === "system-administrator" ? "System Administrator" : "Demo Operator";
+  await page.getByRole("button", { name: /Account menu for/ }).click();
+  await page.getByTestId(`prototype-role-${role}`).click();
+  await expect(
+    page.getByRole("button", { name: `Account menu for ${label}` }),
+  ).toBeVisible();
+}
+
+async function openCustomerViaSidebar(page: Page, customerId: string) {
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  const customerGroup = nav.getByRole("button", {
+    name: "Customer Management",
+  });
+  if ((await customerGroup.getAttribute("aria-expanded")) !== "true") {
+    await customerGroup.click();
+  }
+  await nav.getByRole("link", { name: "Customers", exact: true }).click();
+  await expect(page).toHaveURL(/\/customers$/);
+  await page.getByTestId(`open-customer-${customerId}`).click();
+  await expect(page.getByTestId("customer-profile")).toBeVisible();
+}
+
+async function openVerificationManagementViaSidebar(page: Page) {
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  const systemButton = nav.getByRole("button", { name: "System" });
+  if ((await systemButton.getAttribute("aria-expanded")) !== "true") {
+    await systemButton.click();
+  }
+  await nav.getByRole("link", { name: "Verification Management" }).click();
+  await expect(page.getByTestId("verification-management")).toBeVisible();
+}
+
 test.describe("Customer Details — KYC and additional management sections", () => {
   test("adds the new tabs in order while preserving existing customer tabs", async ({
     page,
@@ -182,7 +219,7 @@ test.describe("Customer Details — KYC and additional management sections", () 
       "Reset limit reached",
     );
     await expect(page.getByTestId("kyc-limit-reached-nin")).toContainText(
-      "This NIN has reached its maximum of 2 resets within 24 hours. Contact a System Administrator to request approval for an additional reset.",
+      "This NIN has reached its maximum of 2 resets within 24 hours. Contact a System Administrator.",
     );
     await expect(page.getByTestId("kyc-limit-reached-nin")).toContainText(
       "RST-NIN-2026-0022",
@@ -232,7 +269,7 @@ test.describe("Customer Details — KYC and additional management sections", () 
     await page.keyboard.press("Escape");
   });
 
-  test("enforces two normal BVN resets per rolling 24 hours and consumes one approved exception once", async ({
+  test("enforces two normal BVN resets per rolling 24 hours and supports direct administrative reset", async ({
     page,
   }) => {
     await openCustomerTab(page, "kyc");
@@ -325,35 +362,99 @@ test.describe("Customer Details — KYC and additional management sections", () 
     const bvnRecord = page.getByTestId("kyc-record-bvn");
     await expect(bvnRecord).toContainText("Reset limit reached");
     await expect(bvnRecord).toContainText(
-      "This BVN has reached its maximum of 2 resets within 24 hours. Contact a System Administrator to request approval for an additional reset.",
+      "This BVN has reached its maximum of 2 resets within 24 hours. Contact a System Administrator.",
     );
     await expect(
       page.getByTestId("kyc-exception-available-bvn"),
-    ).toContainText("EXC-BVN-2026-041");
+    ).toHaveCount(0);
     await expect(
-      page.getByTestId("kyc-exception-available-bvn"),
-    ).toContainText("Amina Bello");
+      page.getByTestId("kyc-request-additional-reset-bvn"),
+    ).toHaveCount(0);
+    await openActions(page, "bvn");
     await expect(
-      page.getByTestId("kyc-exception-available-bvn"),
-    ).toContainText("does not reset attempts automatically");
+      page.getByRole("menuitem", { name: "Reset Verification Limit" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Escape");
 
-    // Exception-authorised reset: separate action, separate reason, consumes approval once.
-    await openKycResetDialog(page, "bvn");
-    dialog = page.getByTestId("kyc-reset-dialog");
-    await expect(dialog).toContainText("EXC-BVN-2026-041");
-    await expect(dialog).toContainText("consume");
+    // System Administrator performs a direct administrative reset on behalf.
+    await switchRole(page, "system-administrator");
+    await openVerificationManagementViaSidebar(page);
+    await expect(page.getByTestId("admin-reset-metric-total")).toContainText(
+      "2",
+    );
+    await expect(page.getByTestId("admin-reset-metric-today")).toContainText(
+      "1",
+    );
+    await expect(
+      page.getByTestId("recent-admin-reset-activity"),
+    ).toContainText("Rita Nwosu");
+    await page.getByTestId("verification-search").fill("Adaeze Okafor");
+    const row = page.getByTestId("verification-row-cus_1001");
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("cus_1001");
+    await expect(row).toContainText("222••••••901");
+    await expect(page.getByTestId("verification-attempts-cus_1001")).toHaveText(
+      "0 / 3",
+    );
+    await expect(
+      page.getByTestId("verification-normal-resets-cus_1001"),
+    ).toHaveText("2");
+    await row.getByRole("button", { name: "Reset on Behalf" }).click();
+    const resetDialog = page.getByTestId("reset-on-behalf-dialog");
+    await expect(
+      resetDialog.getByRole("heading", { name: "Reset on Behalf" }),
+    ).toBeVisible();
+    await expect(resetDialog).toContainText("Adaeze Okafor");
+    await expect(resetDialog).toContainText("cus_1001");
+    await expect(resetDialog).toContainText("222••••••901");
+    await expect(resetDialog).toContainText("0 of 3 attempts used");
+    const beneficiary = page.getByTestId("reset-on-behalf-beneficiary");
+    await expect(beneficiary).toBeVisible();
+    await beneficiary.selectOption("Triumph Anazia");
+    await expect(page.getByLabel("Reason")).toBeVisible();
+    const confirmReset = page.getByTestId("confirm-reset-on-behalf");
+    await expect(confirmReset).toBeDisabled();
     await page
-      .getByTestId("kyc-reset-reason")
-      .fill("Additional reset under approved System Administrator exception.");
-    await page.getByTestId("confirm-kyc-reset").click();
-    await expect(dialog).toHaveCount(0);
-    await expect(bvnRecord).toContainText("Reset limit reached");
-    await expect(page.getByTestId("kyc-exception-available-bvn")).toHaveCount(0);
-    await expect(page.getByTestId("customer-toast")).toContainText(
-      "EXC-BVN-2026-041",
+      .getByTestId("reset-on-behalf-reason")
+      .fill("Customer identity confirmed at branch; reset BVN attempts.");
+    await expect(confirmReset).toBeEnabled();
+    await confirmReset.click();
+    await expect(resetDialog).toHaveCount(0);
+    await expect(
+      page.getByTestId("verification-management-toast"),
+    ).toContainText("on behalf of Triumph Anazia");
+    await expect(page.getByTestId("verification-attempts-cus_1001")).toHaveText(
+      "0 / 3",
+    );
+    await expect(
+      page.getByTestId("verification-normal-resets-cus_1001"),
+    ).toHaveText("2");
+    await expect(page.getByTestId("admin-reset-metric-total")).toContainText(
+      "3",
+    );
+    await expect(page.getByTestId("admin-reset-metric-today")).toContainText(
+      "2",
+    );
+    const recent = page.getByTestId("recent-admin-reset-activity");
+    await expect(recent).toContainText("Adaeze Okafor");
+    await expect(recent).toContainText("Triumph Anazia");
+    await expect(recent).toContainText("Attempts 0 → 0");
+    await expect(recent).toContainText(
+      "Customer identity confirmed at branch; reset BVN attempts.",
     );
 
-    // Reset history records normal and exception-authorised resets separately.
+    // Customer Details shows reset attempts and an auditable administrative reset.
+    await switchRole(page, "banking-operations");
+    await openCustomerViaSidebar(page, "cus_1001");
+    await page.getByTestId("customer-tab-kyc").click();
+    await expect(bvnRecord).toContainText("0 / 3");
+    await expect(bvnRecord).toContainText("Reset limit reached");
+    await expect(bvnRecord).toContainText(
+      "This BVN has reached its maximum of 2 resets within 24 hours. Contact a System Administrator.",
+    );
+    await expect(bvnRecord).toContainText(
+      "Administrative resets on this BVN: 1",
+    );
     await openActions(page, "bvn");
     await page.getByRole("menuitem", { name: "View Reset History" }).click();
     const resetDrawer = page.getByTestId("kyc-reset-history-drawer");
@@ -362,13 +463,14 @@ test.describe("Customer Details — KYC and additional management sections", () 
     await expect(rows).toHaveCount(4);
     await expect(rows.nth(0)).toHaveAttribute(
       "data-reset-type",
-      "exception-authorised",
+      "administrative",
     );
-    await expect(rows.nth(0)).toContainText("EXC-BVN-2026-041");
+    await expect(rows.nth(0)).toContainText("System Administrator");
+    await expect(rows.nth(0)).toContainText("Triumph Anazia");
     await expect(rows.nth(0)).toContainText(
-      "Additional reset under approved System Administrator exception.",
+      "Customer identity confirmed at branch; reset BVN attempts.",
     );
-    await expect(rows.nth(0)).toContainText("Demo Operator");
+    await expect(rows.nth(0)).toContainText("Administrative");
     await expect(rows.nth(1)).toHaveAttribute("data-reset-type", "normal");
     await expect(rows.nth(1)).toContainText(
       "Second reset requested after repeated verification failures.",
@@ -379,35 +481,44 @@ test.describe("Customer Details — KYC and additional management sections", () 
     );
     await page.keyboard.press("Escape");
 
-    // Further normal reset is blocked.
+    // Previous lookup history is preserved.
+    await openActions(page, "bvn");
+    await page.getByRole("menuitem", { name: "View Lookup History" }).click();
+    await expect(
+      page
+        .getByTestId("kyc-lookup-history-drawer")
+        .locator('[data-testid^="kyc-lookup-row-"]'),
+    ).toHaveCount(2);
+    await page.keyboard.press("Escape");
+
+    // Normal reset remains blocked after the administrative reset.
     await openActions(page, "bvn");
     await expect(
       page.getByRole("menuitem", { name: "Reset Verification Limit" }),
     ).toHaveAttribute("aria-disabled", "true");
     await page.keyboard.press("Escape");
 
-    // Activity log contains traceable KYC events including all required actions.
+    // Activity Log distinguishes administrative and normal resets.
     await page.getByTestId("customer-tab-activity").click();
     const log = page.getByTestId("activity-log-section");
     await expect(log).toContainText("Verification lookup performed");
     await expect(log).toContainText("Verification lookup failed");
     await expect(log).toContainText("Verification limit reset");
+    await expect(log).toContainText("Administrative verification reset");
+    await expect(log).toContainText("Triumph Anazia");
     await expect(log).toContainText("Reset limit reached");
-    await expect(log).toContainText("Exception approval consumed");
-    await expect(log).toContainText("EXC-BVN-2026-041");
     await expect(log).toContainText("BVN Verification");
 
-    // Shared underlying BVN policy is visible on another customer record.
-    await openWorkspace(page, "/customers/cus_1002");
-    await expect(page.getByTestId("customer-profile")).toBeVisible();
+    // The underlying shared BVN attempt counter is reset for another customer record.
+    await openCustomerViaSidebar(page, "cus_1002");
     await page.getByTestId("customer-tab-kyc").click();
     await expect(page.getByTestId("kyc-record-bvn")).toContainText(
       "222••••••901",
     );
+    await expect(page.getByTestId("kyc-record-bvn")).toContainText("0 / 3");
     await expect(page.getByTestId("kyc-record-bvn")).toContainText(
       "Reset limit reached",
     );
-    await expect(page.getByTestId("kyc-record-bvn")).toContainText("1 / 3");
     await openActions(page, "bvn");
     await page.getByRole("menuitem", { name: "View Reset History" }).click();
     await expect(
@@ -415,7 +526,7 @@ test.describe("Customer Details — KYC and additional management sections", () 
     ).toContainText("Total successful resets: 4");
     await expect(
       page.getByTestId("kyc-reset-history-drawer"),
-    ).toContainText("EXC-BVN-2026-041");
+    ).toContainText("Triumph Anazia");
     await page.keyboard.press("Escape");
   });
 

@@ -321,7 +321,7 @@ export interface KycPreviousIdentifier {
   replacedBy: string;
 }
 
-export type KycResetType = "normal" | "exception-authorised";
+export type KycResetType = "normal" | "administrative";
 
 export interface KycResetRecord {
   id: string;
@@ -332,50 +332,18 @@ export interface KycResetRecord {
   previousAttempts: number;
   newAttempts: number;
   reason: string;
+  /** Administrator who performed the reset. */
   resetBy: string;
   resetByAccountId: string;
   resetAt: string;
   resetType: KycResetType;
-  exceptionReference?: string;
-}
-
-export type ResetExceptionStatus =
-  | "pending"
-  | "approved"
-  | "rejected"
-  | "consumed";
-
-export interface KycExceptionApproval {
-  /** Approval reference when approved/consumed; empty for pending/rejected. */
-  reference: string;
-  requestReference: string;
-  approvalReference?: string;
-  verificationType: VerificationType;
-  identifierKey: string;
-  maskedIdentifier: string;
-  customerId: string;
-  customerName: string;
-  accountNumber?: string;
-  requestedBy: string;
-  requestedByAccountId: string;
-  requestedAt: string;
-  requestReason: string;
-  resetCountAtRequest: number;
-  status: ResetExceptionStatus;
-  approvedBy?: string;
-  approvedByAccountId?: string;
-  approvedAt?: string;
-  approvalReason?: string;
-  rejectedBy?: string;
-  rejectedByAccountId?: string;
-  rejectedAt?: string;
-  rejectionReason?: string;
-  note?: string;
-  consumedAt?: string;
-  consumedBy?: string;
-  consumedByAccountId?: string;
-  consumedByResetReference?: string;
-  resetExecutionStatus?: "not-executed" | "executed";
+  /** Beneficiary administrator for an administrative reset. */
+  onBehalfOf?: string;
+  onBehalfOfAccountId?: string;
+  /** Customer context for administrative reset activity. */
+  customerId?: string;
+  customerName?: string;
+  maskedIdentifier?: string;
 }
 
 export interface KycVerificationRecord {

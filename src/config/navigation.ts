@@ -439,7 +439,7 @@ export const routeMeta: Record<string, RouteMeta> = {
   "/system/verification-management": {
     title: "Verification Management",
     description:
-      "Review BVN verification reset exception requests and manage System Administrator approvals and rejections.",
+      "Reset BVN verification attempts on behalf of an administrator.",
     section: "Configuration",
     parent: "System",
     icon: Settings,

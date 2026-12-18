@@ -29,7 +29,6 @@ import {
   resetLimitReachedMessage,
 } from "@/features/customer-details/lib/kyc";
 import {
-  VERIFICATION_LOOKUP_FAILURE,
   identifierKeyFor,
   maskVerificationIdentifier,
   simulateVerificationLookup,
@@ -39,12 +38,11 @@ import type { KycLookupResult } from "@/features/customer-details/lib/kyc-verifi
 import {
   appendKycReset,
   buildCustomerManagementData,
-  consumeKycException,
-  createKycResetRequest,
   createKycSeedActivity,
   createKycVerifications,
-  getKycExceptionApprovals,
   getKycResets,
+  nextKycResetReference,
+  setKycAttemptCounter,
 } from "@/features/customer-details/mock-customer-sections";
 import {
   AddressUpdatesTab,
@@ -54,10 +52,7 @@ import {
   SecurityTab,
 } from "@/features/customer-details/components/customer-management-tabs";
 import { KycTab } from "@/features/customer-details/components/kyc-tab";
-import type {
-  KycResetRequestResult,
-  KycResetResult,
-} from "@/features/customer-details/components/kyc-tab";
+import type { KycResetResult } from "@/features/customer-details/components/kyc-tab";
 import { formatDate } from "@/features/reporting/lib/format";
 import type {
   ActivityLogEntry,
@@ -115,12 +110,6 @@ const TABS: Array<{ id: CustomerTab; label: string }> = [
   { id: "activity", label: "Activity Log" },
   { id: "addresses", label: "Address Updates" },
 ];
-
-let kycResetSequence = 0;
-function nextKycResetReference(type: "BVN" | "NIN", at: string) {
-  kycResetSequence += 1;
-  return `RST-${type}-${new Date(at).getFullYear()}-${String(100 + kycResetSequence)}`;
-}
 
 function withKycActivity(
   base: CustomerDetailsData,
@@ -878,15 +867,19 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
       };
     }
     if (!reason.trim()) {
-      return { ok: false, error: "Enter the reason for resetting this verification limit." };
+      return {
+        ok: false,
+        error: "Enter the reason for resetting this verification limit.",
+      };
+    }
+    if (!verification.identifierKey) {
+      return { ok: false, error: "A valid identifier is required before resetting." };
     }
 
     const resets = getKycResets(verification.identifierKey);
-    const approvals = getKycExceptionApprovals(verification.identifierKey);
     const now = new Date().toISOString();
     const policy = getKycPolicySnapshot({
       resets,
-      approvals,
       now: new Date(now),
     });
 
@@ -905,9 +898,10 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
       return { ok: false, error: resetLimitReachedMessage(verification.type) };
     }
 
-    const useException = !policy.canNormalReset;
-    const exception = useException ? policy.approvedException : undefined;
-    const reference = nextKycResetReference(verification.type, now);
+    const reference = nextKycResetReference(
+      verification.type,
+      new Date(now),
+    );
     const record = {
       id: createLocalId("kyc_rst"),
       reference,
@@ -919,22 +913,9 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
       resetBy: administrator,
       resetByAccountId: administratorAccountId(administrator),
       resetAt: now,
-      resetType: useException
-        ? ("exception-authorised" as const)
-        : ("normal" as const),
-      exceptionReference: exception?.reference,
+      resetType: "normal" as const,
     };
     appendKycReset(record);
-    if (exception) {
-      consumeKycException({
-        identifierKey: verification.identifierKey,
-        reference: exception.reference,
-        resetReference: reference,
-        consumedBy: administrator,
-        consumedByAccountId: administratorAccountId(administrator),
-        consumedAt: now,
-      });
-    }
 
     setManagement((current) =>
       current
@@ -957,30 +938,13 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
       previousValue: `${verification.attemptsUsed} attempts used`,
       newValue: "0 attempts used",
       reason: reason.trim(),
-      note: `${useException ? "Exception-authorised reset" : "Normal reset"} ${reference}${
-        exception ? ` · Exception approval ${exception.reference} consumed` : ""
-      }. Reset reference ${reference}.`,
+      note: `Normal reset ${reference}.`,
     });
-    if (exception) {
-      pushActivity({
-        customerId: customer.id,
-        action: "Exception approval consumed",
-        outcome: "success",
-        verificationType: verification.type,
-        verificationReference: `${verification.type} ${verification.maskedIdentifier}`,
-        previousValue: "approved",
-        newValue: "consumed",
-        reason: reason.trim(),
-        note: `System Administrator approval ${exception.reference} was consumed by reset ${reference}. Approvals are single-use; attempts were reset by the separate reset action.`,
-      });
-    }
     setKycRevision((current) => current + 1);
     notify(
-      useException
-        ? `${verification.type} limit reset using exception ${exception?.reference}. Attempts used changed from ${verification.attemptsUsed} to 0.`
-        : `${verification.type} limit reset. Attempts used changed from ${verification.attemptsUsed} to 0.`,
+      `${verification.type} limit reset. Attempts used changed from ${verification.attemptsUsed} to 0.`,
     );
-    return { ok: true, reset: record, exceptionConsumed: exception };
+    return { ok: true, reset: record };
   }
 
   async function handleVerifyIdentifier(
@@ -1071,7 +1035,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
     if (verification.attemptsUsed >= verification.maxAttempts) {
       return {
         outcome: "blocked",
-        failureReason: `${VERIFICATION_LOOKUP_FAILURE.limitReached} An authorised Reset Verification Limit is required before another lookup can be performed.`,
+        failureReason: "Verification limit reached. Contact a System Administrator.",
         verification,
         attemptsRemaining: 0,
         identifierChanged: false,
@@ -1171,6 +1135,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
             : ""
         }`,
       });
+      setKycAttemptCounter(attemptedKey, nextAttemptNumber);
       setKycRevision((current) => current + 1);
       notify(`${verificationType} verified successfully.`);
       return {
@@ -1231,107 +1196,29 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
           : "No identifier was saved."
       }`,
     });
+    const attemptsRemaining = Math.max(
+      0,
+      updated.maxAttempts - updated.attemptsUsed,
+    );
+    if (verification.identifierKey) {
+      setKycAttemptCounter(verification.identifierKey, nextAttemptNumber);
+    }
     setKycRevision((current) => current + 1);
-    notify(`Verification unsuccessful: ${failureReason}`);
+    notify(
+      attemptsRemaining <= 0
+        ? "Verification limit reached. Contact a System Administrator."
+        : "Verification failed. Check the details and try again.",
+    );
     return {
       outcome: "failure",
       failureReason,
       verification: updated,
       lookupRecord,
       lookupAt,
-      attemptsRemaining: Math.max(
-        0,
-        updated.maxAttempts - updated.attemptsUsed,
-      ),
+      attemptsRemaining,
       identifierChanged: false,
       existingIdentifierPreserved: hadIdentifier,
     };
-  }
-
-  function handleRequestAdditionalReset(
-    verification: KycVerificationRecord,
-    reason: string,
-  ): KycResetRequestResult {
-    if (!customer) {
-      return { ok: false, error: "Customer record is unavailable." };
-    }
-    if (!hasResetVerificationLimitPermission(session?.user.role)) {
-      return {
-        ok: false,
-        error:
-          "Your role does not include permission to request an additional reset.",
-      };
-    }
-    if (verification.type !== "BVN") {
-      return {
-        ok: false,
-        error: "Additional reset requests are supported for BVN verification only.",
-      };
-    }
-    if (
-      verification.identifierMissing ||
-      !verification.identifierKey ||
-      !verification.maskedIdentifier
-    ) {
-      return {
-        ok: false,
-        error: "A valid BVN must be recorded before requesting an additional reset.",
-      };
-    }
-    if (!reason.trim()) {
-      return {
-        ok: false,
-        error: "Enter the reason for requesting an additional reset.",
-      };
-    }
-    const resets = getKycResets(verification.identifierKey);
-    const approvals = getKycExceptionApprovals(verification.identifierKey);
-    const policy = getKycPolicySnapshot({
-      resets,
-      approvals,
-      now: new Date(),
-    });
-    if (!policy.normalLimitReached) {
-      return {
-        ok: false,
-        error:
-          "The normal reset allowance is still available. Use Reset Verification Limit instead.",
-      };
-    }
-    const result = createKycResetRequest({
-      customerId: customer.id,
-      customerName: customer.name,
-      accountNumber: customer.accountNumber,
-      maskedIdentifier: verification.maskedIdentifier,
-      identifierKey: verification.identifierKey,
-      requestedBy: administrator,
-      requestedByAccountId: administratorAccountId(administrator),
-      requestReason: reason.trim(),
-      resetCountAtRequest: policy.resetsLast24h,
-    });
-    if (!result.ok || !result.request) {
-      return {
-        ok: false,
-        error: result.error ?? "The additional reset request could not be created.",
-        existingPending: result.existingPending,
-      };
-    }
-    pushActivity({
-      customerId: customer.id,
-      action: "Additional reset requested",
-      outcome: "success",
-      verificationType: "BVN",
-      verificationReference: `BVN ${verification.maskedIdentifier}`,
-      previousValue: `Reset count ${policy.resetsLast24h}`,
-      newValue: `Request ${result.request.requestReference} · pending`,
-      reason: reason.trim(),
-      note: `Additional reset request ${result.request.requestReference} submitted for System Administrator review. The normal reset restriction remains in place.`,
-    });
-    setKycRevision((current) => current + 1);
-    notify(
-      `Additional reset request ${result.request.requestReference} submitted for System Administrator review.`,
-    );
-    return { ok: true, request: result.request };
   }
 
   function handleNotificationToggle(
@@ -1580,7 +1467,6 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
                   revision={kycRevision}
                   onResetVerification={handleKycReset}
                   onVerifyIdentifier={handleVerifyIdentifier}
-                  onRequestAdditionalReset={handleRequestAdditionalReset}
                 />
               ) : (
                 <InlineNotice>Loading customer management data…</InlineNotice>

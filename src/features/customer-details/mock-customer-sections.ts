@@ -3,12 +3,12 @@ import type {
   AddressRecord,
   Customer,
   CustomerManagementData,
-  KycExceptionApproval,
   KycLookupRecord,
   KycResetRecord,
   KycVerificationRecord,
   NotificationChannel,
   NotificationPreference,
+  VerificationType,
 } from "@/features/customer-details/types";
 import { CUSTOMERS } from "@/features/customer-details/mock-data";
 import {
@@ -25,7 +25,7 @@ import {
  * same BVN observe the same reset history/count. No backend exists.
  */
 
-const REGISTRY_STORAGE_KEY = "cba.prototype.kyc.registry.v2";
+const REGISTRY_STORAGE_KEY = "cba.prototype.kyc.registry.v3";
 
 export const SHARED_BVN_IDENTIFIER_KEY = "bvn_shared_222901";
 export const SHARED_BVN_MASKED = "222••••••901";
@@ -33,7 +33,8 @@ const NIN_1001_KEY = "nin_1001_556217";
 
 interface KycRegistry {
   resets: KycResetRecord[];
-  exceptions: KycExceptionApproval[];
+  /** Latest attempt counter per underlying identifier key. */
+  attemptCounters: Record<string, number>;
 }
 
 let memoryRegistry: KycRegistry | null = null;
@@ -85,7 +86,7 @@ function createSeedRegistry(): KycRegistry {
       resetAt: hoursAgoIso(1, now),
       resetType: "normal",
     },
-    // Ngozi Eze (cus_1005) — two normal resets in the rolling window (pending request).
+    // Ngozi Eze (cus_1005) — two normal resets in the rolling window.
     {
       id: "kyc_rst_seed_1005_1",
       reference: "RST-BVN-2026-0091",
@@ -112,7 +113,7 @@ function createSeedRegistry(): KycRegistry {
       resetAt: hoursAgoIso(3, now),
       resetType: "normal",
     },
-    // Kemi Musa (cus_1007) — exhausted normal allowance, no existing exception request.
+    // Kemi Musa (cus_1007) — exhausted normal allowance.
     {
       id: "kyc_rst_seed_1007_1",
       reference: "RST-BVN-2026-0107",
@@ -139,7 +140,7 @@ function createSeedRegistry(): KycRegistry {
       resetAt: hoursAgoIso(2, now),
       resetType: "normal",
     },
-    // Samuel Balogun (cus_1006) — pending request from Triumph Anazia.
+    // Samuel Balogun (cus_1006) — two normal resets in the rolling window.
     {
       id: "kyc_rst_seed_1006_1",
       reference: "RST-BVN-2026-0093",
@@ -166,7 +167,25 @@ function createSeedRegistry(): KycRegistry {
       resetAt: hoursAgoIso(2, now),
       resetType: "normal",
     },
-    // John Okonkwo (cus_1011) — pending request submitted by System Administrator (self-decision blocked).
+    // John Okonkwo (cus_1011) — one older administrative reset and two normal resets.
+    {
+      id: "kyc_rst_seed_1011_admin",
+      reference: "RST-BVN-2026-0089",
+      verificationType: "BVN",
+      identifierKey: "bvn_1011_819",
+      previousAttempts: 3,
+      newAttempts: 0,
+      reason: "Customer identity confirmed at branch; BVN attempts reset on behalf of Banking Operations.",
+      resetBy: "System Administrator",
+      resetByAccountId: "ADM-2000",
+      resetAt: hoursAgoIso(30, now),
+      resetType: "administrative",
+      onBehalfOf: "Demo Operator",
+      onBehalfOfAccountId: "ADM-1001",
+      customerId: "cus_1011",
+      customerName: "John Okonkwo",
+      maskedIdentifier: "222••••••819",
+    },
     {
       id: "kyc_rst_seed_1011_1",
       reference: "RST-BVN-2026-0095",
@@ -193,7 +212,7 @@ function createSeedRegistry(): KycRegistry {
       resetAt: hoursAgoIso(2, now),
       resetType: "normal",
     },
-    // Olamide Adebayo (cus_1008) — rejected exception request; resets remain at limit.
+    // Olamide Adebayo (cus_1008) — two normal resets in the rolling window.
     {
       id: "kyc_rst_seed_1008_1",
       reference: "RST-BVN-2026-0097",
@@ -220,7 +239,7 @@ function createSeedRegistry(): KycRegistry {
       resetAt: hoursAgoIso(2, now),
       resetType: "normal",
     },
-    // Rita Nwosu (cus_1009) — consumed exception approval and executed additional reset.
+    // Rita Nwosu (cus_1009) — two normal resets and one recent administrative reset.
     {
       id: "kyc_rst_seed_1009_1",
       reference: "RST-BVN-2026-0099",
@@ -248,154 +267,33 @@ function createSeedRegistry(): KycRegistry {
       resetType: "normal",
     },
     {
-      id: "kyc_rst_seed_1009_3",
+      id: "kyc_rst_seed_1009_admin",
       reference: "RST-BVN-2026-0106",
       verificationType: "BVN",
       identifierKey: "bvn_1009_812",
-      previousAttempts: 0,
+      previousAttempts: 1,
       newAttempts: 0,
-      reason: "Additional BVN reset executed using an approved exception for branch onboarding.",
-      resetBy: "Demo Operator",
-      resetByAccountId: "ADM-1001",
+      reason: "Customer identity confirmed at branch; BVN attempts reset on behalf of Banking Operations.",
+      resetBy: "System Administrator",
+      resetByAccountId: "ADM-2000",
       resetAt: hoursAgoIso(2, now),
-      resetType: "exception-authorised",
-      exceptionReference: "EXC-BVN-2026-0105",
+      resetType: "administrative",
+      onBehalfOf: "Demo Operator",
+      onBehalfOfAccountId: "ADM-1001",
+      customerId: "cus_1009",
+      customerName: "Rita Nwosu",
+      maskedIdentifier: "222••••••812",
     },
   ];
 
-  const exceptions: KycExceptionApproval[] = [
-    {
-      reference: "EXC-BVN-2026-041",
-      requestReference: "RXR-BVN-2026-0041",
-      approvalReference: "EXC-BVN-2026-041",
-      verificationType: "BVN",
-      identifierKey: SHARED_BVN_IDENTIFIER_KEY,
-      maskedIdentifier: SHARED_BVN_MASKED,
-      customerId: "cus_1001",
-      customerName: "Adaeze Okafor",
-      accountNumber: "2014488720",
-      requestedBy: "Demo Operator",
-      requestedByAccountId: "ADM-1001",
-      requestedAt: hoursAgoIso(30, now),
-      requestReason:
-        "Customer visited the branch for onboarding and needs one additional BVN verification attempt after the normal reset allowance was exhausted.",
-      resetCountAtRequest: 2,
-      status: "approved",
-      approvedBy: "Amina Bello",
-      approvedByAccountId: "SYS-0001",
-      approvedAt: hoursAgoIso(26, now),
-      approvalReason:
-        "Branch identity check completed; authorise one additional BVN reset for customer onboarding.",
-      note: "System Administrator approval for one additional BVN reset after branch visit.",
-      resetExecutionStatus: "not-executed",
+  return {
+    resets,
+    // Customers with a seeded administrative reset start with 0 attempts.
+    attemptCounters: {
+      bvn_1011_819: 0,
+      bvn_1009_812: 0,
     },
-    {
-      reference: "",
-      requestReference: "RXR-BVN-2026-0101",
-      verificationType: "BVN",
-      identifierKey: "bvn_1005_201",
-      maskedIdentifier: "222••••••201",
-      customerId: "cus_1005",
-      customerName: "Ngozi Eze",
-      accountNumber: "2017743201",
-      requestedBy: "Demo Operator",
-      requestedByAccountId: "ADM-1001",
-      requestedAt: hoursAgoIso(1, now),
-      requestReason:
-        "Customer visited the branch to complete business onboarding and needs one additional BVN verification attempt after the two normal resets were used.",
-      resetCountAtRequest: 2,
-      status: "pending",
-      resetExecutionStatus: "not-executed",
-    },
-    {
-      reference: "",
-      requestReference: "RXR-BVN-2026-0102",
-      verificationType: "BVN",
-      identifierKey: "bvn_1006_120",
-      maskedIdentifier: "222••••••120",
-      customerId: "cus_1006",
-      customerName: "Samuel Balogun",
-      accountNumber: "2015589120",
-      requestedBy: "Demo Operator",
-      requestedByAccountId: "ADM-1001",
-      requestedAt: hoursAgoIso(0.75, now),
-      requestReason:
-        "Customer completed in-branch identity confirmation and requests an additional BVN reset to finish onboarding.",
-      resetCountAtRequest: 2,
-      status: "pending",
-      resetExecutionStatus: "not-executed",
-    },
-    {
-      reference: "",
-      requestReference: "RXR-BVN-2026-0103",
-      verificationType: "BVN",
-      identifierKey: "bvn_1011_819",
-      maskedIdentifier: "222••••••819",
-      customerId: "cus_1011",
-      customerName: "John Okonkwo",
-      accountNumber: "2012247819",
-      requestedBy: "System Administrator",
-      requestedByAccountId: "ADM-2000",
-      requestedAt: hoursAgoIso(0.5, now),
-      requestReason:
-        "Additional BVN verification attempt requested during branch escalation after the normal reset allowance was exhausted.",
-      resetCountAtRequest: 2,
-      status: "pending",
-      resetExecutionStatus: "not-executed",
-    },
-    {
-      reference: "",
-      requestReference: "RXR-BVN-2026-0104",
-      verificationType: "BVN",
-      identifierKey: "bvn_1008_021",
-      maskedIdentifier: "222••••••021",
-      customerId: "cus_1008",
-      customerName: "Olamide Adebayo",
-      accountNumber: "2019930021",
-      requestedBy: "Demo Operator",
-      requestedByAccountId: "ADM-1001",
-      requestedAt: hoursAgoIso(3, now),
-      requestReason:
-        "Customer requested another BVN verification attempt after repeated failures during business account setup.",
-      resetCountAtRequest: 2,
-      status: "rejected",
-      rejectedBy: "System Administrator",
-      rejectedByAccountId: "ADM-2000",
-      rejectedAt: hoursAgoIso(2.5, now),
-      rejectionReason:
-        "Customer identity details have not yet been updated. Complete identity confirmation before requesting another reset.",
-      resetExecutionStatus: "not-executed",
-    },
-    {
-      reference: "EXC-BVN-2026-0105",
-      requestReference: "RXR-BVN-2026-0105",
-      approvalReference: "EXC-BVN-2026-0105",
-      verificationType: "BVN",
-      identifierKey: "bvn_1009_812",
-      maskedIdentifier: "222••••••812",
-      customerId: "cus_1009",
-      customerName: "Rita Nwosu",
-      accountNumber: "2019903812",
-      requestedBy: "Demo Operator",
-      requestedByAccountId: "ADM-1001",
-      requestedAt: hoursAgoIso(5, now),
-      requestReason:
-        "Customer attended the branch with valid identification and requests one additional BVN reset after the normal allowance was exhausted.",
-      resetCountAtRequest: 2,
-      status: "consumed",
-      approvedBy: "System Administrator",
-      approvedByAccountId: "ADM-2000",
-      approvedAt: hoursAgoIso(3.5, now),
-      approvalReason:
-        "Identification confirmed at the branch; approve one additional BVN reset.",
-      consumedAt: hoursAgoIso(2, now),
-      consumedBy: "Demo Operator",
-      consumedByAccountId: "ADM-1001",
-      consumedByResetReference: "RST-BVN-2026-0106",
-      resetExecutionStatus: "executed",
-    },
-  ];
-  return { resets, exceptions };
+  };
 }
 
 function persistRegistry(registry: KycRegistry) {
@@ -421,7 +319,8 @@ function loadRegistry(): KycRegistry {
         if (
           parsed &&
           Array.isArray(parsed.resets) &&
-          Array.isArray(parsed.exceptions)
+          parsed.attemptCounters &&
+          typeof parsed.attemptCounters === "object"
         ) {
           memoryRegistry = parsed;
           return parsed;
@@ -443,240 +342,91 @@ export function getKycResets(identifierKey: string) {
   );
 }
 
-export function getKycExceptionApprovals(identifierKey: string) {
-  if (!identifierKey) return [];
-  return loadRegistry().exceptions.filter(
-    (exception) => exception.identifierKey === identifierKey,
-  );
+export function getAllKycResets() {
+  return [...loadRegistry().resets];
 }
 
-export function getAllKycResetExceptions(): KycExceptionApproval[] {
-  return [...loadRegistry().exceptions];
+export function getKycAttemptCounter(identifierKey: string) {
+  if (!identifierKey) return undefined;
+  return loadRegistry().attemptCounters[identifierKey];
+}
+
+export function setKycAttemptCounter(identifierKey: string, attemptsUsed: number) {
+  if (!identifierKey) return;
+  const registry = loadRegistry();
+  registry.attemptCounters[identifierKey] = attemptsUsed;
+  persistRegistry(registry);
 }
 
 export function appendKycReset(record: KycResetRecord) {
   const registry = loadRegistry();
   registry.resets.push(record);
+  registry.attemptCounters[record.identifierKey] = record.newAttempts;
   persistRegistry(registry);
 }
 
-function nextExceptionReference(
-  prefix: "RXR" | "EXC",
-  registry: KycRegistry,
+export function nextKycResetReference(
+  type: VerificationType,
+  at = new Date(),
 ) {
-  const year = new Date().getFullYear();
-  const pattern = new RegExp(`^${prefix}-BVN-${year}-(\\d+)$`);
+  const year = new Date(at).getFullYear();
+  const pattern = new RegExp(`^RST-${type}-${year}-(\\d+)$`);
   let max = 0;
-  for (const exception of registry.exceptions) {
-    for (const value of [
-      exception.requestReference,
-      exception.reference,
-      exception.approvalReference,
-    ]) {
-      if (!value) continue;
-      const match = pattern.exec(value);
-      if (match) max = Math.max(max, Number(match[1]));
-    }
+  for (const reset of loadRegistry().resets) {
+    if (!reset.reference) continue;
+    const match = pattern.exec(reset.reference);
+    if (match) max = Math.max(max, Number(match[1]));
   }
-  return `${prefix}-BVN-${year}-${String(max + 1).padStart(4, "0")}`;
+  return `RST-${type}-${year}-${String(max + 1).padStart(4, "0")}`;
 }
 
-export function createKycResetRequest(input: {
+export function performAdministrativeBvnReset(input: {
+  identifierKey: string;
+  maskedIdentifier: string;
   customerId: string;
   customerName: string;
-  accountNumber?: string;
-  maskedIdentifier: string;
-  identifierKey: string;
-  requestedBy: string;
-  requestedByAccountId: string;
-  requestReason: string;
-  resetCountAtRequest: number;
-  requestedAt?: string;
-}): {
-  ok: boolean;
-  request?: KycExceptionApproval;
-  error?: string;
-  existingPending?: KycExceptionApproval;
-} {
-  if (!input.identifierKey || !input.maskedIdentifier || !input.requestReason.trim()) {
-    return { ok: false, error: "A valid BVN and request reason are required." };
+  previousAttempts: number;
+  reason: string;
+  performedBy: string;
+  performedByAccountId: string;
+  onBehalfOf: string;
+  onBehalfOfAccountId: string;
+  resetAt?: string;
+}): { ok: boolean; reset?: KycResetRecord; error?: string } {
+  if (!input.identifierKey || !input.maskedIdentifier) {
+    return { ok: false, error: "A valid BVN is required before resetting attempts." };
+  }
+  if (!input.onBehalfOf.trim()) {
+    return { ok: false, error: "Select the beneficiary administrator." };
+  }
+  if (!input.reason.trim()) {
+    return { ok: false, error: "Enter a reason for this reset." };
   }
   const registry = loadRegistry();
-  const existingPending = registry.exceptions.find(
-    (exception) =>
-      exception.identifierKey === input.identifierKey &&
-      exception.status === "pending",
-  );
-  if (existingPending) {
-    return {
-      ok: false,
-      error: `A pending additional reset request already exists for this BVN (${existingPending.requestReference}).`,
-      existingPending,
-    };
-  }
-  const request: KycExceptionApproval = {
-    reference: "",
-    requestReference: nextExceptionReference("RXR", registry),
+  const resetAt = input.resetAt ?? new Date().toISOString();
+  const reference = nextKycResetReference("BVN", new Date(resetAt));
+  const record: KycResetRecord = {
+    id: `kyc_rst_admin_${Date.now()}_${registry.resets.length}`,
+    reference,
     verificationType: "BVN",
     identifierKey: input.identifierKey,
-    maskedIdentifier: input.maskedIdentifier,
+    previousAttempts: input.previousAttempts,
+    newAttempts: 0,
+    reason: input.reason.trim(),
+    resetBy: input.performedBy,
+    resetByAccountId: input.performedByAccountId,
+    resetAt,
+    resetType: "administrative",
+    onBehalfOf: input.onBehalfOf,
+    onBehalfOfAccountId: input.onBehalfOfAccountId,
     customerId: input.customerId,
     customerName: input.customerName,
-    accountNumber: input.accountNumber,
-    requestedBy: input.requestedBy,
-    requestedByAccountId: input.requestedByAccountId,
-    requestedAt: input.requestedAt ?? new Date().toISOString(),
-    requestReason: input.requestReason.trim(),
-    resetCountAtRequest: input.resetCountAtRequest,
-    status: "pending",
-    resetExecutionStatus: "not-executed",
+    maskedIdentifier: input.maskedIdentifier,
   };
-  registry.exceptions.push(request);
+  registry.resets.push(record);
+  registry.attemptCounters[input.identifierKey] = 0;
   persistRegistry(registry);
-  return { ok: true, request };
-}
-
-export function approveKycResetException(input: {
-  requestReference: string;
-  approvalReason: string;
-  approvedBy: string;
-  approvedByAccountId: string;
-  approvedAt?: string;
-}): {
-  ok: boolean;
-  request?: KycExceptionApproval;
-  error?: string;
-} {
-  if (!input.approvalReason.trim()) {
-    return { ok: false, error: "Enter the reason for approving this additional reset." };
-  }
-  const registry = loadRegistry();
-  const index = registry.exceptions.findIndex(
-    (exception) => exception.requestReference === input.requestReference,
-  );
-  if (index < 0) return { ok: false, error: "Exception request was not found." };
-  const request = registry.exceptions[index];
-  if (request.status !== "pending") {
-    return {
-      ok: false,
-      error: `Only pending requests can be approved. This request is ${request.status}.`,
-    };
-  }
-  if (
-    request.verificationType !== "BVN" ||
-    !request.identifierKey ||
-    !request.maskedIdentifier
-  ) {
-    return {
-      ok: false,
-      error: "Request is not linked to a valid BVN identifier.",
-    };
-  }
-  if (request.requestedByAccountId === input.approvedByAccountId) {
-    return {
-      ok: false,
-      error:
-        "The administrator who requested an exception cannot approve their own request.",
-    };
-  }
-  const approvalReference = nextExceptionReference("EXC", registry);
-  const updated: KycExceptionApproval = {
-    ...request,
-    reference: approvalReference,
-    approvalReference,
-    status: "approved",
-    approvedBy: input.approvedBy,
-    approvedByAccountId: input.approvedByAccountId,
-    approvedAt: input.approvedAt ?? new Date().toISOString(),
-    approvalReason: input.approvalReason.trim(),
-    resetExecutionStatus: "not-executed",
-  };
-  registry.exceptions[index] = updated;
-  persistRegistry(registry);
-  return { ok: true, request: updated };
-}
-
-export function rejectKycResetException(input: {
-  requestReference: string;
-  rejectionReason: string;
-  rejectedBy: string;
-  rejectedByAccountId: string;
-  rejectedAt?: string;
-}): {
-  ok: boolean;
-  request?: KycExceptionApproval;
-  error?: string;
-} {
-  if (!input.rejectionReason.trim()) {
-    return { ok: false, error: "Enter the reason for rejecting this exception request." };
-  }
-  const registry = loadRegistry();
-  const index = registry.exceptions.findIndex(
-    (exception) => exception.requestReference === input.requestReference,
-  );
-  if (index < 0) return { ok: false, error: "Exception request was not found." };
-  const request = registry.exceptions[index];
-  if (request.status !== "pending") {
-    return {
-      ok: false,
-      error: `Only pending requests can be rejected. This request is ${request.status}.`,
-    };
-  }
-  if (request.requestedByAccountId === input.rejectedByAccountId) {
-    return {
-      ok: false,
-      error:
-        "The administrator who requested an exception cannot reject their own request.",
-    };
-  }
-  const updated: KycExceptionApproval = {
-    ...request,
-    reference: "",
-    approvalReference: undefined,
-    status: "rejected",
-    rejectedBy: input.rejectedBy,
-    rejectedByAccountId: input.rejectedByAccountId,
-    rejectedAt: input.rejectedAt ?? new Date().toISOString(),
-    rejectionReason: input.rejectionReason.trim(),
-    resetExecutionStatus: "not-executed",
-  };
-  registry.exceptions[index] = updated;
-  persistRegistry(registry);
-  return { ok: true, request: updated };
-}
-
-export function consumeKycException({
-  identifierKey,
-  reference,
-  resetReference,
-  consumedBy,
-  consumedByAccountId,
-  consumedAt,
-}: {
-  identifierKey: string;
-  reference: string;
-  resetReference: string;
-  consumedBy: string;
-  consumedByAccountId?: string;
-  consumedAt: string;
-}) {
-  const registry = loadRegistry();
-  registry.exceptions = registry.exceptions.map((exception) =>
-    exception.identifierKey === identifierKey &&
-    exception.reference === reference &&
-    exception.status === "approved"
-      ? {
-          ...exception,
-          status: "consumed",
-          consumedAt,
-          consumedBy,
-          consumedByAccountId,
-          consumedByResetReference: resetReference,
-          resetExecutionStatus: "executed",
-        }
-      : exception,
-  );
-  persistRegistry(registry);
+  return { ok: true, reset: record };
 }
 
 function lookup(
@@ -698,7 +448,7 @@ function lookup(
   };
 }
 
-export function createKycVerifications(customer: Customer): KycVerificationRecord[] {
+function createBaseKycVerifications(customer: Customer): KycVerificationRecord[] {
   if (customer.id === "cus_1001") {
     return [
       {
@@ -866,6 +616,15 @@ export function createKycVerifications(customer: Customer): KycVerificationRecor
   ];
 }
 
+export function createKycVerifications(customer: Customer): KycVerificationRecord[] {
+  return createBaseKycVerifications(customer).map((record) => {
+    const override = getKycAttemptCounter(record.identifierKey);
+    return override === undefined
+      ? record
+      : { ...record, attemptsUsed: override };
+  });
+}
+
 export function createKycSeedActivity(
   customer: Customer,
   verifications: KycVerificationRecord[],
@@ -908,9 +667,12 @@ export function createKycSeedActivity(
 
     const resets = getKycResets(verification.identifierKey);
     for (const reset of resets) {
+      const isAdministrative = reset.resetType === "administrative";
       add({
         administrator: reset.resetBy,
-        action: "Verification limit reset",
+        action: isAdministrative
+          ? "Administrative verification reset"
+          : "Verification limit reset",
         outcome: "success",
         at: reset.resetAt,
         verificationType: verification.type,
@@ -918,80 +680,13 @@ export function createKycSeedActivity(
         previousValue: `${reset.previousAttempts} attempts used`,
         newValue: `${reset.newAttempts} attempts used`,
         reason: reset.reason,
-        note: `${reset.resetType === "exception-authorised" ? "Exception-authorised reset" : "Normal reset"} ${reset.reference}${
-          reset.exceptionReference
-            ? ` · Exception approval ${reset.exceptionReference}`
-            : ""
-        }.`,
+        note: isAdministrative
+          ? `Administrative reset ${reset.reference} performed by ${reset.resetBy} (${reset.resetByAccountId}) on behalf of ${reset.onBehalfOf ?? "Banking Operations"} (${reset.onBehalfOfAccountId ?? "—"}).`
+          : `Normal reset ${reset.reference}.`,
       });
     }
 
-    const exceptionRequests = [...getKycExceptionApprovals(verification.identifierKey)].sort(
-      (left, right) =>
-        new Date(left.requestedAt).getTime() - new Date(right.requestedAt).getTime(),
-    );
-    for (const request of exceptionRequests) {
-      add({
-        administrator: request.requestedBy,
-        action: "Additional reset requested",
-        outcome: "success",
-        at: request.requestedAt,
-        verificationType: verification.type,
-        verificationReference: `${verification.type} ${request.maskedIdentifier}`,
-        previousValue: `Reset count ${request.resetCountAtRequest}`,
-        newValue: `Request ${request.requestReference} · pending`,
-        reason: request.requestReason,
-        note: `Additional reset request ${request.requestReference} submitted for System Administrator review.`,
-      });
-      if (request.status === "approved" || request.status === "consumed") {
-        const approvalRef = request.approvalReference ?? request.reference;
-        add({
-          administrator: request.approvedBy ?? "System Administrator",
-          action: "Reset exception approved",
-          outcome: "success",
-          at: request.approvedAt ?? request.requestedAt,
-          verificationType: verification.type,
-          verificationReference: `${verification.type} ${request.maskedIdentifier}`,
-          previousValue: `Request ${request.requestReference} · pending`,
-          newValue: `Approval ${approvalRef} · approved`,
-          reason: request.approvalReason,
-          note: `Exception approval ${approvalRef} grants one additional reset for request ${request.requestReference}. Approval does not reset the attempt counter; execution is a separate action.`,
-        });
-      }
-      if (request.status === "rejected") {
-        add({
-          administrator: request.rejectedBy ?? "System Administrator",
-          action: "Reset exception rejected",
-          outcome: "failed",
-          at: request.rejectedAt ?? request.requestedAt,
-          verificationType: verification.type,
-          verificationReference: `${verification.type} ${request.maskedIdentifier}`,
-          previousValue: `Request ${request.requestReference} · pending`,
-          newValue: `Request ${request.requestReference} · rejected`,
-          reason: request.rejectionReason,
-          note: `Exception request ${request.requestReference} rejected. Normal reset restriction remains in place.`,
-        });
-      }
-      if (request.status === "consumed") {
-        const approvalRef = request.approvalReference ?? request.reference;
-        add({
-          administrator: request.consumedBy ?? "System Administrator",
-          action: "Reset exception consumed",
-          outcome: "success",
-          at: request.consumedAt ?? request.approvedAt ?? request.requestedAt,
-          verificationType: verification.type,
-          verificationReference: `${verification.type} ${request.maskedIdentifier}`,
-          previousValue: `Approval ${approvalRef} · approved`,
-          newValue: `Consumed · Reset ${request.consumedByResetReference ?? "—"}`,
-          note: `Additional reset executed under approval ${approvalRef} by ${request.consumedBy ?? "administrator"}. Approval is single-use and cannot be reused.`,
-        });
-      }
-    }
-
-    const snapshot = getKycPolicySnapshot({
-      resets,
-      approvals: getKycExceptionApprovals(verification.identifierKey),
-    });
+    const snapshot = getKycPolicySnapshot({ resets });
     if (snapshot.normalLimitReached) {
       const latest = snapshot.lastReset;
       add({
@@ -1008,9 +703,7 @@ export function createKycSeedActivity(
         previousValue: `${verification.attemptsUsed} attempts used`,
         newValue: "Reset blocked",
         reason: resetLimitReachedMessage(verification.type),
-        note: snapshot.approvedException
-          ? `System Administrator exception ${snapshot.approvedException.reference} is available for one additional reset.`
-          : "System Administrator approval is required for an additional reset.",
+        note: "A System Administrator can perform an administrative reset from Verification Management.",
       });
     }
   }

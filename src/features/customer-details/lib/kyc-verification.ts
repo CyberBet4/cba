@@ -61,7 +61,7 @@ export function validateVerificationIdentifier(
 ): { normalized?: string; error?: string } {
   const normalized = normalizeVerificationInput(raw);
   if (!/^\d{11}$/.test(normalized)) {
-    return { error: `Enter a valid 11-digit ${type} number.` };
+    return { error: `Enter a valid ${type}.` };
   }
   return { normalized };
 }

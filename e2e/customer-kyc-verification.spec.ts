@@ -63,7 +63,12 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
     await expect(page.getByTestId("kyc-verify-customer")).toContainText(
       "cus_1004",
     );
-    await expect(page.getByTestId("kyc-verify-customer")).toContainText("BVN");
+    await expect(dialog).toContainText(
+      "Enter the customer's identifier and verify.",
+    );
+    await expect(page.getByTestId("kyc-verify-attempts")).toHaveText(
+      "0 of 3 attempts used · 3 remaining",
+    );
     await expect(page.getByTestId("kyc-verify-identifier")).toHaveValue("");
     await expect(page.getByTestId("kyc-verify-submit")).toHaveText("Verify");
     await page.getByTestId("kyc-verify-cancel").click();
@@ -95,13 +100,17 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
     await expect(page.getByTestId("kyc-verify-identifier")).toHaveValue(
       "22200000901",
     );
-    await expect(dialog).toContainText("Simulated verification service");
+    await expect(page.getByTestId("kyc-verify-attempts")).toHaveText(
+      "2 of 3 attempts used · 1 remaining",
+    );
+    await expect(dialog).not.toContainText("Simulated verification");
+    await expect(dialog).not.toContainText("identifier masked for privacy");
 
     // Invalid identifier format is rejected before any lookup or attempt count.
     await page.getByTestId("kyc-verify-identifier").fill("12345");
     await page.getByTestId("kyc-verify-submit").click();
-    await expect(page.getByTestId("kyc-verify-validation-error")).toContainText(
-      "Enter a valid 11-digit BVN number.",
+    await expect(page.getByTestId("kyc-verify-validation-error")).toHaveText(
+      "Enter a valid BVN.",
     );
     await expect(page.getByTestId("kyc-verify-loading")).toHaveCount(0);
     await expect(page.getByTestId("kyc-record-bvn")).toContainText("2 / 3");
@@ -119,15 +128,10 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
     const success = page.getByTestId("kyc-verify-success");
     await expect(success).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "BVN verified successfully" }),
+      dialog.getByRole("heading", { name: "BVN verified successfully." }),
     ).toBeVisible();
-    await expect(success).toContainText(
-      "The BVN has been verified and the customer's KYC information has been updated.",
-    );
     await expect(success).toContainText("222••••••555");
-    await expect(success).toContainText("Verified");
-    await expect(success).toContainText("Lookup date and time");
-    await expect(success).toContainText("Simulated verification result");
+    await expect(dialog).not.toContainText("Simulated verification result");
     await page.getByTestId("kyc-verify-done").click();
     await expect(dialog).toHaveCount(0);
 
@@ -189,23 +193,11 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
 
     const failure = page.getByTestId("kyc-verify-failure");
     await expect(failure).toBeVisible();
-    await expect(
-      page
-        .getByTestId("kyc-verify-dialog")
-        .getByRole("heading", { name: "Verification unsuccessful" }),
-    ).toBeVisible();
     await expect(failure).toContainText(
-      "We could not verify this information. Check the identifier and try again.",
+      "Verification failed. Check the details and try again.",
     );
-    await expect(page.getByTestId("kyc-verify-failure-reason")).toContainText(
-      "Identifier not found.",
-    );
-    await expect(page.getByTestId("kyc-verify-preserved-note")).toContainText(
-      "222••••••901",
-    );
-    await expect(page.getByTestId("kyc-verify-preserved-note")).toContainText(
-      "Attempts used: 2 of 3",
-    );
+    await expect(page.getByTestId("kyc-verify-failure-reason")).toHaveCount(0);
+    await expect(page.getByTestId("kyc-verify-preserved-note")).toHaveCount(0);
     await expect(page.getByTestId("kyc-verify-retry")).toBeEnabled();
     await page.getByTestId("kyc-verify-close").click();
     await expect(page.getByTestId("kyc-verify-dialog")).toHaveCount(0);
@@ -250,13 +242,7 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
     await page.getByTestId("kyc-verify-identifier").fill("22212345000");
     await page.getByTestId("kyc-verify-submit").click();
     await expect(page.getByTestId("kyc-verify-failure")).toContainText(
-      "Verification provider unavailable.",
-    );
-    await expect(page.getByTestId("kyc-verify-failure")).toContainText(
-      "Attempts used: 2 of 3",
-    );
-    await expect(page.getByTestId("kyc-verify-preserved-note")).toContainText(
-      "222••••••921",
+      "Verification failed. Check the details and try again.",
     );
 
     // Try Again returns to the form without another lookup.
@@ -266,17 +252,10 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
 
     await page.getByTestId("kyc-verify-identifier").fill("22212345888");
     await page.getByTestId("kyc-verify-submit").click();
-    await expect(page.getByTestId("kyc-verify-failure")).toBeVisible();
-    await expect(page.getByTestId("kyc-verify-failure-reason")).toContainText(
-      "Details do not match.",
-    );
     await expect(page.getByTestId("kyc-verify-failure")).toContainText(
-      "Attempts used: 3 of 3",
+      "Verification limit reached. Contact a System Administrator.",
     );
-    await expect(page.getByTestId("kyc-verify-retry")).toBeDisabled();
-    await expect(page.getByTestId("kyc-verify-failure")).toContainText(
-      "Verification attempt limit reached",
-    );
+    await expect(page.getByTestId("kyc-verify-retry")).toHaveCount(0);
     await page.getByTestId("kyc-verify-close").click();
     await expect(dialog).toHaveCount(0);
 
@@ -314,10 +293,10 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
       "55600000217",
     );
     await expect(page.getByTestId("kyc-verify-limit-blocked")).toContainText(
-      "Verification attempt limit reached.",
+      "Verification limit reached. Contact a System Administrator.",
     );
-    await expect(page.getByTestId("kyc-verify-limit-blocked")).toContainText(
-      "Reset Verification Limit",
+    await expect(page.getByTestId("kyc-verify-attempts")).toHaveText(
+      "3 of 3 attempts used · 0 remaining",
     );
     await expect(page.getByTestId("kyc-verify-submit")).toBeDisabled();
     await page.getByTestId("kyc-verify-cancel").click();
@@ -349,7 +328,7 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
     await expect(page.getByTestId("kyc-verify-loading")).toBeVisible();
     await expect(page.getByTestId("kyc-verify-success")).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "BVN verified successfully" }),
+      dialog.getByRole("heading", { name: "BVN verified successfully." }),
     ).toBeVisible();
     await expect(page.getByTestId("kyc-verify-success")).toContainText(
       "222••••••677",
@@ -373,7 +352,7 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
     await page.getByTestId("kyc-verify-submit").click();
     await expect(page.getByTestId("kyc-verify-success")).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "NIN verified successfully" }),
+      dialog.getByRole("heading", { name: "NIN verified successfully." }),
     ).toBeVisible();
     await expect(page.getByTestId("kyc-verify-success")).toContainText(
       "556••••••678",
@@ -426,7 +405,7 @@ test.describe("Customer Details — BVN/NIN update and manual verification looku
     await page.getByTestId("kyc-verify-submit").click();
     await expect(page.getByTestId("kyc-verify-success")).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "NIN verified successfully" }),
+      dialog.getByRole("heading", { name: "NIN verified successfully." }),
     ).toBeVisible();
     await page.getByTestId("kyc-verify-done").click();
 
