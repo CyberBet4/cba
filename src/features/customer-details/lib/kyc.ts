@@ -7,6 +7,10 @@ import type {
 export const KYC_RESET_WINDOW_HOURS = 24;
 export const KYC_MAX_NORMAL_RESETS = 2;
 export const RESET_VERIFICATION_LIMIT_PERMISSION = "Reset Verification Limit";
+export const UPDATE_VERIFICATION_INFORMATION_PERMISSION =
+  "Update Verification Information";
+export const PERFORM_VERIFICATION_LOOKUP_PERMISSION =
+  "Perform Verification Lookup";
 
 export const ADMINISTRATOR_ACCOUNTS: Record<string, string> = {
   "Demo Operator": "ADM-1001",
@@ -18,12 +22,16 @@ export const ADMINISTRATOR_ACCOUNTS: Record<string, string> = {
 export const MOCK_ROLE_PERMISSIONS: Record<string, string[]> = {
   "Banking Operations": [
     RESET_VERIFICATION_LIMIT_PERMISSION,
+    UPDATE_VERIFICATION_INFORMATION_PERMISSION,
+    PERFORM_VERIFICATION_LOOKUP_PERMISSION,
     "Subscribe Customer",
     "Manage Savings Controls",
   ],
   "System Administrator": [
     RESET_VERIFICATION_LIMIT_PERMISSION,
-    "Approve Verification Exception",
+    UPDATE_VERIFICATION_INFORMATION_PERMISSION,
+    PERFORM_VERIFICATION_LOOKUP_PERMISSION,
+    "Approve Reset Exception",
     "Subscribe Customer",
     "Manage Savings Controls",
   ],
@@ -45,6 +53,14 @@ export function hasPermission(
 
 export function hasResetVerificationLimitPermission(role?: string) {
   return hasPermission(role, RESET_VERIFICATION_LIMIT_PERMISSION);
+}
+
+export function hasUpdateVerificationInformationPermission(role?: string) {
+  return hasPermission(role, UPDATE_VERIFICATION_INFORMATION_PERMISSION);
+}
+
+export function hasPerformVerificationLookupPermission(role?: string) {
+  return hasPermission(role, PERFORM_VERIFICATION_LOOKUP_PERMISSION);
 }
 
 export interface KycPolicySnapshot {

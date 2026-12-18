@@ -140,12 +140,14 @@ function loadRegistry(): KycRegistry {
 }
 
 export function getKycResets(identifierKey: string) {
+  if (!identifierKey) return [];
   return loadRegistry().resets.filter(
     (record) => record.identifierKey === identifierKey,
   );
 }
 
 export function getKycExceptionApprovals(identifierKey: string) {
+  if (!identifierKey) return [];
   return loadRegistry().exceptions.filter(
     (exception) => exception.identifierKey === identifierKey,
   );
@@ -212,6 +214,7 @@ export function createKycVerifications(customer: Customer): KycVerificationRecor
       {
         type: "BVN",
         maskedIdentifier: SHARED_BVN_MASKED,
+        identifier: "22200000901",
         identifierKey: SHARED_BVN_IDENTIFIER_KEY,
         status: "verified",
         attemptsUsed: 2,
@@ -238,6 +241,7 @@ export function createKycVerifications(customer: Customer): KycVerificationRecor
       {
         type: "NIN",
         maskedIdentifier: "556••••••217",
+        identifier: "55600000217",
         identifierKey: NIN_1001_KEY,
         status: "verified",
         attemptsUsed: 3,
@@ -277,6 +281,7 @@ export function createKycVerifications(customer: Customer): KycVerificationRecor
       {
         type: "BVN",
         maskedIdentifier: SHARED_BVN_MASKED,
+        identifier: "22200000901",
         identifierKey: SHARED_BVN_IDENTIFIER_KEY,
         status: "verified",
         attemptsUsed: 1,
@@ -295,6 +300,7 @@ export function createKycVerifications(customer: Customer): KycVerificationRecor
       {
         type: "NIN",
         maskedIdentifier: "789••••••102",
+        identifier: "78900000102",
         identifierKey: "nin_1002_789102",
         status: "unverified",
         attemptsUsed: 0,
@@ -306,11 +312,39 @@ export function createKycVerifications(customer: Customer): KycVerificationRecor
 
   const last3 = customer.accountNumber.slice(-3);
   const customerDigits = customer.id.replace(/\D/g, "");
+  if (customer.id === "cus_1004") {
+    return [
+      {
+        type: "BVN",
+        maskedIdentifier: "",
+        identifierKey: "",
+        identifierMissing: true,
+        status: "unverified",
+        attemptsUsed: 0,
+        maxAttempts: 3,
+        lookupHistory: [],
+      },
+      {
+        type: "NIN",
+        maskedIdentifier: "",
+        identifierKey: "",
+        identifierMissing: true,
+        status: "unverified",
+        attemptsUsed: 0,
+        maxAttempts: 3,
+        lookupHistory: [],
+      },
+    ];
+  }
+  const middle = customerDigits.padStart(5, "0").slice(-5);
+  const bvnIdentifier = `222${middle}${last3}`;
+  const ninIdentifier = `556${middle}${last3}`;
   const bvnAttempts = customer.id === "cus_1010" ? 0 : 1;
   return [
     {
       type: "BVN",
       maskedIdentifier: `222••••••${last3}`,
+      identifier: bvnIdentifier,
       identifierKey: `bvn_${customerDigits}_${last3}`,
       status: bvnAttempts === 0 ? "pending" : "verified",
       attemptsUsed: bvnAttempts,
@@ -332,6 +366,7 @@ export function createKycVerifications(customer: Customer): KycVerificationRecor
     {
       type: "NIN",
       maskedIdentifier: `556••••••${last3}`,
+      identifier: ninIdentifier,
       identifierKey: `nin_${customerDigits}_${last3}`,
       status: "pending",
       attemptsUsed: 0,
@@ -361,6 +396,9 @@ export function createKycSeedActivity(
   };
 
   for (const verification of verifications) {
+    if (verification.identifierMissing || !verification.maskedIdentifier) {
+      continue;
+    }
     for (const lookup of verification.lookupHistory) {
       add({
         administrator: lookup.administratorName,

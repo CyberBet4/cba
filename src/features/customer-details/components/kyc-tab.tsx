@@ -3,9 +3,11 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  CheckCircle2,
   Clock3,
   Eye,
   History,
+  Loader2,
   MoreHorizontal,
   RotateCcw,
 } from "lucide-react";
@@ -26,6 +28,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Field,
@@ -45,11 +48,18 @@ import {
   KYC_MAX_NORMAL_RESETS,
   KYC_RESET_WINDOW_HOURS,
   getKycPolicySnapshot,
+  hasPerformVerificationLookupPermission,
   hasResetVerificationLimitPermission,
+  hasUpdateVerificationInformationPermission,
   kycVerificationStatusLabel,
   kycVerificationStatusTone,
   resetLimitReachedMessage,
 } from "@/features/customer-details/lib/kyc";
+import {
+  VERIFICATION_LOOKUP_FAILURE,
+  validateVerificationIdentifier,
+} from "@/features/customer-details/lib/kyc-verification";
+import type { KycLookupResult } from "@/features/customer-details/lib/kyc-verification";
 import type {
   Customer,
   KycExceptionApproval,
@@ -98,6 +108,7 @@ export function KycTab({
   role,
   revision,
   onResetVerification,
+  onVerifyIdentifier,
 }: {
   customer: Customer;
   verifications: KycVerificationRecord[];
@@ -107,8 +118,15 @@ export function KycTab({
     verification: KycVerificationRecord,
     reason: string,
   ) => KycResetResult;
+  onVerifyIdentifier: (
+    verificationType: VerificationType,
+    rawIdentifier: string,
+  ) => Promise<KycLookupResult>;
 }) {
   const canResetPermission = hasResetVerificationLimitPermission(role);
+  const canUpdatePermission = hasUpdateVerificationInformationPermission(role);
+  const canLookupPermission = hasPerformVerificationLookupPermission(role);
+  const canVerifyWorkflow = canUpdatePermission && canLookupPermission;
 
   const [detailsFor, setDetailsFor] =
     useState<KycVerificationRecord | null>(null);
@@ -121,6 +139,7 @@ export function KycTab({
     verification: KycVerificationRecord;
     policy: KycPolicy;
   } | null>(null);
+  const [verifyType, setVerifyType] = useState<VerificationType | null>(null);
   const [reason, setReason] = useState("");
   const [resetError, setResetError] = useState<string | null>(null);
 
@@ -179,7 +198,12 @@ export function KycTab({
           {verifications.map((verification) => {
             const policy = policies.get(verification.type)!;
             const title = verificationTitle(verification.type);
-            const resetAllowed = canResetPermission && policy.canReset;
+            const identifierPresent =
+              !verification.identifierMissing &&
+              Boolean(verification.maskedIdentifier);
+            const resetAllowed =
+              canResetPermission && identifierPresent && policy.canReset;
+            const updateLabel = `${identifierPresent ? "Update" : "Add"} ${verification.type}`;
             return (
               <article
                 key={verification.type}
@@ -203,14 +227,34 @@ export function KycTab({
                       className="mt-1 text-[13px] font-semibold tracking-[0.02em] tabular-nums text-foreground"
                       data-testid={`kyc-masked-${verification.type.toLowerCase()}`}
                     >
-                      {verification.maskedIdentifier}
+                      {identifierPresent
+                        ? verification.maskedIdentifier
+                        : "Not provided"}
                     </p>
                     <p className="mt-0.5 text-[9px] text-muted-foreground">
-                      {verification.type} record · identifier masked for privacy
+                      {identifierPresent
+                        ? `${verification.type} record · identifier masked for privacy`
+                        : `No ${verification.type} recorded for this customer.`}
                     </p>
                   </div>
 
-                  <DropdownMenu>
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setVerifyType(verification.type)}
+                      disabled={!canVerifyWorkflow}
+                      title={
+                        canVerifyWorkflow
+                          ? updateLabel
+                          : "Your role does not include permission to update verification information and perform verification lookups."
+                      }
+                      data-testid={`kyc-update-${verification.type.toLowerCase()}`}
+                    >
+                      {updateLabel}
+                    </Button>
+                    <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
                         type="button"
@@ -263,13 +307,16 @@ export function KycTab({
                         <DropdownMenuLabel className="pt-0 text-[9px] leading-4 font-normal text-muted-foreground">
                           {!canResetPermission
                             ? "Your role does not include the Reset Verification Limit permission."
-                            : policy.normalLimitReached
-                              ? "Reset limit reached. System Administrator approval is required."
-                              : "Reset is unavailable for this record."}
+                            : !identifierPresent
+                              ? `Add a ${verification.type} identifier before resetting verification limits.`
+                              : policy.normalLimitReached
+                                ? "Reset limit reached. System Administrator approval is required."
+                                : "Reset is unavailable for this record."}
                         </DropdownMenuLabel>
                       ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
+                  </div>
                 </div>
 
                 <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-4">
@@ -583,7 +630,396 @@ export function KycTab({
           </DialogContent>
         </Dialog>
       ) : null}
+
+      {verifyType
+        ? (() => {
+            const verification = verifications.find(
+              (entry) => entry.type === verifyType,
+            );
+            if (!verification) return null;
+            return (
+              <VerificationIdentifierDialog
+                key={verifyType}
+                customer={customer}
+                verification={verification}
+                canUpdatePermission={canUpdatePermission}
+                canLookupPermission={canLookupPermission}
+                onCancel={() => setVerifyType(null)}
+                onVerify={onVerifyIdentifier}
+              />
+            );
+          })()
+        : null}
     </div>
+  );
+}
+
+function VerificationIdentifierDialog({
+  customer,
+  verification,
+  canUpdatePermission,
+  canLookupPermission,
+  onCancel,
+  onVerify,
+}: {
+  customer: Customer;
+  verification: KycVerificationRecord;
+  canUpdatePermission: boolean;
+  canLookupPermission: boolean;
+  onCancel: () => void;
+  onVerify: (
+    verificationType: VerificationType,
+    rawIdentifier: string,
+  ) => Promise<KycLookupResult>;
+}) {
+  const identifierPresent =
+    !verification.identifierMissing && Boolean(verification.maskedIdentifier);
+  const initialIdentifier = identifierPresent
+    ? (verification.identifier ?? "")
+    : "";
+  const [identifierInput, setIdentifierInput] = useState(initialIdentifier);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<KycLookupResult | null>(null);
+  const type = verification.type;
+  const title = `${identifierPresent ? "Update" : "Add"} ${type}`;
+  const canVerifyWorkflow = canUpdatePermission && canLookupPermission;
+  const remainingBefore = Math.max(
+    0,
+    verification.maxAttempts - verification.attemptsUsed,
+  );
+  const limitReached = remainingBefore <= 0;
+
+  async function handleVerify() {
+    if (loading) return;
+    if (!canVerifyWorkflow) {
+      setError(
+        "Your role does not include permission to update verification information and perform verification lookups.",
+      );
+      return;
+    }
+    const validation = validateVerificationIdentifier(type, identifierInput);
+    if (!validation.normalized) {
+      setError(validation.error ?? `Enter a valid 11-digit ${type} number.`);
+      return;
+    }
+    if (limitReached) {
+      setError(
+        `${VERIFICATION_LOOKUP_FAILURE.limitReached} An authorised Reset Verification Limit is required before another lookup can be performed.`,
+      );
+      return;
+    }
+    setError(null);
+    setResult(null);
+    setLoading(true);
+    try {
+      const outcome = await onVerify(type, validation.normalized);
+      setResult(outcome);
+    } catch {
+      setResult({
+        outcome: "failure",
+        failureReason: "Verification provider unavailable.",
+        verification,
+        attemptsRemaining: remainingBefore,
+        identifierChanged: false,
+        existingIdentifierPreserved: identifierPresent,
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const dialogTitle = result
+    ? result.outcome === "success"
+      ? `${type} verified successfully`
+      : "Verification unsuccessful"
+    : title;
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !loading) onCancel();
+      }}
+    >
+      <DialogContent
+        className="max-h-[88vh] max-w-lg overflow-y-auto"
+        data-testid="kyc-verify-dialog"
+      >
+        <DialogTitle>{dialogTitle}</DialogTitle>
+
+        {!result && !loading ? (
+          <>
+            <DialogDescription>
+              Enter the customer&apos;s 11-digit {type} and select Verify to run
+              a simulated verification lookup. Entering or changing the
+              identifier does not trigger verification.
+            </DialogDescription>
+
+            <div
+              className="mt-3 rounded-lg border border-border bg-surface-sunken px-3 py-2.5"
+              data-testid="kyc-verify-customer"
+            >
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+                <Field label="Customer name">{customer.name}</Field>
+                <Field label="Customer ID">{customer.id}</Field>
+                <Field label="Verification type">{type}</Field>
+              </dl>
+            </div>
+
+            {!canVerifyWorkflow ? (
+              <div className="mt-3">
+                <InlineNotice tone="destructive">
+                  {!canUpdatePermission && !canLookupPermission
+                    ? "Your role does not include permission to update verification information and perform verification lookups."
+                    : !canUpdatePermission
+                      ? "Your role does not include permission to update verification information."
+                      : "Your role does not include permission to perform verification lookups."}
+                </InlineNotice>
+              </div>
+            ) : null}
+
+            <div className="mt-4 space-y-1.5">
+              <Label htmlFor="kyc-verify-identifier">{type}</Label>
+              <Input
+                id="kyc-verify-identifier"
+                data-testid="kyc-verify-identifier"
+                value={identifierInput}
+                onChange={(event) => {
+                  setIdentifierInput(
+                    event.target.value.replace(/\D/g, "").slice(0, 11),
+                  );
+                  setError(null);
+                }}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder={`Enter 11-digit ${type} number`}
+                maxLength={11}
+                disabled={!canVerifyWorkflow || loading}
+                aria-invalid={Boolean(error)}
+              />
+              <p className="text-[9px] leading-4 text-muted-foreground">
+                {identifierPresent
+                  ? `Current identifier on record: ${verification.maskedIdentifier}. The full mocked value above is shown only for editing; cards, lookup history and activity logs use masked identifiers or internal references.`
+                  : `No ${type} is currently recorded for this customer.`}
+              </p>
+              {identifierPresent ? (
+                <p className="text-[9px] text-muted-foreground">
+                  Changing the identifier does not reset the lookup attempt
+                  counter or transfer the previous identifier&apos;s reset
+                  allowance.
+                </p>
+              ) : null}
+              {error ? (
+                <p
+                  className="text-[10px] font-medium text-destructive"
+                  role="alert"
+                  data-testid="kyc-verify-validation-error"
+                >
+                  {error}
+                </p>
+              ) : null}
+            </div>
+
+            {limitReached ? (
+              <div className="mt-3" data-testid="kyc-verify-limit-blocked">
+                <InlineNotice tone="warning">
+                  <span className="font-medium">
+                    Verification attempt limit reached.
+                  </span>{" "}
+                  This {type} has used {verification.attemptsUsed} of{" "}
+                  {verification.maxAttempts} lookup attempts. An authorised{" "}
+                  <span className="font-medium">
+                    Reset Verification Limit
+                  </span>{" "}
+                  or applicable approved exception is required before another
+                  lookup can be performed.
+                </InlineNotice>
+              </div>
+            ) : (
+              <p className="mt-3 text-[9px] text-muted-foreground">
+                Lookup attempts: {verification.attemptsUsed} of{" "}
+                {verification.maxAttempts} used · {remainingBefore} remaining.
+                Each Verify click that runs a lookup counts as one attempt.
+              </p>
+            )}
+
+            <div className="mt-3">
+              <InlineNotice>
+                Simulated verification service for this prototype. No real
+                BVN/NIN provider or production API is contacted.
+              </InlineNotice>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onCancel}
+                data-testid="kyc-verify-cancel"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleVerify}
+                disabled={
+                  !canVerifyWorkflow || limitReached || loading
+                }
+                data-testid="kyc-verify-submit"
+              >
+                Verify
+              </Button>
+            </div>
+          </>
+        ) : null}
+
+        {loading ? (
+          <div
+            className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center"
+            role="status"
+            aria-live="polite"
+            data-testid="kyc-verify-loading"
+          >
+            <Loader2
+              className="size-6 animate-spin text-muted-foreground"
+              aria-hidden="true"
+            />
+            <p className="text-[12px] font-medium text-foreground">
+              Verifying {type}…
+            </p>
+            <p className="text-[10px] text-muted-foreground">
+              Running simulated verification lookup. Please wait.
+            </p>
+          </div>
+        ) : null}
+
+        {result && result.outcome === "success" ? (
+          <div data-testid="kyc-verify-success">
+            <div className="mt-1 flex items-center gap-2 text-success">
+              <CheckCircle2 className="size-5" aria-hidden="true" />
+              <p className="text-[12px] font-medium">
+                {`The ${type} has been verified and the customer's KYC information has been updated.`}
+              </p>
+            </div>
+            <dl className="mt-4 grid gap-3 rounded-lg border border-border bg-surface-sunken px-3 py-3 sm:grid-cols-2">
+              <Field label="Masked verified identifier">
+                <span className="tabular-nums">
+                  {result.verification.maskedIdentifier}
+                </span>
+              </Field>
+              <Field label="Verification type">{type}</Field>
+              <Field label="Verification status">
+                <StatusBadge tone="success">Verified</StatusBadge>
+              </Field>
+              <Field label="Lookup date and time">
+                {result.lookupAt ? formatDateTime(result.lookupAt) : "Just now"}
+              </Field>
+              <Field label="Attempts used">
+                {result.verification.attemptsUsed} of{" "}
+                {result.verification.maxAttempts}
+              </Field>
+              <Field label="Remaining attempts">
+                {result.attemptsRemaining}
+              </Field>
+            </dl>
+            {result.identifierChanged ? (
+              <p className="mt-2 text-[9px] leading-4 text-muted-foreground">
+                The previous identifier&apos;s lookup and reset history is
+                preserved. Reset limits are tracked against the newly verified
+                identifier.
+              </p>
+            ) : null}
+            <p className="mt-2 text-[9px] leading-4 text-muted-foreground">
+              Simulated verification result — no real BVN/NIN provider
+              verification occurred.
+            </p>
+            <div className="mt-5 flex justify-end border-t border-border pt-4">
+              <Button
+                type="button"
+                onClick={onCancel}
+                data-testid="kyc-verify-done"
+              >
+                Done
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {result && result.outcome !== "success" ? (
+          <div data-testid="kyc-verify-failure">
+            <div className="mt-1 rounded-lg border border-destructive-border bg-destructive-soft px-3 py-2.5 text-destructive">
+              <p className="text-[12px] font-medium">
+                We could not verify this information. Check the identifier and
+                try again.
+              </p>
+              <p
+                className="mt-1 text-[10px] leading-4"
+                data-testid="kyc-verify-failure-reason"
+              >
+                {result.failureReason ?? "Verification lookup failed."}
+              </p>
+            </div>
+            {result.existingIdentifierPreserved ? (
+              <p
+                className="mt-2 text-[10px] leading-4 text-muted-foreground"
+                data-testid="kyc-verify-preserved-note"
+              >
+                The existing {type} record ({verification.maskedIdentifier})
+                was not changed and remains{" "}
+                {kycVerificationStatusLabel(verification.status)}. Attempts
+                used: {result.verification.attemptsUsed} of{" "}
+                {result.verification.maxAttempts} · {result.attemptsRemaining}{" "}
+                remaining.
+              </p>
+            ) : (
+              <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
+                No identifier was saved. Attempts used:{" "}
+                {result.verification.attemptsUsed} of{" "}
+                {result.verification.maxAttempts} · {result.attemptsRemaining}{" "}
+                remaining.
+              </p>
+            )}
+            {result.failureReason ===
+              VERIFICATION_LOOKUP_FAILURE.limitReached ||
+            result.attemptsRemaining <= 0 ? (
+              <div className="mt-2">
+                <InlineNotice tone="warning">
+                  Verification attempt limit reached. An authorised Reset
+                  Verification Limit or applicable approved exception is
+                  required before another lookup can be performed.
+                </InlineNotice>
+              </div>
+            ) : null}
+            <p className="mt-2 text-[9px] leading-4 text-muted-foreground">
+              Simulated verification result — no real BVN/NIN provider was
+              contacted.
+            </p>
+            <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onCancel}
+                data-testid="kyc-verify-close"
+              >
+                Close
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  setResult(null);
+                  setError(null);
+                }}
+                disabled={result.attemptsRemaining <= 0}
+                data-testid="kyc-verify-retry"
+              >
+                Try Again
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -686,7 +1122,7 @@ function KycDetailsDrawer({
             </Field>
             <Field label="Masked verification identifier">
               <span className="tabular-nums">
-                {verification.maskedIdentifier}
+                {verification.maskedIdentifier || "Not provided"}
               </span>
             </Field>
             <Field label="Verification status">
@@ -796,7 +1232,7 @@ function KycLookupHistoryDrawer({
   return (
     <SideDrawer
       title={`${verificationTitle(verification.type)} Lookup History`}
-      description={`${customer.name} · ${verification.maskedIdentifier}`}
+      description={`${customer.name} · ${verification.maskedIdentifier || "Not provided"}`}
       onClose={onClose}
       testId="kyc-lookup-history-drawer"
     >
@@ -845,6 +1281,11 @@ function KycLookupHistoryDrawer({
                     </td>
                     <td className="py-2 pr-2 align-top text-muted-foreground">
                       {row.verificationType}
+                      {row.maskedIdentifier ? (
+                        <p className="mt-0.5 text-[9px] tabular-nums">
+                          {row.maskedIdentifier}
+                        </p>
+                      ) : null}
                     </td>
                     <td className="py-2 pr-2 align-top whitespace-nowrap text-muted-foreground">
                       {formatDateTime(row.lookupAt)}
@@ -862,6 +1303,14 @@ function KycLookupHistoryDrawer({
                       >
                         {row.outcome === "successful" ? "Successful" : "Failed"}
                       </StatusBadge>
+                      {row.failureReason ? (
+                        <p
+                          className="mt-0.5 text-[9px] text-destructive"
+                          data-testid="kyc-lookup-failure-reason"
+                        >
+                          {row.failureReason}
+                        </p>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -885,17 +1334,41 @@ function KycResetHistoryDrawer({
   revision: number;
   onClose: () => void;
 }) {
+  const previousIdentifiers = useMemo(
+    () => verification.previousIdentifiers ?? [],
+    [verification.previousIdentifiers],
+  );
   const resets = useMemo(() => {
     void revision;
-    return [...getKycResets(verification.identifierKey)].sort(
+    const keys = [
+      verification.identifierKey,
+      ...previousIdentifiers.map((entry) => entry.identifierKey),
+    ].filter(Boolean);
+    const unique = new Map<string, KycResetRecord>();
+    for (const key of keys) {
+      for (const record of getKycResets(key)) {
+        unique.set(record.id, record);
+      }
+    }
+    return [...unique.values()].sort(
       (left, right) =>
         new Date(right.resetAt).getTime() - new Date(left.resetAt).getTime(),
     );
-  }, [verification.identifierKey, revision]);
+  }, [verification.identifierKey, previousIdentifiers, revision]);
+  const maskedByIdentifier = useMemo(() => {
+    const map = new Map<string, string>();
+    if (verification.identifierKey) {
+      map.set(verification.identifierKey, verification.maskedIdentifier);
+    }
+    for (const entry of previousIdentifiers) {
+      map.set(entry.identifierKey, entry.maskedIdentifier);
+    }
+    return map;
+  }, [verification.identifierKey, verification.maskedIdentifier, previousIdentifiers]);
   return (
     <SideDrawer
       title={`${verificationTitle(verification.type)} Reset History`}
-      description={`${customer.name} · ${verification.maskedIdentifier}`}
+      description={`${customer.name} · ${verification.maskedIdentifier || "Not provided"}`}
       onClose={onClose}
       testId="kyc-reset-history-drawer"
     >
@@ -909,6 +1382,24 @@ function KycResetHistoryDrawer({
             records referencing the same identifier.
           </Badge>
         </div>
+        {previousIdentifiers.length > 0 ? (
+          <div
+            className="rounded-lg border border-border bg-surface-sunken px-3 py-2.5 text-[9px] leading-4 text-muted-foreground"
+            data-testid="kyc-previous-identifier-history-note"
+          >
+            Reset history from previous identifier
+            {previousIdentifiers.length === 1 ? "" : "s"}{" "}
+            {previousIdentifiers
+              .map((entry) => entry.maskedIdentifier)
+              .join(", ")}{" "}
+            is preserved for audit. The rolling 24-hour reset allowance is
+            calculated only for the current identifier
+            {verification.identifierKey
+              ? ` (${verification.maskedIdentifier})`
+              : ""}{" "}
+            and previous reset counts are not transferred.
+          </div>
+        ) : null}
         <SectionCard
           title="Reset history"
           description="Previous reset records remain accessible. Exception-authorised resets are linked to their approval reference."
@@ -956,6 +1447,11 @@ function KycResetHistoryDrawer({
                       </td>
                       <td className="py-2 pr-2 align-top text-muted-foreground">
                         {reset.verificationType}
+                        {maskedByIdentifier.get(reset.identifierKey) ? (
+                          <p className="mt-0.5 text-[9px] tabular-nums">
+                            {maskedByIdentifier.get(reset.identifierKey)}
+                          </p>
+                        ) : null}
                       </td>
                       <td className="py-2 pr-2 text-right align-top tabular-nums text-muted-foreground">
                         {reset.previousAttempts}

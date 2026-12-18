@@ -73,12 +73,43 @@ Documented in `src/features/customer-details/lib/kyc.ts`.
   - Mandatory **Reason for reset** textarea with placeholder *"Enter the reason for resetting this verification limit."*. **Confirm Reset** remains disabled until a reason is entered.
 - On success: attempt counter resets to 0, previous/new attempts, administrator, reason, timestamp and reset type are recorded, successful reset count increments, reset history updates immediately, and prior lookup/reset records remain accessible.
 
+### Add/update BVN/NIN and manual verification lookup
+
+Each BVN/NIN card has a visible primary-secondary action outside the Actions dropdown: **Update BVN / Update NIN** when an identifier exists, or **Add BVN / Add NIN** when missing. The existing Actions dropdown items (Verification Details, Lookup History, Reset History, Reset Verification Limit) are unchanged.
+
+Clicking the button opens one reusable `VerificationIdentifierDialog`:
+
+- Title adapts: Add/Update BVN or Add/Update NIN.
+- Customer information shows customer name, customer ID and verification type.
+- Identifier input is prefilled with the existing mock identifier for updates and left empty for adds; input accepts digits only, 11-digit validation before lookup. Cards, lookup history and activity logs use masked identifiers/internal references — never full identifiers.
+- Buttons are **Cancel** and **Verify**. Entering or changing the value does not trigger verification; only an explicit **Verify** click initiates the lookup.
+- If the lookup attempt allowance is exhausted, a blocked message explains that an authorised Reset Verification Limit or approved exception is required and Verify is disabled.
+- **Verify** shows a loading state while the simulated lookup runs, then either:
+  - **Success:** `${type} verified successfully`, masked verified identifier, verification type, Verified status, lookup date/time and Done. This saves the identifier, sets status Verified, increments attemptsUsed and appends an attributed lookup history entry. When replacing an identifier, the old lightweight `identifierKey` and masked identifier move to `previousIdentifiers`; the old lookup history is preserved and previous reset history remains visible in Reset History for audit, while reset allowance/counters for the new identifier start independently (no transfer of old reset counts). Verifying the unchanged existing identifier keeps its original reset history attached.
+  - **Failure:** `Verification unsuccessful`, guidance to check the identifier and try again, failure reason, attempts used/remaining, and Try Again (disabled when attempts exhausted) or Close. The failed attempt increments attemptsUsed and is recorded in lookup history and activity with masked identifier/failure reason. The existing valid identifier/status/reset records remain unchanged; no identifier is saved for a failed Add.
+- Reset counts are never incremented by lookups. Editing/adding an identifier never resets the lookup attempt counter; only Verify attempts increment it, and resetting attempts requires the separate Reset Verification Limit action.
+- A successful identifier update preserves the record's previous lookup history; previous reset records remain preserved/auditable against the old identifier and are not counted against the new identifier's rolling allowance.
+
+### Mock verification service
+
+`src/features/customer-details/lib/kyc-verification.ts` is a clearly labelled deterministic prototype simulation (650 ms delay). No real BVN/NIN provider or production API is contacted. Failure scenarios use the last three digits of a valid 11-digit identifier:
+
+| Input suffix | Result |
+| --- | --- |
+| `999` | Failure — `Identifier not found.` |
+| `888` | Failure — `Details do not match.` |
+| `000` | Failure — `Verification provider unavailable.` |
+| anything else | Success |
+
+Invalid length/format is rejected client-side before any attempt is counted; exhausted allowance blocks Verify. The dialog clearly states results are simulated.
+
 ### Permission model
 
 Prototype role → permission map (`MOCK_ROLE_PERMISSIONS`):
 
-- `Banking Operations` (default demo session role) and `System Administrator` include **Reset Verification Limit**.
-- `Compliance Officer` and `Support Officer` do not; the reset action is disabled and the panel shows a permission-required state.
+- `Banking Operations` (default demo session role) and `System Administrator` include **Reset Verification Limit**, **Update Verification Information** and **Perform Verification Lookup**.
+- `Compliance Officer` and `Support Officer` have view access only; reset/update actions are disabled and the panel shows the relevant permission-required state. Viewing details does not grant update or lookup permission.
+- `System Administrator` includes **Approve Reset Exception**, separate from reset execution.
 
 No production authorization service exists; this is mock role gating only.
 
@@ -87,6 +118,8 @@ No production authorization service exists; this is mock role gating only.
 - Shared BVN `222••••••901`: `cus_1001` (Adaeze Okafor) has 2/3 attempts, two lookup entries by two administrators; `cus_1002` has 1/3 attempts. Shared reset history includes one older normal reset outside the 24h window and one approved exception `EXC-BVN-2026-041`.
 - `cus_1001` NIN `556••••••217`: 3/3 attempts, three lookups across administrators, two recent normal resets within the last few hours and no exception → starts in the blocked "Reset limit reached" state.
 - Other customers receive deterministic BVN/NIN records with independent counters/histories; reset history defaults to none unless seeded.
+- `cus_1004` (Tunde Ibrahim) has no BVN or NIN recorded (both cards show **Not provided** and **Add BVN / Add NIN** buttons) to demonstrate adding identifiers with manual verification lookups.
+- Existing mock identifiers are stored only as mock values to prefill the edit modal; display/history/audit surfaces use masked forms (`222••••••901`, `556••••••217`, etc.).
 - Reset registry is seeded relative to the current time so rolling 24-hour demonstrations remain valid; it is stored in `sessionStorage` under `cba.prototype.kyc.registry.v1` for prototype persistence across in-app navigation.
 
 ## 4. Activity Log extensions
@@ -118,10 +151,12 @@ All implemented in `src/features/customer-details/components/customer-management
 New:
 
 - `src/features/customer-details/lib/kyc.ts`
+- `src/features/customer-details/lib/kyc-verification.ts`
 - `src/features/customer-details/mock-customer-sections.ts`
 - `src/features/customer-details/components/kyc-tab.tsx`
 - `src/features/customer-details/components/customer-management-tabs.tsx`
 - `e2e/customer-kyc.spec.ts`
+- `e2e/customer-kyc-verification.spec.ts`
 - `docs/modules/customer-kyc.md`
 
 Modified:
@@ -137,8 +172,9 @@ No existing savings, transactions, customer identity, tab test IDs or mock custo
 - Customer KYC service: retrieve masked BVN/NIN verification records, status, attempt counters, lookup history with administrator identity and account ID, reset history.
 - Server-authoritative reset policy: atomic rolling 24-hour count on hashed underlying identifier across all customer records, permission check, attempt counter reset, append-only reset record with previous/new attempts and reason, link to exception approval and single-use consumption inside one transaction.
 - System Administration exception management: create/approve exception approvals (outside this prototype), one approval = one reset, immutable audit linkage.
-- Real role-based permission enforcement for `Reset Verification Limit`; audit logging middleware.
-- Identity verification provider lookup integration (not implemented here; no lookup action is simulated).
+- Real role-based permission enforcement for `Reset Verification Limit`, `Update Verification Information` and `Perform Verification Lookup`; audit logging middleware.
+- Real identity verification provider lookup integration and identifier storage/encryption; not implemented here — the prototype uses deterministic frontend simulation only and no full identifier is persisted or logged beyond mock form state.
+- Server-side lookup attempt tracking/attribution, identifier update history/previous-identifier reset audit, and atomic replacement rules preserving existing verified identifiers on failed lookup.
 - Documents storage/viewer, customer authentication/security service (without exposing PIN/biometric secrets), notification preference/delivery service, bonus engine and address verification history service. All current tab data is illustrative.
 
 ## 8. Rules needing product/security confirmation
@@ -151,7 +187,7 @@ No existing savings, transactions, customer identity, tab test IDs or mock custo
 
 ## 9. Verification
 
-`e2e/customer-kyc.spec.ts` covers:
+`e2e/customer-kyc-verification.spec.ts` (10 tests) covers visible Update/Add buttons, preserved Actions menu, prefilled update/empty add modal, invalid format, loading state, successful BVN/NIN verification and card updates, failed BVN replacement preserving existing record, provider unavailable/details mismatch/retry, attempt exhaustion and pre-lookup block, added BVN/NIN, unchanged identifier reset-history attachment, prior identifier reset history preservation without count transfer, lookup attribution/masking, activity logging and permission gating. `e2e/customer-kyc.spec.ts` covers:
 
 - Final 11-tab order and preservation of existing tabs.
 - KYC BVN/NIN display, masking, attempts, details drawer, independent lookup histories with administrator attribution, independent reset histories.

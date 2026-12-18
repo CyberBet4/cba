@@ -308,6 +308,17 @@ export interface KycLookupRecord {
   lookupAt: string;
   attemptNumber: number;
   outcome: KycLookupOutcome;
+  /** Identifier context at the time of this lookup (masked/internal only). */
+  maskedIdentifier?: string;
+  identifierKey?: string;
+  failureReason?: string;
+}
+
+export interface KycPreviousIdentifier {
+  maskedIdentifier: string;
+  identifierKey: string;
+  replacedAt: string;
+  replacedBy: string;
 }
 
 export type KycResetType = "normal" | "exception-authorised";
@@ -345,8 +356,13 @@ export interface KycExceptionApproval {
 export interface KycVerificationRecord {
   type: VerificationType;
   maskedIdentifier: string;
+  /** Full mock identifier used only to prefill the update form. */
+  identifier?: string;
   /** Underlying identifier key — used only for the shared reset policy. */
   identifierKey: string;
+  identifierMissing?: boolean;
+  /** Previous verified identifiers retained for history/reset audit. */
+  previousIdentifiers?: KycPreviousIdentifier[];
   status: KycVerificationStatus;
   attemptsUsed: number;
   maxAttempts: number;

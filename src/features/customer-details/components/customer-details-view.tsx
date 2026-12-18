@@ -23,9 +23,19 @@ import { formatNaira } from "@/features/customer-details/lib/format";
 import {
   administratorAccountId,
   getKycPolicySnapshot,
+  hasPerformVerificationLookupPermission,
   hasResetVerificationLimitPermission,
+  hasUpdateVerificationInformationPermission,
   resetLimitReachedMessage,
 } from "@/features/customer-details/lib/kyc";
+import {
+  VERIFICATION_LOOKUP_FAILURE,
+  identifierKeyFor,
+  maskVerificationIdentifier,
+  simulateVerificationLookup,
+  validateVerificationIdentifier,
+} from "@/features/customer-details/lib/kyc-verification";
+import type { KycLookupResult } from "@/features/customer-details/lib/kyc-verification";
 import {
   appendKycReset,
   buildCustomerManagementData,
@@ -52,6 +62,7 @@ import type {
   CustomerDetailsData,
   CustomerManagementData,
   InterestRecord,
+  KycLookupRecord,
   KycVerificationRecord,
   NotificationChannel,
   SafeboxSubscription,
@@ -967,6 +978,271 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
     return { ok: true, reset: record, exceptionConsumed: exception };
   }
 
+  async function handleVerifyIdentifier(
+    verificationType: "BVN" | "NIN",
+    rawIdentifier: string,
+  ): Promise<KycLookupResult> {
+    if (!customer || !management) {
+      return {
+        outcome: "blocked",
+        failureReason: "Customer KYC data is unavailable.",
+        verification: {
+          type: verificationType,
+          maskedIdentifier: "",
+          identifierKey: "",
+          identifierMissing: true,
+          status: "unverified",
+          attemptsUsed: 0,
+          maxAttempts: 3,
+          lookupHistory: [],
+        },
+        attemptsRemaining: 0,
+        identifierChanged: false,
+        existingIdentifierPreserved: false,
+      };
+    }
+
+    const verification = management.kyc.find(
+      (entry) => entry.type === verificationType,
+    );
+    if (!verification) {
+      return {
+        outcome: "blocked",
+        failureReason: "Verification record is unavailable.",
+        verification: {
+          type: verificationType,
+          maskedIdentifier: "",
+          identifierKey: "",
+          identifierMissing: true,
+          status: "unverified",
+          attemptsUsed: 0,
+          maxAttempts: 3,
+          lookupHistory: [],
+        },
+        attemptsRemaining: 0,
+        identifierChanged: false,
+        existingIdentifierPreserved: false,
+      };
+    }
+
+    const canUpdate = hasUpdateVerificationInformationPermission(
+      session?.user.role,
+    );
+    const canLookup = hasPerformVerificationLookupPermission(
+      session?.user.role,
+    );
+    if (!canUpdate || !canLookup) {
+      return {
+        outcome: "blocked",
+        failureReason:
+          "Your role does not include permission to update verification information and perform verification lookups.",
+        verification,
+        attemptsRemaining: Math.max(
+          0,
+          verification.maxAttempts - verification.attemptsUsed,
+        ),
+        identifierChanged: false,
+        existingIdentifierPreserved: false,
+      };
+    }
+
+    const validation = validateVerificationIdentifier(
+      verificationType,
+      rawIdentifier,
+    );
+    if (!validation.normalized) {
+      return {
+        outcome: "blocked",
+        failureReason: validation.error,
+        verification,
+        attemptsRemaining: Math.max(
+          0,
+          verification.maxAttempts - verification.attemptsUsed,
+        ),
+        identifierChanged: false,
+        existingIdentifierPreserved: false,
+      };
+    }
+    if (verification.attemptsUsed >= verification.maxAttempts) {
+      return {
+        outcome: "blocked",
+        failureReason: `${VERIFICATION_LOOKUP_FAILURE.limitReached} An authorised Reset Verification Limit is required before another lookup can be performed.`,
+        verification,
+        attemptsRemaining: 0,
+        identifierChanged: false,
+        existingIdentifierPreserved: false,
+      };
+    }
+
+    const identifier = validation.normalized;
+    const simulation = await simulateVerificationLookup({
+      type: verificationType,
+      identifier,
+    });
+    const lookupAt = new Date().toISOString();
+    const administratorAccount = administratorAccountId(administrator);
+    const masked = maskVerificationIdentifier(identifier);
+    const hadIdentifier =
+      !verification.identifierMissing && Boolean(verification.identifierKey);
+    const oldMasked = verification.maskedIdentifier;
+    const oldKey = verification.identifierKey;
+    const sameExistingIdentifier =
+      hadIdentifier &&
+      (verification.identifier
+        ? verification.identifier === identifier
+        : oldMasked === masked);
+    const attemptedKey = sameExistingIdentifier
+      ? oldKey
+      : identifierKeyFor(verificationType, identifier);
+    const identifierChanged = hadIdentifier && !sameExistingIdentifier;
+    const nextAttemptNumber = verification.attemptsUsed + 1;
+    const existingHistory = verification.lookupHistory.map((entry) => ({
+      ...entry,
+      maskedIdentifier:
+        entry.maskedIdentifier ?? (oldMasked || undefined),
+      identifierKey: entry.identifierKey ?? (oldKey || undefined),
+    }));
+
+    if (simulation.outcome === "success") {
+      const lookupRecord: KycLookupRecord = {
+        id: createLocalId("kyc_lkp"),
+        verificationType,
+        administratorName: administrator,
+        administratorAccountId: administratorAccount,
+        lookupAt,
+        attemptNumber: nextAttemptNumber,
+        outcome: "successful",
+        maskedIdentifier: masked,
+        identifierKey: attemptedKey,
+      };
+      const previousIdentifiers = [...(verification.previousIdentifiers ?? [])];
+      if (identifierChanged) {
+        previousIdentifiers.push({
+          maskedIdentifier: oldMasked,
+          identifierKey: oldKey,
+          replacedAt: lookupAt,
+          replacedBy: administrator,
+        });
+      }
+      const updated: KycVerificationRecord = {
+        ...verification,
+        maskedIdentifier: masked,
+        identifier,
+        identifierKey: attemptedKey,
+        identifierMissing: false,
+        status: "verified",
+        attemptsUsed: nextAttemptNumber,
+        lookupHistory: [...existingHistory, lookupRecord],
+        previousIdentifiers:
+          previousIdentifiers.length > 0 ? previousIdentifiers : undefined,
+      };
+      setManagement((current) =>
+        current
+          ? {
+              ...current,
+              kyc: current.kyc.map((entry) =>
+                entry.type === verificationType ? updated : entry,
+              ),
+            }
+          : current,
+      );
+      pushActivity({
+        customerId: customer.id,
+        action: "Verification lookup performed",
+        outcome: "success",
+        verificationType,
+        verificationReference: `${verificationType} ${masked}`,
+        previousValue: `${verification.attemptsUsed} attempts used`,
+        newValue: `${nextAttemptNumber} attempts used`,
+        note: `Simulated ${verificationType} verification succeeded. ${
+          verification.identifierMissing
+            ? "Identifier added"
+            : identifierChanged
+              ? "Identifier updated"
+              : "Identifier verified"
+        } and status set to Verified. Lookup attempt ${nextAttemptNumber} by ${administrator} (${administratorAccount}).${
+          identifierChanged
+            ? ` Previous identifier ${oldMasked} retained in history and excluded from the current identifier's reset allowance.`
+            : ""
+        }`,
+      });
+      setKycRevision((current) => current + 1);
+      notify(`${verificationType} verified successfully.`);
+      return {
+        outcome: "success",
+        verification: updated,
+        lookupRecord,
+        lookupAt,
+        attemptsRemaining: Math.max(
+          0,
+          updated.maxAttempts - updated.attemptsUsed,
+        ),
+        identifierChanged,
+        existingIdentifierPreserved: false,
+      };
+    }
+
+    const failureReason =
+      simulation.failureReason ?? "Verification lookup failed.";
+    const lookupRecord: KycLookupRecord = {
+      id: createLocalId("kyc_lkp"),
+      verificationType,
+      administratorName: administrator,
+      administratorAccountId: administratorAccount,
+      lookupAt,
+      attemptNumber: nextAttemptNumber,
+      outcome: "failed",
+      maskedIdentifier: masked,
+      identifierKey: attemptedKey,
+      failureReason,
+    };
+    const updated: KycVerificationRecord = {
+      ...verification,
+      attemptsUsed: nextAttemptNumber,
+      lookupHistory: [...existingHistory, lookupRecord],
+    };
+    setManagement((current) =>
+      current
+        ? {
+            ...current,
+            kyc: current.kyc.map((entry) =>
+              entry.type === verificationType ? updated : entry,
+            ),
+          }
+        : current,
+    );
+    pushActivity({
+      customerId: customer.id,
+      action: "Verification lookup failed",
+      outcome: "failed",
+      verificationType,
+      verificationReference: `${verificationType} ${masked}`,
+      previousValue: `${verification.attemptsUsed} attempts used`,
+      newValue: `${nextAttemptNumber} attempts used`,
+      reason: failureReason,
+      note: `Simulated ${verificationType} verification lookup attempt ${nextAttemptNumber} by ${administrator} (${administratorAccount}) failed: ${failureReason} ${
+        hadIdentifier
+          ? `Existing identifier ${oldMasked} was preserved and remains ${verification.status}.`
+          : "No identifier was saved."
+      }`,
+    });
+    setKycRevision((current) => current + 1);
+    notify(`Verification unsuccessful: ${failureReason}`);
+    return {
+      outcome: "failure",
+      failureReason,
+      verification: updated,
+      lookupRecord,
+      lookupAt,
+      attemptsRemaining: Math.max(
+        0,
+        updated.maxAttempts - updated.attemptsUsed,
+      ),
+      identifierChanged: false,
+      existingIdentifierPreserved: hadIdentifier,
+    };
+  }
+
   function handleNotificationToggle(
     preferenceId: string,
     channel: NotificationChannel,
@@ -1212,6 +1488,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
                   role={session?.user.role}
                   revision={kycRevision}
                   onResetVerification={handleKycReset}
+                  onVerifyIdentifier={handleVerifyIdentifier}
                 />
               ) : (
                 <InlineNotice>Loading customer management data…</InlineNotice>
