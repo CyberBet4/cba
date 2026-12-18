@@ -339,18 +339,43 @@ export interface KycResetRecord {
   exceptionReference?: string;
 }
 
+export type ResetExceptionStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "consumed";
+
 export interface KycExceptionApproval {
+  /** Approval reference when approved/consumed; empty for pending/rejected. */
   reference: string;
+  requestReference: string;
+  approvalReference?: string;
   verificationType: VerificationType;
   identifierKey: string;
-  approvedBy: string;
-  approvedByAccountId: string;
-  approvedAt: string;
+  maskedIdentifier: string;
+  customerId: string;
+  customerName: string;
+  accountNumber?: string;
+  requestedBy: string;
+  requestedByAccountId: string;
+  requestedAt: string;
+  requestReason: string;
+  resetCountAtRequest: number;
+  status: ResetExceptionStatus;
+  approvedBy?: string;
+  approvedByAccountId?: string;
+  approvedAt?: string;
+  approvalReason?: string;
+  rejectedBy?: string;
+  rejectedByAccountId?: string;
+  rejectedAt?: string;
+  rejectionReason?: string;
   note?: string;
-  status: "approved" | "consumed";
   consumedAt?: string;
   consumedBy?: string;
+  consumedByAccountId?: string;
   consumedByResetReference?: string;
+  resetExecutionStatus?: "not-executed" | "executed";
 }
 
 export interface KycVerificationRecord {

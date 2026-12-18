@@ -1,4 +1,4 @@
-import type { AuthSession } from "@/features/auth/types";
+import type { AuthSession, AuthUser } from "@/features/auth/types";
 
 /**
  * Browser storage for the prototype session. This is presentation state only:
@@ -102,6 +102,52 @@ export function savePrototypeSession(session: AuthSession, remember: boolean) {
 
 export function readPrototypeSession(): AuthSession | null {
   return getPrototypeSessionSnapshot();
+}
+
+export interface PrototypeRolePreset {
+  id: string;
+  label: string;
+  user: AuthUser;
+}
+
+/**
+ * Prototype-only role presets for demonstrating role-based permissions. These
+ * are presentation fixtures, not an authentication or authorization system.
+ */
+export const PROTOTYPE_ROLE_PRESETS: PrototypeRolePreset[] = [
+  {
+    id: "banking-operations",
+    label: "Demo Operator",
+    user: {
+      id: "usr_mock_operations_01",
+      email: "operations@payrep.ng",
+      displayName: "Demo Operator",
+      role: "Banking Operations",
+    },
+  },
+  {
+    id: "system-administrator",
+    label: "System Administrator",
+    user: {
+      id: "usr_mock_system_admin_01",
+      email: "system.admin@payrep.ng",
+      displayName: "System Administrator",
+      role: "System Administrator",
+    },
+  },
+];
+
+export function switchPrototypeRole(presetId: string) {
+  if (typeof window === "undefined") return;
+  const session = getPrototypeSessionSnapshot();
+  if (!session) return;
+  const preset = PROTOTYPE_ROLE_PRESETS.find((entry) => entry.id === presetId);
+  if (!preset) return;
+  const updated: AuthSession = {
+    ...session,
+    user: { ...preset.user },
+  };
+  savePrototypeSession(updated, false);
 }
 
 export function clearPrototypeSession() {

@@ -107,9 +107,10 @@ Invalid length/format is rejected client-side before any attempt is counted; exh
 
 Prototype role → permission map (`MOCK_ROLE_PERMISSIONS`):
 
-- `Banking Operations` (default demo session role) and `System Administrator` include **Reset Verification Limit**, **Update Verification Information** and **Perform Verification Lookup**.
-- `Compliance Officer` and `Support Officer` have view access only; reset/update actions are disabled and the panel shows the relevant permission-required state. Viewing details does not grant update or lookup permission.
-- `System Administrator` includes **Approve Reset Exception**, separate from reset execution.
+- `Banking Operations` (Demo Operator) includes **View Reset Exceptions**, **Reset Verification Limit**, **Update Verification Information** and **Perform Verification Lookup**. It can submit additional reset requests but does not include **Approve Reset Exception**.
+- `System Administrator` includes **View Reset Exceptions**, **Approve Reset Exception**, **Update Verification Information** and **Perform Verification Lookup**, but **not Reset Verification Limit** — approval permission is separate from executing a reset. A System Administrator must switch back to Demo Operator (or another role holding Reset Verification Limit) to execute an approved reset.
+- `Compliance Officer` and `Support Officer` have view-only KYC access; reset/update/exception-management actions are disabled or restricted. Viewing details does not grant update, lookup, approval or reset permission.
+- Prototype role switching is available from the account menu ("Prototype role": Demo Operator / System Administrator). It updates the presentation session fixture only, not a real authentication or authorization system.
 
 No production authorization service exists; this is mock role gating only.
 
@@ -199,3 +200,28 @@ No existing savings, transactions, customer identity, tab test IDs or mock custo
 - Shared BVN reset count visible on another customer record.
 - Activity Log KYC events including lookup performed/failed, limit reset, reset limit reached and exception approval consumed.
 - Documents, Security, Notifications interactive preferences, Bonus Structures, Address Updates and responsive behaviour at 390px.
+
+
+## 10. System → Verification Management — BVN reset exceptions
+
+Implemented at `/system/verification-management` in `src/features/customer-details/components/verification-management-view.tsx`, with navigation under **System** alongside the existing Branding page.
+
+- Shared session-scoped mock registry (`cba.prototype.kyc.registry.v2` in `mock-customer-sections.ts`) holds both reset records and exception requests/approvals. Customer Details KYC and Verification Management read/write the same record store, so approvals/rejections/consumption are reflected immediately across screens and persist across in-app navigation for the browser tab.
+- Seeded exception requests cover all states: 3 Pending (`RXR-BVN-2026-0101` Ngozi Eze, `0102` Samuel Balogun, `0103` John Okonkwo — the last submitted by the System Administrator so self-decision is demonstrable), 1 Approved awaiting execution (`RXR-BVN-2026-0041` / `EXC-BVN-2026-041` shared BVN), 1 Rejected (`RXR-BVN-2026-0104` Olamide Adebayo), 1 Consumed (`RXR-BVN-2026-0105` / `EXC-BVN-2026-0105` with executed reset `RST-BVN-2026-0106`). Seed timestamps are relative to current time so rolling 24-hour reset counts remain meaningful.
+- Overview metrics: Pending Requests, Approved Requests (awaiting separate execution), Rejected Requests, Additional Resets Executed (consumed). All derive dynamically from registry records.
+- Requests table: Request Reference, Customer, Masked BVN, Reset Count (current rolling 24-hour successful resets), Requested By, Request Date, Reason (truncated with View more), Status badge (Pending/Approved/Rejected/Consumed) and View Details. Pending requests are sorted first by default. Filters: status, date range, requesting administrator, customer and search by customer name/request reference/masked BVN; Clear filters.
+- Details drawer sections: Customer information (name/ID/account/BVN/current verification status), Reset information (max 2 normal resets per rolling 24h, current rolling successful resets, total successful resets, most recent reset date/admin, resets at request, previous reset reasons, toggle for complete reset history table), Request information (reference, requesting admin/account ID/date/full reason/status/approval ref), and an audit trail showing Request submitted, Exception approved, Exception rejected and Additional reset executed separately as distinct events (decision actor/reason/timestamp, approval reference, reset reference, consumed state).
+- Approval (pending only): requires `Approve Reset Exception` permission, non-self requester, and mandatory **Approval reason** (`Enter the reason for approving this additional reset.`). Generates unique `EXC-BVN-YYYY-NNNN` reference, sets status Approved, records approver/reason/timestamp, and does **not** reset the BVN attempt counter. Approval grants exactly one additional reset for that BVN and is consumed only by the separate reset execution in Customer Details.
+- Rejection (pending only): requires permission and mandatory rejection reason (`Explain why this exception request is being rejected.`), records rejector/reason/timestamp, status Rejected, preserves history and keeps the normal reset restriction.
+- Customer Details integration: when two normal resets are used within the rolling 24h window the blocked KYC panel offers **Request Additional Reset** for permitted roles. The request modal shows customer/masked BVN/current reset count/most recent reset and requires a mandatory request reason; Submit Request creates a Pending request (`RXR-...`). Pending requests display reference/requester/date and prevent duplicates (button hidden and registry rejects duplicate pending per BVN). Rejected/consumed request states display in the blocked panel. Approved requests surface as the existing "Approved exception available" state; Reset Verification Limit then runs in exception mode requiring a separate reset reason and consumes the approval, recording the exception reference in reset history and Activity Log. Reuse is blocked once consumed.
+- Activity Log seed reads exception request events from the shared registry on Customer Details load: Additional reset requested, Reset exception approved, Reset exception rejected, Reset exception consumed, plus runtime Verification limit reset / Exception approval consumed events. Full admins are attributed; no full BVN is logged.
+- Backend dependencies: exception request queue, approval/rejection workflow with role-based authorization and self-approval prohibition, server-enforced single-use approval consumption inside atomic reset transaction, audit log, notifications. None of this is a production integration; all data is frontend mock state.
+
+### Files added/modified (exception management)
+
+- New: `src/features/customer-details/components/verification-management-view.tsx`, `src/app/(platform)/system/verification-management/page.tsx`, `e2e/verification-management.spec.ts`
+- Modified: `src/config/navigation.ts`, `src/features/auth/lib/prototype-session.ts`, `src/components/shell/account-menu.tsx`, `src/features/customer-details/types.ts`, `lib/kyc.ts`, `mock-customer-sections.ts`, `components/customer-details-view.tsx`, `components/kyc-tab.tsx`, `docs/modules/customer-kyc.md`
+
+### Tests (exception management)
+
+`e2e/verification-management.spec.ts` (6 end-to-end tests) covers System nav/page/role switch, metrics, seeded statuses, filters/search/truncated reason, details & complete reset history & audit separation, approval reason validation and non-reset of attempt counter, rejection reason validation and preserved restriction, permission denial, self-approval block, duplicate pending prevention and the full request → approve → separate reset → consumed → reuse-blocked workflow with KYC and Activity Log verification.

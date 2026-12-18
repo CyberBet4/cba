@@ -40,6 +40,7 @@ import {
   appendKycReset,
   buildCustomerManagementData,
   consumeKycException,
+  createKycResetRequest,
   createKycSeedActivity,
   createKycVerifications,
   getKycExceptionApprovals,
@@ -53,7 +54,10 @@ import {
   SecurityTab,
 } from "@/features/customer-details/components/customer-management-tabs";
 import { KycTab } from "@/features/customer-details/components/kyc-tab";
-import type { KycResetResult } from "@/features/customer-details/components/kyc-tab";
+import type {
+  KycResetRequestResult,
+  KycResetResult,
+} from "@/features/customer-details/components/kyc-tab";
 import { formatDate } from "@/features/reporting/lib/format";
 import type {
   ActivityLogEntry,
@@ -927,6 +931,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
         reference: exception.reference,
         resetReference: reference,
         consumedBy: administrator,
+        consumedByAccountId: administratorAccountId(administrator),
         consumedAt: now,
       });
     }
@@ -1243,6 +1248,92 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
     };
   }
 
+  function handleRequestAdditionalReset(
+    verification: KycVerificationRecord,
+    reason: string,
+  ): KycResetRequestResult {
+    if (!customer) {
+      return { ok: false, error: "Customer record is unavailable." };
+    }
+    if (!hasResetVerificationLimitPermission(session?.user.role)) {
+      return {
+        ok: false,
+        error:
+          "Your role does not include permission to request an additional reset.",
+      };
+    }
+    if (verification.type !== "BVN") {
+      return {
+        ok: false,
+        error: "Additional reset requests are supported for BVN verification only.",
+      };
+    }
+    if (
+      verification.identifierMissing ||
+      !verification.identifierKey ||
+      !verification.maskedIdentifier
+    ) {
+      return {
+        ok: false,
+        error: "A valid BVN must be recorded before requesting an additional reset.",
+      };
+    }
+    if (!reason.trim()) {
+      return {
+        ok: false,
+        error: "Enter the reason for requesting an additional reset.",
+      };
+    }
+    const resets = getKycResets(verification.identifierKey);
+    const approvals = getKycExceptionApprovals(verification.identifierKey);
+    const policy = getKycPolicySnapshot({
+      resets,
+      approvals,
+      now: new Date(),
+    });
+    if (!policy.normalLimitReached) {
+      return {
+        ok: false,
+        error:
+          "The normal reset allowance is still available. Use Reset Verification Limit instead.",
+      };
+    }
+    const result = createKycResetRequest({
+      customerId: customer.id,
+      customerName: customer.name,
+      accountNumber: customer.accountNumber,
+      maskedIdentifier: verification.maskedIdentifier,
+      identifierKey: verification.identifierKey,
+      requestedBy: administrator,
+      requestedByAccountId: administratorAccountId(administrator),
+      requestReason: reason.trim(),
+      resetCountAtRequest: policy.resetsLast24h,
+    });
+    if (!result.ok || !result.request) {
+      return {
+        ok: false,
+        error: result.error ?? "The additional reset request could not be created.",
+        existingPending: result.existingPending,
+      };
+    }
+    pushActivity({
+      customerId: customer.id,
+      action: "Additional reset requested",
+      outcome: "success",
+      verificationType: "BVN",
+      verificationReference: `BVN ${verification.maskedIdentifier}`,
+      previousValue: `Reset count ${policy.resetsLast24h}`,
+      newValue: `Request ${result.request.requestReference} · pending`,
+      reason: reason.trim(),
+      note: `Additional reset request ${result.request.requestReference} submitted for System Administrator review. The normal reset restriction remains in place.`,
+    });
+    setKycRevision((current) => current + 1);
+    notify(
+      `Additional reset request ${result.request.requestReference} submitted for System Administrator review.`,
+    );
+    return { ok: true, request: result.request };
+  }
+
   function handleNotificationToggle(
     preferenceId: string,
     channel: NotificationChannel,
@@ -1489,6 +1580,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
                   revision={kycRevision}
                   onResetVerification={handleKycReset}
                   onVerifyIdentifier={handleVerifyIdentifier}
+                  onRequestAdditionalReset={handleRequestAdditionalReset}
                 />
               ) : (
                 <InlineNotice>Loading customer management data…</InlineNotice>

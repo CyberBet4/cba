@@ -6,6 +6,8 @@ import type {
 
 export const KYC_RESET_WINDOW_HOURS = 24;
 export const KYC_MAX_NORMAL_RESETS = 2;
+export const VIEW_RESET_EXCEPTIONS_PERMISSION = "View Reset Exceptions";
+export const APPROVE_RESET_EXCEPTION_PERMISSION = "Approve Reset Exception";
 export const RESET_VERIFICATION_LIMIT_PERMISSION = "Reset Verification Limit";
 export const UPDATE_VERIFICATION_INFORMATION_PERMISSION =
   "Update Verification Information";
@@ -16,11 +18,13 @@ export const ADMINISTRATOR_ACCOUNTS: Record<string, string> = {
   "Demo Operator": "ADM-1001",
   "Triumph Anazia": "ADM-1002",
   "Amina Bello": "SYS-0001",
+  "System Administrator": "ADM-2000",
 };
 
 /** Mock role → permission map for the prototype. */
 export const MOCK_ROLE_PERMISSIONS: Record<string, string[]> = {
   "Banking Operations": [
+    VIEW_RESET_EXCEPTIONS_PERMISSION,
     RESET_VERIFICATION_LIMIT_PERMISSION,
     UPDATE_VERIFICATION_INFORMATION_PERMISSION,
     PERFORM_VERIFICATION_LOOKUP_PERMISSION,
@@ -28,7 +32,8 @@ export const MOCK_ROLE_PERMISSIONS: Record<string, string[]> = {
     "Manage Savings Controls",
   ],
   "System Administrator": [
-    RESET_VERIFICATION_LIMIT_PERMISSION,
+    VIEW_RESET_EXCEPTIONS_PERMISSION,
+    APPROVE_RESET_EXCEPTION_PERMISSION,
     UPDATE_VERIFICATION_INFORMATION_PERMISSION,
     PERFORM_VERIFICATION_LOOKUP_PERMISSION,
     "Approve Reset Exception",
@@ -53,6 +58,14 @@ export function hasPermission(
 
 export function hasResetVerificationLimitPermission(role?: string) {
   return hasPermission(role, RESET_VERIFICATION_LIMIT_PERMISSION);
+}
+
+export function hasViewResetExceptionsPermission(role?: string) {
+  return hasPermission(role, VIEW_RESET_EXCEPTIONS_PERMISSION);
+}
+
+export function hasApproveResetExceptionPermission(role?: string) {
+  return hasPermission(role, APPROVE_RESET_EXCEPTION_PERMISSION);
 }
 
 export function hasUpdateVerificationInformationPermission(role?: string) {

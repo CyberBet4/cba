@@ -119,7 +119,13 @@ export const navigationSections: NavSection[] = [
         id: "system",
         label: "System",
         icon: Settings,
-        children: [{ label: "Branding", href: "/system/branding" }],
+        children: [
+          {
+            label: "Verification Management",
+            href: "/system/verification-management",
+          },
+          { label: "Branding", href: "/system/branding" },
+        ],
       },
     ],
   },
@@ -429,6 +435,14 @@ export const routeMeta: Record<string, RouteMeta> = {
     parent: "Transaction Reports",
     parentHref: "/reports/transactions",
     icon: BarChart3,
+  },
+  "/system/verification-management": {
+    title: "Verification Management",
+    description:
+      "Review BVN verification reset exception requests and manage System Administrator approvals and rejections.",
+    section: "Configuration",
+    parent: "System",
+    icon: Settings,
   },
   "/system/branding": {
     title: "Branding",

@@ -24,7 +24,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/shell/user-avatar";
-import { clearPrototypeSession } from "@/features/auth/lib/prototype-session";
+import {
+  PROTOTYPE_ROLE_PRESETS,
+  clearPrototypeSession,
+  switchPrototypeRole,
+} from "@/features/auth/lib/prototype-session";
 import type { AuthUser } from "@/features/auth/types";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +42,9 @@ export function AccountMenu({ user }: { user: AuthUser }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const activeTheme = theme ?? "system";
+  const activeRolePreset =
+    PROTOTYPE_ROLE_PRESETS.find((preset) => preset.user.role === user.role) ??
+    PROTOTYPE_ROLE_PRESETS[0];
 
   function signOut() {
     clearPrototypeSession();
@@ -119,6 +126,29 @@ export function AccountMenu({ user }: { user: AuthUser }) {
             );
           })}
         </DropdownMenuRadioGroup>
+
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel
+          id="account-role-label"
+          className="px-2.5 pt-1.5 pb-1.5 text-[10px] font-medium tracking-[0.1em] text-muted-foreground uppercase"
+        >
+          Prototype role
+        </DropdownMenuLabel>
+        {PROTOTYPE_ROLE_PRESETS.map((preset) => (
+          <DropdownMenuItem
+            key={preset.id}
+            onSelect={() => switchPrototypeRole(preset.id)}
+            data-testid={`prototype-role-${preset.id}`}
+            className="text-[12px]"
+          >
+            {preset.label}
+            {activeRolePreset.id === preset.id ? (
+              <span className="ml-auto text-[9px] font-medium text-muted-foreground">
+                Current
+              </span>
+            ) : null}
+          </DropdownMenuItem>
+        ))}
 
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={signOut}>
