@@ -23,10 +23,12 @@ const textareaClass =
 
 export function RejectDocumentDialog({
   document,
+  requestedTier,
   onCancel,
   onSubmit,
 }: {
   document: TierRequestDocument;
+  requestedTier: number;
   onCancel: () => void;
   onSubmit: (reason: string, feedback: string) => void;
 }) {
@@ -49,11 +51,13 @@ export function RejectDocumentDialog({
   return (
     <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
       <DialogContent data-testid="reject-document-dialog">
-        <DialogTitle>Reject Tier 5 document</DialogTitle>
+        <DialogTitle>Reject Tier {requestedTier} document</DialogTitle>
         <DialogDescription>
-          Rejecting this required document declines the Tier 5 upgrade request
-          and reverts the customer to Tier 3. The document and its history are
-          preserved.
+          {`Rejecting this required document declines the Tier ${requestedTier} upgrade request and ${
+            requestedTier === 5
+              ? "reverts the customer to Tier 3"
+              : "keeps the customer at Tier 3"
+          }. The document and its history are preserved.`}
         </DialogDescription>
 
         <div className="mt-4 rounded-lg border border-border bg-surface-sunken px-3 py-2.5">
@@ -202,10 +206,12 @@ export function ApproveDocumentDialog({
 
 export function DeclineRequestDialog({
   requestReference,
+  requestedTier,
   onCancel,
   onSubmit,
 }: {
   requestReference: string;
+  requestedTier: number;
   onCancel: () => void;
   onSubmit: (feedback: string) => void;
 }) {
@@ -216,9 +222,11 @@ export function DeclineRequestDialog({
       <DialogContent data-testid="decline-request-dialog">
         <DialogTitle>Decline tier upgrade request</DialogTitle>
         <DialogDescription>
-          This declines the entire Tier 5 request {requestReference} and
-          reverts the customer to Tier 3. It is separate from rejecting an
-          individual document.
+          {`This declines the entire Tier ${requestedTier} request ${requestReference} and ${
+            requestedTier === 5
+              ? "reverts the customer to Tier 3"
+              : "keeps the customer at Tier 3"
+          }. It is separate from rejecting an individual document.`}
         </DialogDescription>
         <div className="mt-4 space-y-1.5">
           <Label htmlFor="decline-request-feedback">

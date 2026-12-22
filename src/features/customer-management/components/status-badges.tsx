@@ -60,8 +60,8 @@ export function ChannelBadge({ channel }: { channel: SubmissionChannelId }) {
 }
 
 /**
- * Origin marker for documents that were approved automatically during the
- * customer's Tier 3 → Tier 4 upgrade. This is not a Tier 5 review decision.
+ * Origin marker for historical documents approved automatically during a prior
+ * Tier 4 upgrade. This is not a Tier 5 review decision.
  */
 export function Tier4AutoApprovedBadge() {
   return (

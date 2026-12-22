@@ -10,7 +10,14 @@ async function openTierRequests(page: Page) {
 }
 
 async function openRequest(page: Page, requestId: string) {
-  await page.getByTestId(`open-request-${requestId}`).click();
+  const target = page.getByTestId(`open-request-${requestId}`);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    if ((await target.count()) > 0) break;
+    const next = page.getByRole("button", { name: "Next", exact: true });
+    await expect(next).toBeEnabled();
+    await next.click();
+  }
+  await target.click();
   await expect(page.getByTestId("tier-request-sidebar")).toBeVisible();
 }
 
@@ -22,14 +29,27 @@ async function confirmDocumentApproval(page: Page) {
   await expect(dialog).toHaveCount(0);
 }
 
-test.describe("Tier 4 to Tier 5 upgrade request verification", () => {
-  test("lists only Tier 4 to Tier 5 requests with summary counts and filters", async ({
+const TIER4_DOCUMENTS = [
+  { name: "Proof of Address", slug: "proof-of-address" },
+  {
+    name: "Memorandum & Articles of Association",
+    slug: "memorandum-and-articles-of-association",
+  },
+  {
+    name: "Certificate of Incorporation",
+    slug: "certificate-of-incorporation",
+  },
+  { name: "Board Resolution", slug: "board-resolution" },
+] as const;
+
+test.describe("Tier upgrade request verification", () => {
+  test("lists both upgrade paths with summary counts and filters", async ({
     page,
   }) => {
     await openTierRequests(page);
 
     await expect(page.getByTestId("tier-summary-pending-review")).toContainText(
-      "8",
+      "10",
     );
     await expect(page.getByTestId("tier-summary-approved")).toContainText("4");
     await expect(page.getByTestId("tier-summary-declined")).toContainText("2");
@@ -39,16 +59,18 @@ test.describe("Tier 4 to Tier 5 upgrade request verification", () => {
     ).toBeVisible();
     await expect(page.getByTestId("tier-request-row")).toHaveCount(8);
 
-    // Every request in the queue is a Tier 4 → Tier 5 request.
+    // Both supported upgrade paths appear in the same listing.
     const journeys = page.getByTestId("tier-journey");
     await expect(journeys).toHaveCount(8);
-    for (let index = 0; index < 8; index += 1) {
+    await expect(journeys.nth(0)).toContainText("Tier 3");
+    await expect(journeys.nth(0)).toContainText("Tier 4");
+    await expect(journeys.nth(1)).toContainText("Tier 3");
+    await expect(journeys.nth(1)).toContainText("Tier 4");
+    for (let index = 2; index < 8; index += 1) {
       await expect(journeys.nth(index)).toContainText("Tier 4");
       await expect(journeys.nth(index)).toContainText("Tier 5");
     }
 
-    // No other tier transition appears anywhere in the listing.
-    await expect(page.getByText("Tier 3 → Tier 4")).toHaveCount(0);
     await expect(page.getByText("Tier 5 →")).toHaveCount(0);
 
     await expect(
@@ -73,6 +95,12 @@ test.describe("Tier 4 to Tier 5 upgrade request verification", () => {
       "Tier 4",
       "Tier 5",
     ]);
+    await tierFilter.selectOption("4");
+    await expect(page.getByTestId("tier-request-row")).toHaveCount(2);
+    await expect(page.getByTestId("tier-request-row").first()).toContainText(
+      "Chinedu Nwankwo",
+    );
+
     await tierFilter.selectOption("5");
     await expect(page.getByTestId("tier-request-row")).toHaveCount(8);
 
@@ -89,6 +117,11 @@ test.describe("Tier 4 to Tier 5 upgrade request verification", () => {
 
     await page.getByLabel("Search").fill("Adaeze");
     await expect(page.getByTestId("tier-request-row")).toHaveCount(1);
+    await page.getByLabel("Search").fill("Kelechi");
+    await expect(page.getByTestId("tier-request-row")).toHaveCount(1);
+    await expect(page.getByTestId("tier-request-row")).toContainText(
+      "Tier 4",
+    );
   });
 
   test("shows Tier 4 auto-approved documents awaiting Tier 5 review", async ({
@@ -468,5 +501,288 @@ test.describe("Tier 4 to Tier 5 upgrade request verification", () => {
     await expect(preview).toBeVisible();
     await expect(preview.getByTestId("document-page-preview")).toBeVisible();
     await expect(preview.getByText(/original file is not stored/i)).toBeVisible();
+  });
+
+  test("shows four required Tier 3 → Tier 4 documents and optional company directors", async ({
+    page,
+  }) => {
+    await openTierRequests(page);
+    await openRequest(page, "tier_req_015");
+
+    const sidebar = page.getByTestId("tier-request-sidebar");
+    await expect(sidebar.getByTestId("tier-journey")).toContainText("Tier 3");
+    await expect(sidebar.getByTestId("tier-journey")).toContainText("Tier 4");
+    await expect(page.getByTestId("customer-tier-badge")).toContainText(
+      "Tier 3",
+    );
+    await expect(
+      sidebar.getByRole("heading", { name: "Required documents" }),
+    ).toBeVisible();
+    await expect(
+      sidebar.locator('[data-testid^="tier-document-"]'),
+    ).toHaveCount(4);
+
+    for (const document of TIER4_DOCUMENTS) {
+      const card = page.getByTestId(`tier-document-${document.slug}`);
+      await expect(card).toContainText(document.name);
+      await expect(card).toHaveAttribute("data-document-status", "pending");
+      await expect(card).toContainText(
+        "Awaiting Tier 4 administrative review.",
+      );
+      await expect(
+        page.getByTestId(`accept-document-${document.slug}`),
+      ).toBeVisible();
+      await expect(
+        page.getByTestId(`reject-document-${document.slug}`),
+      ).toBeVisible();
+
+      await page.getByTestId(`preview-document-${document.slug}`).click();
+      const preview = page.getByTestId("document-preview-dialog");
+      await expect(preview).toBeVisible();
+      await expect(preview).toContainText(document.name);
+      await page.keyboard.press("Escape");
+      await expect(preview).toHaveCount(0);
+    }
+
+    await expect(page.getByTestId("approve-request-button")).toBeDisabled();
+    await expect(page.getByText("Overall approval is blocked")).toBeVisible();
+    await expect(sidebar).toContainText("Proof of Address (Pending Review)");
+    await expect(sidebar).toContainText(
+      "Memorandum & Articles of Association (Pending Review)",
+    );
+    await expect(sidebar).toContainText(
+      "Certificate of Incorporation (Pending Review)",
+    );
+    await expect(sidebar).toContainText("Board Resolution (Pending Review)");
+
+    const directors = page.getByTestId("company-directors-section");
+    await expect(
+      directors.getByRole("heading", { name: "Company Directors (2)" }),
+    ).toBeVisible();
+    await expect(directors).toContainText("Optional");
+    await expect(directors).toContainText("Chinedu Nwankwo");
+    await expect(directors).toContainText("chinedu.nwankwo@example.com");
+    await expect(directors).toContainText("Amaka Nwankwo");
+    await expect(directors).toContainText("amaka.nwankwo@example.com");
+    await expect(page.getByTestId("company-director-details-1")).toHaveCount(0);
+
+    await page.getByTestId("company-director-toggle-1").click();
+    const firstDirector = page.getByTestId("company-director-details-1");
+    await expect(firstDirector).toBeVisible();
+    await expect(firstDirector).toContainText("First Name");
+    await expect(firstDirector).toContainText("Chinedu");
+    await expect(firstDirector).toContainText("Last Name");
+    await expect(firstDirector).toContainText("Nwankwo");
+    await expect(firstDirector).toContainText("Email");
+    await expect(firstDirector).toContainText("chinedu.nwankwo@example.com");
+    await expect(firstDirector).toContainText("Phone Number");
+    await expect(firstDirector).toContainText("+234 803 555 0115");
+    await expect(firstDirector).toContainText("Date of Birth");
+    await expect(firstDirector).toContainText("12 Apr 1986");
+    await expect(firstDirector).toContainText("Means of Identification");
+    await expect(firstDirector).toContainText("National Identity Card (NIN)");
+    await expect(
+      page.getByTestId("company-director-toggle-1"),
+    ).toContainText("Hide details");
+
+    await page.getByTestId("company-director-toggle-1").click();
+    await expect(page.getByTestId("company-director-details-1")).toHaveCount(0);
+
+    await page.getByTestId("company-director-toggle-2").click();
+    const secondDirector = page.getByTestId("company-director-details-2");
+    await expect(secondDirector).toContainText("Amaka");
+    await expect(secondDirector).toContainText("amaka.nwankwo@example.com");
+    await expect(secondDirector).toContainText("International Passport");
+
+    // Optional absence of directors does not block the request.
+    await page.keyboard.press("Escape");
+    await openRequest(page, "tier_req_016");
+    const noDirectors = page.getByTestId("company-directors-section");
+    await expect(
+      noDirectors.getByRole("heading", { name: "Company Directors (0)" }),
+    ).toBeVisible();
+    await expect(noDirectors).toContainText("Optional");
+    await expect(noDirectors).toContainText("No company directors provided.");
+    await expect(page.getByTestId("approve-request-button")).toBeDisabled();
+  });
+
+  test("approves a Tier 3 → Tier 4 request only after all four required documents are accepted", async ({
+    page,
+  }) => {
+    await openTierRequests(page);
+    await openRequest(page, "tier_req_016");
+
+    await expect(page.getByTestId("approve-request-button")).toBeDisabled();
+    await expect(page.getByTestId("company-directors-section")).toContainText(
+      "No company directors provided.",
+    );
+
+    for (const [index, document] of TIER4_DOCUMENTS.entries()) {
+      await page.getByTestId(`accept-document-${document.slug}`).click();
+      await confirmDocumentApproval(page);
+      const card = page.getByTestId(`tier-document-${document.slug}`);
+      await expect(card).toHaveAttribute("data-document-status", "accepted");
+      await expect(card).toContainText("Accepted for Tier 4");
+      await expect(card).toContainText("Demo Operator");
+      await expect(card).not.toContainText("Awaiting Tier 4");
+      if (index < TIER4_DOCUMENTS.length - 1) {
+        await expect(page.getByTestId("approve-request-button")).toBeDisabled();
+      }
+    }
+
+    await expect(page.getByTestId("customer-tier-badge")).toContainText(
+      "Tier 3",
+    );
+    await expect(
+      page.getByText(
+        "All required documents are manually accepted for Tier 4. Overall approval is available.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByTestId("approve-request-button")).toBeEnabled();
+
+    await page.getByTestId("approve-request-button").click();
+    await expect(page.getByTestId("customer-tier-badge")).toContainText(
+      "Tier 4",
+    );
+    await expect(
+      page.getByText("This request is approved and read-only."),
+    ).toBeVisible();
+    await expect(page.getByTestId("tier-review-toast")).toContainText(
+      "Tier 4 upgrade request approved. Customer tier updated to Tier 4.",
+    );
+    await expect(page.getByTestId("request-history-approved")).toContainText(
+      "Customer tier: Tier 4",
+    );
+    await expect(page.getByTestId("approve-request-button")).toHaveCount(0);
+    await expect(page.getByTestId("decline-request-button")).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await page.getByLabel("Status").selectOption("approved");
+    const approvedRow = page.locator('[data-request-id="tier_req_016"]');
+    await expect(approvedRow).toHaveAttribute("data-status", "approved");
+  });
+
+  test("rejecting a required Tier 3 → Tier 4 document requires a reason and keeps the customer at Tier 3", async ({
+    page,
+  }) => {
+    await openTierRequests(page);
+    await openRequest(page, "tier_req_015");
+
+    await page
+      .getByTestId("reject-document-certificate-of-incorporation")
+      .click();
+    const dialog = page.getByTestId("reject-document-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole("heading", { name: "Reject Tier 4 document" }),
+    ).toBeVisible();
+    await expect(dialog).toContainText(
+      "Rejecting this required document declines the Tier 4 upgrade request and keeps the customer at Tier 3.",
+    );
+
+    await dialog.getByRole("button", { name: "Send Rejection" }).click();
+    await expect(dialog.getByText("Select a rejection reason.")).toBeVisible();
+
+    await dialog.getByLabel("Rejection reason").selectOption("other");
+    await dialog.getByRole("button", { name: "Send Rejection" }).click();
+    await expect(
+      dialog.getByText("Provide a short explanation when selecting Other."),
+    ).toBeVisible();
+
+    await dialog
+      .getByLabel("Rejection reason")
+      .selectOption("missing-information");
+    await dialog
+      .getByLabel("Additional feedback (optional)")
+      .fill("The incorporation certificate is missing the company number.");
+    await dialog.getByRole("button", { name: "Send Rejection" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    const card = page.getByTestId("tier-document-certificate-of-incorporation");
+    await expect(card).toHaveAttribute("data-document-status", "rejected");
+    await expect(card).toContainText("Required information is missing");
+    await expect(card).toContainText(
+      "The incorporation certificate is missing the company number.",
+    );
+    await expect(card).toContainText("Rejected during Tier 4 verification");
+    await expect(card).toContainText("keeps the customer at Tier 3");
+    await card.getByRole("button", { name: "Review history" }).click();
+    await expect(card).toContainText("Demo Operator");
+
+    const sidebar = page.getByTestId("tier-request-sidebar");
+    await expect(sidebar.getByText("Declined").first()).toBeVisible();
+    await expect(page.getByTestId("customer-tier-badge")).toContainText(
+      "Tier 3",
+    );
+    await expect(
+      page.getByText("This request is declined and read-only."),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Customer tier remains at Tier 3."),
+    ).toBeVisible();
+    await expect(page.getByTestId("approve-request-button")).toHaveCount(0);
+    await expect(page.getByTestId("decline-request-button")).toHaveCount(0);
+
+    const history = page.getByTestId("request-history");
+    await expect(history.getByTestId("request-history-submitted")).toBeVisible();
+    await expect(
+      history.getByTestId("request-history-document-rejected"),
+    ).toContainText("Certificate of Incorporation");
+    await expect(history.getByTestId("request-history-declined")).toContainText(
+      "Certificate of Incorporation",
+    );
+    await expect(history.getByTestId("request-history-declined")).toContainText(
+      "Required information is missing",
+    );
+    await expect(history.getByTestId("request-history-declined")).toContainText(
+      "The incorporation certificate is missing the company number.",
+    );
+    await expect(history.getByTestId("request-history-tier-reverted")).toHaveCount(
+      0,
+    );
+    await expect(page.getByTestId("tier-review-toast")).toContainText(
+      "remains at Tier 3",
+    );
+
+    await page.keyboard.press("Escape");
+    await page.getByLabel("Status").selectOption("declined");
+    await expect(
+      page.locator('[data-request-id="tier_req_015"]'),
+    ).toHaveAttribute("data-status", "declined");
+  });
+
+  test("overall Tier 3 → Tier 4 decline records the note and keeps the customer at Tier 3", async ({
+    page,
+  }) => {
+    await openTierRequests(page);
+    await openRequest(page, "tier_req_015");
+
+    await page.getByTestId("decline-request-button").click();
+    const dialog = page.getByTestId("decline-request-dialog");
+    await expect(dialog).toContainText("keeps the customer at Tier 3");
+    await dialog
+      .getByLabel("Reason or internal note (optional)")
+      .fill("Business registration documents are incomplete.");
+    await dialog.getByRole("button", { name: "Decline Request" }).click();
+
+    await expect(page.getByTestId("customer-tier-badge")).toContainText(
+      "Tier 3",
+    );
+    await expect(
+      page.getByText("This request is declined and read-only."),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Customer tier remains at Tier 3."),
+    ).toBeVisible();
+    const history = page.getByTestId("request-history");
+    await expect(history.getByTestId("request-history-declined")).toContainText(
+      "Business registration documents are incomplete.",
+    );
+    await expect(
+      history.getByTestId("request-history-tier-reverted"),
+    ).toHaveCount(0);
+    await expect(page.getByTestId("tier-review-toast")).toContainText(
+      "Tier 4 request declined. Customer remains at Tier 3.",
+    );
   });
 });

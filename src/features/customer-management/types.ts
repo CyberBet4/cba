@@ -43,8 +43,8 @@ export interface DocumentSubmission {
   reviewedAt?: string;
   reviewedBy?: string;
   /**
-   * Documents submitted during the automatic Tier 3 → Tier 4 upgrade were
-   * approved automatically. They still require manual verification for Tier 5.
+   * Historical documents auto-approved during a prior Tier 4 upgrade still
+   * require manual verification for Tier 5.
    */
   autoApprovedDuringTier4?: boolean;
   autoApprovedAt?: string;
@@ -79,6 +79,16 @@ export interface TierRequestDocument {
   submissions: DocumentSubmission[];
 }
 
+export interface CompanyDirector {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber: string;
+  dateOfBirth: string;
+  meansOfIdentification: string;
+}
+
 export interface TierUpgradeRequest {
   id: string;
   reference: string;
@@ -96,6 +106,8 @@ export interface TierUpgradeRequest {
   accountType?: AccountTypeId;
   accountNumber?: string;
   documents: TierRequestDocument[];
+  /** Optional Tier 3 → Tier 4 applicant information. */
+  companyDirectors?: CompanyDirector[];
   reviewedAt?: string;
   reviewedBy?: string;
   decisionNote?: string;

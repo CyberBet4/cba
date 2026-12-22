@@ -34,12 +34,14 @@ import { cn } from "@/lib/utils";
 export function DocumentReviewCard({
   document,
   requestStatus,
+  requestedTier,
   onAccept,
   onReject,
   onPreview,
 }: {
   document: TierRequestDocument;
   requestStatus: TierRequestStatus;
+  requestedTier: number;
   onAccept: () => void;
   onReject: () => void;
   onPreview: () => void;
@@ -48,8 +50,16 @@ export function DocumentReviewCard({
   const current = currentSubmission(document);
   const previous = previousSubmissions(document);
   const reviewable = requestStatus === "pending" && isReviewable(current);
-  const slug = document.name.toLowerCase().replaceAll(" ", "-");
+  const slug = document.name
+    .toLowerCase()
+    .replaceAll("&", "and")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
   const FileIcon = current.fileType === "pdf" ? FileText : ImageIcon;
+  const declineCopy =
+    requestedTier === 5
+      ? "reverts the customer to Tier 3"
+      : "keeps the customer at Tier 3";
 
   return (
     <div
@@ -128,13 +138,13 @@ export function DocumentReviewCard({
 
           {current.reviewStatus === "pending" ? (
             <p className="text-[9px] font-medium text-warning">
-              Awaiting Tier 5 administrative review.
+              Awaiting Tier {requestedTier} administrative review.
             </p>
           ) : null}
 
           {current.reviewStatus === "resubmitted" ? (
             <p className="text-[9px] font-medium text-warning">
-              Replacement uploaded. Awaiting Tier 5 review.
+              Replacement uploaded. Awaiting Tier {requestedTier} review.
             </p>
           ) : null}
 
@@ -154,16 +164,15 @@ export function DocumentReviewCard({
                 {current.reviewedBy ? ` · ${current.reviewedBy}` : ""}
               </p>
               <p className="mt-1 text-[8px] font-medium text-destructive">
-                Rejected during Tier 5 verification. A rejected required
-                document declines the request and reverts the customer to
-                Tier 3.
+                Rejected during Tier {requestedTier} verification. A rejected
+                required document declines the request and {declineCopy}.
               </p>
             </div>
           ) : null}
 
           {current.reviewStatus === "accepted" ? (
             <p className="text-[9px] text-success">
-              Accepted for Tier 5
+              Accepted for Tier {requestedTier}
               {current.reviewedAt
                 ? ` ${formatDateTime(current.reviewedAt)}`
                 : ""}
@@ -201,7 +210,7 @@ export function DocumentReviewCard({
             Reject Document
           </Button>
           <span className="text-[9px] text-muted-foreground">
-            Tier 5 document decision
+            Tier {requestedTier} document decision
           </span>
         </div>
       ) : null}
@@ -256,9 +265,9 @@ export function DocumentReviewCard({
                   {reviewEvent.status === "auto-approved"
                     ? "Automatically approved during Tier 4 upgrade"
                     : reviewEvent.status === "accepted"
-                      ? "Accepted for Tier 5"
+                      ? `Accepted for Tier ${requestedTier}`
                       : reviewEvent.status === "rejected"
-                        ? "Rejected during Tier 5 verification"
+                        ? `Rejected during Tier ${requestedTier} verification`
                         : reviewEvent.status === "uploaded"
                           ? "Uploaded"
                           : "Resubmitted"}

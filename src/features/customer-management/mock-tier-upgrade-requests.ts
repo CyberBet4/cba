@@ -12,14 +12,14 @@ import type {
 /**
  * ILLUSTRATIVE TIER UPGRADE REQUESTS — NOT PRODUCTION DATA
  * --------------------------------------------------------
- * The CBA supports exactly one administrative tier upgrade: Tier 4 → Tier 5.
- * Tier 3 → Tier 4 is completed automatically in the mobile app and never
- * creates a request in this queue.
+ * The queue supports two administrative upgrade paths with independent
+ * document requirements:
+ * - Tier 3 → Tier 4: four required customer-submitted documents and optional
+ *   company directors.
+ * - Tier 4 → Tier 5: documents auto-approved during the Tier 4 upgrade are
+ *   reopened for manual Tier 5 verification.
  *
- * Every document below was uploaded and automatically approved during the
- * customer's Tier 4 upgrade. Those records are preserved, and each document is
- * awaiting manual Tier 5 verification. No backend endpoint, persistence rule or
- * mobile-app behaviour is implied.
+ * No backend endpoint, persistence rule or mobile-app behaviour is implied.
  */
 
 export const TIER4_AUTO_REVIEWER = "Automatic (Tier 4 upgrade)";
@@ -95,6 +95,92 @@ function submission({
     autoApprovedBy: TIER4_AUTO_REVIEWER,
     history,
   };
+}
+
+function tier4Submission({
+  fileName,
+  fileType,
+  uploadedAt,
+  reviewStatus = "pending",
+  reviewedAt,
+  reviewedBy,
+  rejectionReason,
+  rejectionFeedback,
+}: {
+  fileName: string;
+  fileType: DocumentFileType;
+  uploadedAt: string;
+  reviewStatus?: DocumentReviewStatus;
+  reviewedAt?: string;
+  reviewedBy?: string;
+  rejectionReason?: string;
+  rejectionFeedback?: string;
+}): DocumentSubmission {
+  const history: DocumentReviewEvent[] = [
+    event("uploaded", uploadedAt, { reviewer: "customer" }),
+  ];
+  if (reviewStatus === "accepted") {
+    history.push(
+      event("accepted", reviewedAt ?? uploadedAt, {
+        reviewer: reviewedBy ?? "Demo Operator",
+      }),
+    );
+  } else if (reviewStatus === "rejected") {
+    history.push(
+      event("rejected", reviewedAt ?? uploadedAt, {
+        reviewer: reviewedBy ?? "Demo Operator",
+        reason: rejectionReason,
+        feedback: rejectionFeedback,
+      }),
+    );
+  }
+  return {
+    id: nextId("tier_doc_sub"),
+    fileName,
+    fileType,
+    uploadedAt,
+    uploadedBy: "customer",
+    reviewStatus,
+    rejectionReason,
+    rejectionFeedback,
+    reviewedAt,
+    reviewedBy,
+    history,
+  };
+}
+
+function tier4Document(
+  name: string,
+  fileName: string,
+  fileType: DocumentFileType,
+  uploadedAt: string,
+  review?: {
+    status: DocumentReviewStatus;
+    reviewedAt?: string;
+    reviewedBy?: string;
+  },
+): TierRequestDocument {
+  return {
+    id: nextId("tier_document"),
+    name,
+    required: true,
+    submissions: [
+      tier4Submission({
+        fileName,
+        fileType,
+        uploadedAt,
+        reviewStatus: review?.status ?? "pending",
+        reviewedAt: review?.reviewedAt,
+        reviewedBy: review?.reviewedBy,
+      }),
+    ],
+  };
+}
+
+function tier4Submitted(at: string): TierRequestHistoryEvent {
+  return historyEvent("submitted", at, "Customer", {
+    detail: "Tier 4 upgrade request submitted. Current tier: Tier 3.",
+  });
 }
 
 function document_(
@@ -861,6 +947,110 @@ export function createTierUpgradeRequests(): TierUpgradeRequest[] {
         submitted("2026-11-27T14:10:00.000Z"),
         ...approvedAt("2026-11-29T10:40:00.000Z"),
       ],
+    },
+    {
+      id: "tier_req_015",
+      reference: "TIR-2410",
+      customerId: "cus_1015",
+      customerName: "Chinedu Nwankwo",
+      mobileNumber: "+234 803 555 0115",
+      customerKind: "customer",
+      currentTier: 3,
+      requestedTier: 4,
+      status: "pending",
+      submittedAt: "2026-12-12T09:15:00.000Z",
+      channel: "mobile-banking",
+      accountType: "business",
+      accountNumber: "2018845015",
+      documents: [
+        tier4Document(
+          "Proof of Address",
+          "proof-of-address-cn.jpg",
+          "image",
+          "2026-12-11T08:10:00.000Z",
+        ),
+        tier4Document(
+          "Memorandum & Articles of Association",
+          "memorandum-articles-cn.pdf",
+          "pdf",
+          "2026-12-11T08:12:00.000Z",
+        ),
+        tier4Document(
+          "Certificate of Incorporation",
+          "certificate-incorporation-cn.pdf",
+          "pdf",
+          "2026-12-11T08:14:00.000Z",
+        ),
+        tier4Document(
+          "Board Resolution",
+          "board-resolution-cn.pdf",
+          "pdf",
+          "2026-12-11T08:16:00.000Z",
+        ),
+      ],
+      companyDirectors: [
+        {
+          id: "director_cn_1",
+          firstName: "Chinedu",
+          lastName: "Nwankwo",
+          email: "chinedu.nwankwo@example.com",
+          phoneNumber: "+234 803 555 0115",
+          dateOfBirth: "1986-04-12",
+          meansOfIdentification: "National Identity Card (NIN)",
+        },
+        {
+          id: "director_cn_2",
+          firstName: "Amaka",
+          lastName: "Nwankwo",
+          email: "amaka.nwankwo@example.com",
+          phoneNumber: "+234 806 555 0116",
+          dateOfBirth: "1990-09-23",
+          meansOfIdentification: "International Passport",
+        },
+      ],
+      history: [tier4Submitted("2026-12-12T09:15:00.000Z")],
+    },
+    {
+      id: "tier_req_016",
+      reference: "TIR-2411",
+      customerId: "cus_1016",
+      customerName: "Kelechi Umeh",
+      mobileNumber: "+234 809 555 0116",
+      customerKind: "customer",
+      currentTier: 3,
+      requestedTier: 4,
+      status: "pending",
+      submittedAt: "2026-12-11T16:40:00.000Z",
+      channel: "teller",
+      accountType: "business",
+      accountNumber: "2019955016",
+      documents: [
+        tier4Document(
+          "Proof of Address",
+          "proof-of-address-ku.jpg",
+          "image",
+          "2026-12-10T15:05:00.000Z",
+        ),
+        tier4Document(
+          "Memorandum & Articles of Association",
+          "memorandum-articles-ku.pdf",
+          "pdf",
+          "2026-12-10T15:07:00.000Z",
+        ),
+        tier4Document(
+          "Certificate of Incorporation",
+          "certificate-incorporation-ku.pdf",
+          "pdf",
+          "2026-12-10T15:09:00.000Z",
+        ),
+        tier4Document(
+          "Board Resolution",
+          "board-resolution-ku.pdf",
+          "pdf",
+          "2026-12-10T15:11:00.000Z",
+        ),
+      ],
+      history: [tier4Submitted("2026-12-11T16:40:00.000Z")],
     },
   ];
 }

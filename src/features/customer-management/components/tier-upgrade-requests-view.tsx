@@ -42,7 +42,8 @@ import {
 import {
   CUSTOMER_TIERS,
   canApproveRequest,
-  isTier5UpgradeRequest,
+  isSupportedTierUpgradeRequest,
+  isTier4UpgradeRequest,
   tierLabel,
 } from "@/features/customer-management/lib/tier-requests";
 import { createTierUpgradeRequests } from "@/features/customer-management/mock-tier-upgrade-requests";
@@ -176,7 +177,7 @@ export function TierUpgradeRequestsView() {
     return requests
       .filter(
         (request) =>
-          isTier5UpgradeRequest(request) &&
+          isSupportedTierUpgradeRequest(request) &&
           (tab === "all" || request.customerKind === tab) &&
           (status === "all" || request.status === status) &&
           (tier === "all" || request.requestedTier === Number(tier)) &&
@@ -272,32 +273,40 @@ export function TierUpgradeRequestsView() {
     }));
 
     if (document.required && request.status === "pending") {
+      const isTier4 = isTier4UpgradeRequest(request);
+      const targetTier = request.requestedTier;
       updateRequest(requestId, (current) => ({
         ...current,
         status: "declined",
         reviewedAt,
         reviewedBy: reviewer,
-        decisionNote: `Tier 5 request declined after required document rejection: ${document.name}.`,
+        decisionNote: `Tier ${targetTier} request declined after required document rejection: ${document.name}.`,
         history: [
           ...current.history,
           requestHistoryEvent("document-rejected", reviewer, {
-            detail: `Required document rejected during Tier 5 verification: ${document.name}.`,
+            detail: `Required document rejected during Tier ${targetTier} verification: ${document.name}.`,
             reason,
             feedback: feedback || undefined,
           }),
           requestHistoryEvent("declined", "System", {
-            detail: `Tier 5 upgrade request declined because ${document.name} was rejected.`,
+            detail: `Tier ${targetTier} upgrade request declined because ${document.name} was rejected.`,
             reason,
             feedback: feedback || undefined,
           }),
-          requestHistoryEvent("tier-reverted", "System", {
-            detail: "Customer tier reverted from Tier 4 to Tier 3.",
-            tierAfter: 3,
-          }),
+          ...(isTier4
+            ? []
+            : [
+                requestHistoryEvent("tier-reverted", "System", {
+                  detail: "Customer tier reverted from Tier 4 to Tier 3.",
+                  tierAfter: 3,
+                }),
+              ]),
         ],
       }));
       notify(
-        "Document rejected. The Tier 5 request was declined and the customer reverted to Tier 3.",
+        isTier4
+          ? `Document rejected. The Tier ${targetTier} request was declined and the customer remains at Tier 3.`
+          : `Document rejected. The Tier ${targetTier} request was declined and the customer reverted to Tier 3.`,
       );
       return;
     }
@@ -309,6 +318,7 @@ export function TierUpgradeRequestsView() {
     const request = requests.find((entry) => entry.id === requestId);
     if (!request || !canApproveRequest(request)) return;
     const reviewedAt = new Date().toISOString();
+    const targetTier = request.requestedTier;
     updateRequest(requestId, (current) => ({
       ...current,
       status: "approved",
@@ -317,16 +327,22 @@ export function TierUpgradeRequestsView() {
       history: [
         ...current.history,
         requestHistoryEvent("approved", reviewer, {
-          detail: "Tier 5 upgrade approved. Customer tier updated to Tier 5.",
-          tierAfter: 5,
+          detail: `Tier ${targetTier} upgrade approved. Customer tier updated to Tier ${targetTier}.`,
+          tierAfter: targetTier,
         }),
       ],
     }));
-    notify("Tier 5 upgrade request approved. Customer tier updated to Tier 5.");
+    notify(
+      `Tier ${targetTier} upgrade request approved. Customer tier updated to Tier ${targetTier}.`,
+    );
   }
 
   function declineRequest(requestId: string, feedback: string) {
     const reviewedAt = new Date().toISOString();
+    const request = requests.find((entry) => entry.id === requestId);
+    if (!request) return;
+    const isTier4 = isTier4UpgradeRequest(request);
+    const targetTier = request.requestedTier;
     updateRequest(requestId, (current) => ({
       ...current,
       status: "declined",
@@ -337,16 +353,24 @@ export function TierUpgradeRequestsView() {
         ...current.history,
         requestHistoryEvent("declined", reviewer, {
           detail: feedback
-            ? `Tier 5 upgrade request declined. ${feedback}`
-            : "Tier 5 upgrade request declined.",
+            ? `Tier ${targetTier} upgrade request declined. ${feedback}`
+            : `Tier ${targetTier} upgrade request declined.`,
         }),
-        requestHistoryEvent("tier-reverted", "System", {
-          detail: "Customer tier reverted from Tier 4 to Tier 3.",
-          tierAfter: 3,
-        }),
+        ...(isTier4
+          ? []
+          : [
+              requestHistoryEvent("tier-reverted", "System", {
+                detail: "Customer tier reverted from Tier 4 to Tier 3.",
+                tierAfter: 3,
+              }),
+            ]),
       ],
     }));
-    notify("Tier 5 request declined. Customer tier reverted to Tier 3.");
+    notify(
+      isTier4
+        ? `Tier ${targetTier} request declined. Customer remains at Tier 3.`
+        : `Tier ${targetTier} request declined. Customer tier reverted to Tier 3.`,
+    );
   }
 
   return (
@@ -361,7 +385,7 @@ export function TierUpgradeRequestsView() {
 
       <PageHeader
         title="Tier Upgrade Requests"
-        description="Review Tier 4 → Tier 5 upgrade requests. Tier 4 documents were auto-approved during onboarding and must be manually verified for Tier 5. Illustrative prototype data."
+        description="Review Tier 3 → Tier 4 and Tier 4 → Tier 5 upgrade requests. Illustrative prototype data."
         actions={<Badge variant="warning">Illustrative data</Badge>}
       />
 
@@ -587,9 +611,8 @@ export function TierUpgradeRequestsView() {
               )}
             </TableBody>
             <TableCaption>
-              Select a Tier 5 request to review its Tier 4 documents. Rejecting
-              a required document declines the request and reverts the
-              customer to Tier 3.
+              Select a request to review its required documents. Rejecting a
+              required document declines the request.
             </TableCaption>
           </Table>
 

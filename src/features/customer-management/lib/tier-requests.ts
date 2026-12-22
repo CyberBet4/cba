@@ -27,7 +27,7 @@ function isRequiredDocumentAccepted(document: TierRequestDocument) {
   );
 }
 
-/** Required documents that still block overall Tier 5 approval. */
+/** Required documents that still block overall approval. */
 export function approvalBlockers(request: TierUpgradeRequest) {
   return request.documents.filter(
     (document) => document.required && !isRequiredDocumentAccepted(document),
@@ -37,8 +37,7 @@ export function approvalBlockers(request: TierUpgradeRequest) {
 export function canApproveRequest(request: TierUpgradeRequest) {
   return (
     request.status === "pending" &&
-    request.currentTier === TIER5_SOURCE_TIER &&
-    request.requestedTier === TIER5_TARGET_TIER &&
+    isSupportedTierUpgradeRequest(request) &&
     request.documents.every(
       (document) =>
         !document.required || isRequiredDocumentAccepted(document),
@@ -46,10 +45,19 @@ export function canApproveRequest(request: TierUpgradeRequest) {
   );
 }
 
-/** Fixed platform tiers for the only customer-submitted upgrade: 4 → 5. */
+/** Fixed platform tiers for the supported customer upgrade paths. */
+export const TIER4_SOURCE_TIER = 3;
+export const TIER4_TARGET_TIER = 4;
 export const TIER5_SOURCE_TIER = 4;
 export const TIER5_TARGET_TIER = 5;
 export const TIER5_REVERTED_TIER = 3;
+
+export function isTier4UpgradeRequest(request: TierUpgradeRequest) {
+  return (
+    request.currentTier === TIER4_SOURCE_TIER &&
+    request.requestedTier === TIER4_TARGET_TIER
+  );
+}
 
 export function isTier5UpgradeRequest(request: TierUpgradeRequest) {
   return (
@@ -58,14 +66,28 @@ export function isTier5UpgradeRequest(request: TierUpgradeRequest) {
   );
 }
 
+export function isSupportedTierUpgradeRequest(request: TierUpgradeRequest) {
+  return (
+    isTier4UpgradeRequest(request) || isTier5UpgradeRequest(request)
+  );
+}
+
+export function declinedTierForRequest(request: TierUpgradeRequest) {
+  if (isTier4UpgradeRequest(request)) {
+    return request.currentTier ?? TIER4_SOURCE_TIER;
+  }
+  return TIER5_REVERTED_TIER;
+}
+
 /**
  * Customer tier after the request's current state. Pending requests leave the
- * customer at Tier 4; approval moves them to Tier 5; any decline reverts to
- * Tier 3.
+ * customer at their current tier; approval moves them to the requested tier;
+ * decline keeps Tier 3 → Tier 4 applicants at Tier 3 and reverts Tier 4 → Tier 5
+ * applicants to Tier 3.
  */
 export function customerTierForRequest(request: TierUpgradeRequest) {
-  if (request.status === "approved") return TIER5_TARGET_TIER;
-  if (request.status === "declined") return TIER5_REVERTED_TIER;
+  if (request.status === "approved") return request.requestedTier;
+  if (request.status === "declined") return declinedTierForRequest(request);
   return request.currentTier ?? TIER5_SOURCE_TIER;
 }
 
