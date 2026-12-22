@@ -183,6 +183,22 @@ function tier4Submitted(at: string): TierRequestHistoryEvent {
   });
 }
 
+function directorIdentificationDocument(
+  fileName: string,
+  fileType: DocumentFileType,
+  uploadedAt: string,
+): DocumentSubmission {
+  return {
+    id: nextId("director_id_document"),
+    fileName,
+    fileType,
+    uploadedAt,
+    uploadedBy: "customer",
+    reviewStatus: "pending",
+    history: [event("uploaded", uploadedAt, { reviewer: "customer" })],
+  };
+}
+
 function document_(
   name: string,
   fileName: string,
@@ -997,6 +1013,11 @@ export function createTierUpgradeRequests(): TierUpgradeRequest[] {
           phoneNumber: "+234 803 555 0115",
           dateOfBirth: "1986-04-12",
           meansOfIdentification: "National Identity Card (NIN)",
+          identificationDocument: directorIdentificationDocument(
+            "chinedu-nin-card.pdf",
+            "pdf",
+            "2026-12-11T08:08:00.000Z",
+          ),
         },
         {
           id: "director_cn_2",
@@ -1006,6 +1027,11 @@ export function createTierUpgradeRequests(): TierUpgradeRequest[] {
           phoneNumber: "+234 806 555 0116",
           dateOfBirth: "1990-09-23",
           meansOfIdentification: "International Passport",
+          identificationDocument: directorIdentificationDocument(
+            "amaka-passport.jpg",
+            "image",
+            "2026-12-11T08:09:00.000Z",
+          ),
         },
       ],
       history: [tier4Submitted("2026-12-12T09:15:00.000Z")],

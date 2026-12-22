@@ -55,6 +55,8 @@ export interface DocumentSubmission {
 export type TierRequestHistoryEventType =
   | "submitted"
   | "document-rejected"
+  | "director-accepted"
+  | "director-rejected"
   | "approved"
   | "declined"
   | "tier-reverted";
@@ -87,6 +89,8 @@ export interface CompanyDirector {
   phoneNumber: string;
   dateOfBirth: string;
   meansOfIdentification: string;
+  /** Uploaded identification document reviewed independently per director. */
+  identificationDocument: DocumentSubmission;
 }
 
 export interface TierUpgradeRequest {

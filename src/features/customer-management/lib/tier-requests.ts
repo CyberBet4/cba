@@ -34,6 +34,12 @@ export function approvalBlockers(request: TierUpgradeRequest) {
   );
 }
 
+export function directorApprovalBlockers(request: TierUpgradeRequest) {
+  return (request.companyDirectors ?? []).filter(
+    (director) => director.identificationDocument.reviewStatus !== "accepted",
+  );
+}
+
 export function canApproveRequest(request: TierUpgradeRequest) {
   return (
     request.status === "pending" &&
@@ -41,6 +47,9 @@ export function canApproveRequest(request: TierUpgradeRequest) {
     request.documents.every(
       (document) =>
         !document.required || isRequiredDocumentAccepted(document),
+    ) &&
+    (request.companyDirectors ?? []).every(
+      (director) => director.identificationDocument.reviewStatus === "accepted",
     )
   );
 }
@@ -94,6 +103,8 @@ export function customerTierForRequest(request: TierUpgradeRequest) {
 export function requestHistoryLabel(type: TierRequestHistoryEventType) {
   if (type === "submitted") return "Request submitted";
   if (type === "document-rejected") return "Document rejected";
+  if (type === "director-accepted") return "Director document accepted";
+  if (type === "director-rejected") return "Director document rejected";
   if (type === "approved") return "Request approved";
   if (type === "declined") return "Request declined";
   return "Tier reverted";

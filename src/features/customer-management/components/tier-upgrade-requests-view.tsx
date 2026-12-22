@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -155,10 +155,17 @@ export function TierUpgradeRequestsView() {
     null,
   );
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimeout = useRef<number | null>(null);
 
   function notify(message: string) {
+    if (toastTimeout.current !== null) {
+      window.clearTimeout(toastTimeout.current);
+    }
     setToast(message);
-    window.setTimeout(() => setToast(null), 3500);
+    toastTimeout.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimeout.current = null;
+    }, 3500);
   }
 
   const counts = useMemo(
@@ -312,6 +319,92 @@ export function TierUpgradeRequestsView() {
     }
 
     notify("Document rejected.");
+  }
+
+  function acceptDirector(requestId: string, directorId: string) {
+    const request = requests.find((entry) => entry.id === requestId);
+    const director = request?.companyDirectors?.find(
+      (entry) => entry.id === directorId,
+    );
+    if (!request || request.status !== "pending" || !director) return;
+    const reviewedAt = new Date().toISOString();
+    updateRequest(requestId, (current) => ({
+      ...current,
+      companyDirectors: current.companyDirectors?.map((entry) =>
+        entry.id === directorId
+          ? {
+              ...entry,
+              identificationDocument: {
+                ...entry.identificationDocument,
+                reviewStatus: "accepted",
+                rejectionReason: undefined,
+                rejectionFeedback: undefined,
+                reviewedAt,
+                reviewedBy: reviewer,
+                history: [
+                  ...entry.identificationDocument.history,
+                  reviewEvent("accepted", reviewer),
+                ],
+              },
+            }
+          : entry,
+      ),
+      history: [
+        ...current.history,
+        requestHistoryEvent("director-accepted", reviewer, {
+          detail: `${director.firstName} ${director.lastName} identification document accepted.`,
+        }),
+      ],
+    }));
+    notify("Director identification document accepted.");
+  }
+
+  function rejectDirector(
+    requestId: string,
+    directorId: string,
+    reason: string,
+    feedback: string,
+  ) {
+    const request = requests.find((entry) => entry.id === requestId);
+    const director = request?.companyDirectors?.find(
+      (entry) => entry.id === directorId,
+    );
+    if (!request || request.status !== "pending" || !director) return;
+    const reviewedAt = new Date().toISOString();
+    updateRequest(requestId, (current) => ({
+      ...current,
+      companyDirectors: current.companyDirectors?.map((entry) =>
+        entry.id === directorId
+          ? {
+              ...entry,
+              identificationDocument: {
+                ...entry.identificationDocument,
+                reviewStatus: "rejected",
+                rejectionReason: reason,
+                rejectionFeedback: feedback || undefined,
+                reviewedAt,
+                reviewedBy: reviewer,
+                history: [
+                  ...entry.identificationDocument.history,
+                  reviewEvent("rejected", reviewer, {
+                    reason,
+                    feedback: feedback || undefined,
+                  }),
+                ],
+              },
+            }
+          : entry,
+      ),
+      history: [
+        ...current.history,
+        requestHistoryEvent("director-rejected", reviewer, {
+          detail: `${director.firstName} ${director.lastName} identification document rejected.`,
+          reason,
+          feedback: feedback || undefined,
+        }),
+      ],
+    }));
+    notify("Director identification document rejected.");
   }
 
   function approveRequest(requestId: string) {
@@ -665,6 +758,12 @@ export function TierUpgradeRequestsView() {
           }
           onRejectDocument={(documentId, reason, feedback) =>
             rejectDocument(selectedRequest.id, documentId, reason, feedback)
+          }
+          onAcceptDirector={(directorId) =>
+            acceptDirector(selectedRequest.id, directorId)
+          }
+          onRejectDirector={(directorId, reason, feedback) =>
+            rejectDirector(selectedRequest.id, directorId, reason, feedback)
           }
           onApprove={() => approveRequest(selectedRequest.id)}
           onDecline={(feedback) =>

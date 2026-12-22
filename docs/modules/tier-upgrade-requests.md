@@ -18,8 +18,8 @@ Both upgrade paths use the same request table, filters and detail drawer, with t
 - Four required documents must be reviewed: **Proof of Address**, **Memorandum & Articles of Association**, **Certificate of Incorporation** and **Board Resolution**.
 - Each required document supports preview, **Accept Document**, **Reject Document**, review status and review history using the shared document review component.
 - Approval is blocked until all four required documents are accepted.
-- **Company Directors** is optional and shown in a compact expandable list below the required documents. Each director shows first name, last name, email, phone number, date of birth and means of identification. Missing directors never block approval.
-- Once all four required documents are accepted, **Approve Request** becomes available and approval moves the customer to **Tier 4**.
+- **Company Directors** is optional and shown in a compact expandable list below the required documents. Each director shows first name, last name, email, phone number, date of birth, means of identification and an uploaded identification document with its own independent review status and history. Missing directors never block approval.
+- Once all four required documents and any submitted director identification documents are accepted, **Approve Request** becomes available and approval moves the customer to **Tier 4**. Pending or rejected director identification documents block approval; rejecting a director does not automatically reject other directors or the request.
 - Rejecting any required document or declining the request keeps the customer at **Tier 3**, records the reason and preserves the review history.
 
 ### Tier 4 → Tier 5 (preserved)
@@ -68,7 +68,8 @@ TierUpgradeRequest
 │       └── history: uploaded, auto-approved, accepted/rejected events
 ├── companyDirectors?: CompanyDirector[]   // optional for Tier 3 → Tier 4
 │   ├── id, firstName, lastName, email, phoneNumber
-│   └── dateOfBirth, meansOfIdentification
+│   ├── dateOfBirth, meansOfIdentification
+│   └── identificationDocument: DocumentSubmission  // independent review status/history
 └── history: TierRequestHistoryEvent[]      // submitted, document-rejected,
                                             // declined, approved, tier-reverted
 ```
@@ -77,7 +78,7 @@ Helpers in [`src/features/customer-management/lib/tier-requests.ts`](../../src/f
 
 - `isTier4UpgradeRequest` / `isTier5UpgradeRequest` / `isSupportedTierUpgradeRequest` — identify the two supported upgrade paths.
 - `customerTierForRequest` — pending keeps the current tier; approval moves to the requested tier; decline keeps Tier 3 → Tier 4 applicants at Tier 3 and reverts Tier 4 → Tier 5 applicants to Tier 3.
-- `approvalBlockers` / `canApproveRequest` — only required documents block approval; every required document must have a current submission with status **Accepted**.
+- `approvalBlockers` / `directorApprovalBlockers` / `canApproveRequest` — every required document must have a current submission with status **Accepted**, and every submitted director identification document must be **Accepted**; missing directors do not block approval.
 - `requestHistoryLabel` — request-level history labels.
 
 ## 3. Document review
@@ -114,9 +115,14 @@ Administrative actions:
 For Tier 3 → Tier 4 requests, the sidebar shows **Company Directors (n)** below the required documents with an **Optional** badge.
 
 - Zero directors: shows `No company directors provided.` and does not block approval.
-- One or more directors: compact rows labelled `Director 1 — Full Name | Email` with `View details`.
-- Clicking a row expands First Name, Last Name, Email, Phone Number, Date of Birth and Means of Identification; clicking again collapses it.
-- Director information is inspect-only and introduces no additional document requirements.
+- One or more directors: compact rows labelled `Director 1 — Full Name | Email` with an independent status badge (**Pending Review**, **Accepted** or **Rejected**) and `View details` / `Hide details`.
+- Clicking a row expands First Name, Last Name, Email, Phone Number, Date of Birth, Means of Identification and the uploaded identification document; clicking again collapses it. Only one director is expanded at a time to keep the section compact.
+- The uploaded identification document shows file name, file type, upload date, review status, preview thumbnail with **View Full** preview dialog (zoom controls), **Accept Document** and **Reject Document** actions while the request is pending.
+- Accept uses the existing **Approve Document?** confirmation. Reject uses the existing rejection dialog with mandatory reason selection, `Other` explanation requirement and optional feedback. For a director, rejection copy makes clear it applies to that director only.
+- Each director has an independent submission history and review status. Accepting or rejecting one director does not change another director or the overall request status.
+- A rejected director is clearly flagged with the rejection reason, feedback, reviewer and timestamp. The rejected document can be re-reviewed and accepted to resolve the discrepancy before overall approval; previous decisions remain in director and request history.
+- Every director decision appends both a director review-history event and a request-history event (`Director document accepted` / `Director document rejected`) with administrator and timestamp.
+- Missing directors or an empty section never blocks approval. Submitted directors whose documents are pending review or rejected block approval until resolved.
 
 ## 5. Overall request decisions
 
@@ -150,7 +156,9 @@ Decisions and tier changes reset on reload. Production integration requires:
    - Append-only audit for submissions, document reviews, approvals, declines and tier changes, with actor and timestamp.
    - Concurrency control so two reviewers cannot decide the same request/document simultaneously.
 5. **Directors and notifications**
-   - Store optional company director records with customer data; absence is valid.
+   - Store optional company director records with customer data and identification-document submissions; absence is valid.
+   - Director document review endpoints enforce the same mandatory rejection reason rules and record independent reviewer, timestamp, status and append-only history without auto-declining other directors or the request.
+   - Overall approval must re-validate every required document and every submitted director identification document before approving.
    - Customer-facing status and reporting must reconcile both upgrade paths.
 
 ## 8. Tests
@@ -161,3 +169,4 @@ Decisions and tier changes reset on reload. Production integration requires:
 - Tier 4 → Tier 5 auto-approved documents awaiting review, explicit document acceptance, blocked approval, approval to Tier 5, document rejection reversion to Tier 3, overall decline and read-only history.
 - Tier 3 → Tier 4 four required documents, preview, accept/reject controls, mandatory rejection reason, approval blocked until all four are accepted, approval to Tier 4, rejection keeping Tier 3, overall decline note and preserved history.
 - Optional Company Directors section with zero and multiple directors, compact collapsible rows and all director fields.
+- Independent director identification document preview, acceptance, mandatory rejection reason, per-director status and review history, request-history audit entries, approval blocking while pending/rejected, and resolution by re-acceptance before final approval.

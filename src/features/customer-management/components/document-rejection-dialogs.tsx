@@ -24,11 +24,13 @@ const textareaClass =
 export function RejectDocumentDialog({
   document,
   requestedTier,
+  scope = "request",
   onCancel,
   onSubmit,
 }: {
-  document: TierRequestDocument;
+  document: Pick<TierRequestDocument, "name">;
   requestedTier: number;
+  scope?: "request" | "director";
   onCancel: () => void;
   onSubmit: (reason: string, feedback: string) => void;
 }) {
@@ -51,13 +53,19 @@ export function RejectDocumentDialog({
   return (
     <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
       <DialogContent data-testid="reject-document-dialog">
-        <DialogTitle>Reject Tier {requestedTier} document</DialogTitle>
+        <DialogTitle>
+          {scope === "director"
+            ? "Reject Identification Document"
+            : `Reject Tier ${requestedTier} document`}
+        </DialogTitle>
         <DialogDescription>
-          {`Rejecting this required document declines the Tier ${requestedTier} upgrade request and ${
-            requestedTier === 5
-              ? "reverts the customer to Tier 3"
-              : "keeps the customer at Tier 3"
-          }. The document and its history are preserved.`}
+          {scope === "director"
+            ? "This marks only this director's identification document as Rejected. Other directors and the upgrade request are not rejected."
+            : `Rejecting this required document declines the Tier ${requestedTier} upgrade request and ${
+                requestedTier === 5
+                  ? "reverts the customer to Tier 3"
+                  : "keeps the customer at Tier 3"
+              }. The document and its history are preserved.`}
         </DialogDescription>
 
         <div className="mt-4 rounded-lg border border-border bg-surface-sunken px-3 py-2.5">
@@ -149,7 +157,7 @@ export function ApproveDocumentDialog({
   onCancel,
   onConfirm,
 }: {
-  document: TierRequestDocument;
+  document: Pick<TierRequestDocument, "name">;
   onCancel: () => void;
   onConfirm: () => void;
 }) {

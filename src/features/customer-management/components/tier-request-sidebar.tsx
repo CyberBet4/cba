@@ -4,9 +4,12 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
   AlertTriangle,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  FileText,
+  ImageIcon,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -23,11 +26,15 @@ import {
   DeclineRequestDialog,
   RejectDocumentDialog,
 } from "@/features/customer-management/components/document-rejection-dialogs";
-import { DocumentPreviewDialog } from "@/features/customer-management/components/document-preview";
+import {
+  DocumentPagePreview,
+  DocumentPreviewDialog,
+} from "@/features/customer-management/components/document-preview";
 import { TierJourney } from "@/features/customer-management/components/tier-journey";
 import {
   AccountTypeBadge,
   ChannelBadge,
+  DocumentStatusBadge,
   RequestStatusBadge,
 } from "@/features/customer-management/components/status-badges";
 import {
@@ -35,6 +42,7 @@ import {
   canApproveRequest,
   currentSubmission,
   customerTierForRequest,
+  directorApprovalBlockers,
   documentStatusLabel,
   isTier4UpgradeRequest,
   requestHistoryLabel,
@@ -44,6 +52,7 @@ import { rejectionReasonLabel } from "@/features/customer-management/mock-tier-u
 import type {
   CompanyDirector,
   TierRequestDocument,
+  TierRequestStatus,
   TierUpgradeRequest,
 } from "@/features/customer-management/types";
 import { formatDate, formatDateTime } from "@/features/reporting/lib/format";
@@ -73,10 +82,19 @@ function InfoValue({ value }: { value: string }) {
 
 function CompanyDirectorsSection({
   directors,
+  requestStatus,
+  onPreview,
+  onAccept,
+  onReject,
 }: {
   directors: CompanyDirector[];
+  requestStatus: TierRequestStatus;
+  onPreview: (director: CompanyDirector, index: number) => void;
+  onAccept: (director: CompanyDirector, index: number) => void;
+  onReject: (director: CompanyDirector, index: number) => void;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const readOnly = requestStatus !== "pending";
 
   return (
     <section
@@ -109,8 +127,17 @@ function CompanyDirectorsSection({
           {directors.map((director, index) => {
             const fullName = `${director.firstName} ${director.lastName}`;
             const expanded = expandedId === director.id;
+            const document = director.identificationDocument;
+            const FileIcon = document.fileType === "pdf" ? FileText : ImageIcon;
+            const status = document.reviewStatus;
+            const canAccept = !readOnly && status !== "accepted";
+            const canReject = !readOnly && status !== "rejected";
             return (
-              <li key={director.id} data-testid={`company-director-${index + 1}`}>
+              <li
+                key={director.id}
+                data-testid={`company-director-${index + 1}`}
+                data-director-status={status}
+              >
                 <button
                   type="button"
                   onClick={() =>
@@ -126,39 +153,205 @@ function CompanyDirectorsSection({
                     <span className="font-medium">Director {index + 1}</span> —{" "}
                     {fullName} | {director.email}
                   </span>
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[9px] font-medium text-muted-foreground">
-                    {expanded ? "Hide details" : "View details"}
-                    {expanded ? (
-                      <ChevronUp className="size-3" aria-hidden="true" />
-                    ) : (
-                      <ChevronDown className="size-3" aria-hidden="true" />
-                    )}
+                  <span className="inline-flex shrink-0 items-center gap-2">
+                    <span data-testid={`company-director-status-${index + 1}`}>
+                      <DocumentStatusBadge status={status} />
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[9px] font-medium text-muted-foreground">
+                      {expanded ? "Hide details" : "View details"}
+                      {expanded ? (
+                        <ChevronUp className="size-3" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="size-3" aria-hidden="true" />
+                      )}
+                    </span>
                   </span>
                 </button>
                 {expanded ? (
-                  <dl
-                    className="grid gap-2.5 border-t border-border bg-surface-sunken px-3 py-2.5 sm:grid-cols-2"
+                  <div
+                    className="border-t border-border bg-surface-sunken px-3 py-3"
                     data-testid={`company-director-details-${index + 1}`}
                   >
-                    <InfoItem label="First Name">
-                      <InfoValue value={director.firstName} />
-                    </InfoItem>
-                    <InfoItem label="Last Name">
-                      <InfoValue value={director.lastName} />
-                    </InfoItem>
-                    <InfoItem label="Email">
-                      <InfoValue value={director.email} />
-                    </InfoItem>
-                    <InfoItem label="Phone Number">
-                      <InfoValue value={director.phoneNumber} />
-                    </InfoItem>
-                    <InfoItem label="Date of Birth">
-                      <InfoValue value={formatDate(director.dateOfBirth)} />
-                    </InfoItem>
-                    <InfoItem label="Means of Identification">
-                      <InfoValue value={director.meansOfIdentification} />
-                    </InfoItem>
-                  </dl>
+                    <dl className="grid gap-2.5 sm:grid-cols-2">
+                      <InfoItem label="First Name">
+                        <InfoValue value={director.firstName} />
+                      </InfoItem>
+                      <InfoItem label="Last Name">
+                        <InfoValue value={director.lastName} />
+                      </InfoItem>
+                      <InfoItem label="Email">
+                        <InfoValue value={director.email} />
+                      </InfoItem>
+                      <InfoItem label="Phone Number">
+                        <InfoValue value={director.phoneNumber} />
+                      </InfoItem>
+                      <InfoItem label="Date of Birth">
+                        <InfoValue value={formatDate(director.dateOfBirth)} />
+                      </InfoItem>
+                      <InfoItem label="Means of Identification">
+                        <InfoValue value={director.meansOfIdentification} />
+                      </InfoItem>
+                    </dl>
+
+                    <div
+                      className="mt-3 rounded-md border border-border bg-card p-2.5"
+                      data-testid={`company-director-identification-${index + 1}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-semibold text-foreground">
+                            Identification Document
+                          </p>
+                          <p className="mt-0.5 truncate text-[9px] text-muted-foreground">
+                            {document.fileName}
+                          </p>
+                        </div>
+                        <DocumentStatusBadge status={status} />
+                      </div>
+
+                      <div className="mt-2.5 grid gap-2.5 sm:grid-cols-[112px_minmax(0,1fr)]">
+                        <button
+                          type="button"
+                          onClick={() => onPreview(director, index)}
+                          className="group relative h-[92px] overflow-hidden rounded-md border border-border bg-surface-sunken focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none"
+                          aria-label={`View full identification document for ${fullName}`}
+                          data-testid={`preview-company-director-document-${index + 1}`}
+                        >
+                          <span className="absolute inset-0 flex justify-center overflow-hidden pt-1.5">
+                            <DocumentPagePreview
+                              documentName={director.meansOfIdentification}
+                              submission={document}
+                              scale={0.33}
+                            />
+                          </span>
+                          <span className="absolute inset-x-0 bottom-0 bg-card/95 px-2 py-1 text-center text-[8px] font-medium text-muted-foreground">
+                            View Full
+                          </span>
+                        </button>
+
+                        <div className="min-w-0 space-y-1.5">
+                          <p className="flex items-center gap-1.5 text-[9px] text-muted-foreground">
+                            <FileIcon className="size-3" aria-hidden="true" />
+                            {document.fileType === "pdf"
+                              ? "PDF document"
+                              : "Image document"}
+                          </p>
+                          <p className="flex items-center gap-1.5 text-[9px] text-muted-foreground">
+                            <CalendarDays
+                              className="size-3"
+                              aria-hidden="true"
+                            />
+                            Uploaded {formatDateTime(document.uploadedAt)}
+                          </p>
+
+                          {status === "pending" ? (
+                            <p className="text-[9px] font-medium text-warning">
+                              Awaiting administrative review.
+                            </p>
+                          ) : null}
+
+                          {status === "accepted" ? (
+                            <p className="text-[9px] text-success">
+                              Accepted
+                              {document.reviewedAt
+                                ? ` ${formatDateTime(document.reviewedAt)}`
+                                : ""}
+                              {document.reviewedBy
+                                ? ` · ${document.reviewedBy}`
+                                : ""}
+                            </p>
+                          ) : null}
+
+                          {status === "rejected" ? (
+                            <div className="rounded-md border border-destructive-border bg-destructive-soft px-2 py-1.5">
+                              <p className="text-[9px] font-medium text-destructive">
+                                Rejected ·{" "}
+                                {rejectionReasonLabel(
+                                  document.rejectionReason,
+                                )}
+                              </p>
+                              {document.rejectionFeedback ? (
+                                <p className="mt-0.5 text-[9px] leading-4 text-destructive/90">
+                                  {document.rejectionFeedback}
+                                </p>
+                              ) : null}
+                              <p className="mt-0.5 text-[8px] text-destructive/80">
+                                Rejected{" "}
+                                {document.reviewedAt
+                                  ? formatDateTime(document.reviewedAt)
+                                  : "—"}
+                                {document.reviewedBy
+                                  ? ` · ${document.reviewedBy}`
+                                  : ""}
+                              </p>
+                            </div>
+                          ) : null}
+
+                          {canAccept || canReject ? (
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              {canAccept ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => onAccept(director, index)}
+                                  data-testid={`accept-company-director-document-${index + 1}`}
+                                >
+                                  Accept Document
+                                </Button>
+                              ) : null}
+                              {canReject ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() => onReject(director, index)}
+                                  data-testid={`reject-company-director-document-${index + 1}`}
+                                >
+                                  Reject Document
+                                </Button>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div
+                        className="mt-3 border-t border-border pt-2"
+                        data-testid={`company-director-review-history-${index + 1}`}
+                      >
+                        <p className="text-[9px] font-medium text-muted-foreground">
+                          Review history
+                        </p>
+                        <ul className="mt-1 space-y-1">
+                          {document.history.map((reviewEvent) => (
+                            <li
+                              key={reviewEvent.id}
+                              className="text-[8px] leading-4 text-muted-foreground"
+                            >
+                              {formatDateTime(reviewEvent.at)} ·{" "}
+                              {reviewEvent.status === "uploaded"
+                                ? "Uploaded"
+                                : reviewEvent.status === "accepted"
+                                  ? "Accepted"
+                                  : reviewEvent.status === "rejected"
+                                    ? "Rejected"
+                                    : "Resubmitted"}
+                              {reviewEvent.reviewer
+                                ? ` · ${reviewEvent.reviewer}`
+                                : ""}
+                              {reviewEvent.reason
+                                ? ` · ${rejectionReasonLabel(reviewEvent.reason)}`
+                                : ""}
+                              {reviewEvent.feedback
+                                ? ` · ${reviewEvent.feedback}`
+                                : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
                 ) : null}
               </li>
             );
@@ -175,6 +368,8 @@ export function TierRequestSidebar({
   onClose,
   onAcceptDocument,
   onRejectDocument,
+  onAcceptDirector,
+  onRejectDirector,
   onApprove,
   onDecline,
 }: {
@@ -184,6 +379,12 @@ export function TierRequestSidebar({
   onAcceptDocument: (documentId: string) => void;
   onRejectDocument: (
     documentId: string,
+    reason: string,
+    feedback: string,
+  ) => void;
+  onAcceptDirector: (directorId: string) => void;
+  onRejectDirector: (
+    directorId: string,
     reason: string,
     feedback: string,
   ) => void;
@@ -197,8 +398,30 @@ export function TierRequestSidebar({
   const [rejectDocument, setRejectDocument] =
     useState<TierRequestDocument | null>(null);
   const [declineOpen, setDeclineOpen] = useState(false);
+  const [previewDirector, setPreviewDirector] = useState<{
+    director: CompanyDirector;
+    index: number;
+  } | null>(null);
+  const [approveDirector, setApproveDirector] = useState<{
+    director: CompanyDirector;
+    index: number;
+  } | null>(null);
+  const [rejectDirector, setRejectDirector] = useState<{
+    director: CompanyDirector;
+    index: number;
+  } | null>(null);
 
   const blockers = useMemo(() => approvalBlockers(request), [request]);
+  const directorBlockers = useMemo(() => {
+    const blockedIds = new Set(
+      directorApprovalBlockers(request).map((director) => director.id),
+    );
+    return (request.companyDirectors ?? [])
+      .map((director, index) => ({ director, index }))
+      .filter(({ director }) => blockedIds.has(director.id));
+  }, [request]);
+  const totalBlockers = blockers.length + directorBlockers.length;
+  const hasDirectors = (request.companyDirectors?.length ?? 0) > 0;
   const approvalAllowed = canApproveRequest(request);
   const readOnly = request.status !== "pending";
   const customerTier = customerTierForRequest(request);
@@ -339,7 +562,7 @@ export function TierRequestSidebar({
                 </Badge>
               </div>
 
-              {!readOnly && blockers.length > 0 ? (
+              {!readOnly && totalBlockers > 0 ? (
                 <div className="mt-3 flex items-start gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2.5 text-warning">
                   <AlertTriangle
                     className="mt-0.5 size-3.5 shrink-0"
@@ -350,25 +573,34 @@ export function TierRequestSidebar({
                       Overall approval is blocked
                     </p>
                     <p className="mt-0.5 text-[9px] leading-4">
-                      {blockers
-                        .map(
+                      {[
+                        ...blockers.map(
                           (document) =>
                             `${document.name} (${documentStatusLabel(
                               currentSubmission(document).reviewStatus,
                             )})`,
-                        )
-                        .join(", ")}
+                        ),
+                        ...directorBlockers.map(
+                          ({ director, index }) =>
+                            `Director ${index + 1} ${director.firstName} ${
+                              director.lastName
+                            } (${documentStatusLabel(
+                              director.identificationDocument.reviewStatus,
+                            )})`,
+                        ),
+                      ].join(", ")}
                     </p>
                   </div>
                 </div>
               ) : null}
 
-              {!readOnly && blockers.length === 0 ? (
+              {!readOnly && totalBlockers === 0 ? (
                 <div className="mt-3 flex items-center gap-2 rounded-lg border border-success-border bg-success-soft px-3 py-2.5 text-success">
                   <CheckCircle2 className="size-3.5" aria-hidden="true" />
                   <p className="text-[10px] font-medium">
-                    All required documents are manually accepted for Tier{" "}
-                    {targetTier}. Overall approval is available.
+                    {isTier4Upgrade && hasDirectors
+                      ? "All required documents and submitted director identification documents are accepted for Tier 4. Overall approval is available."
+                      : `All required documents are manually accepted for Tier ${targetTier}. Overall approval is available.`}
                   </p>
                 </div>
               ) : null}
@@ -391,6 +623,16 @@ export function TierRequestSidebar({
             {isTier4Upgrade ? (
               <CompanyDirectorsSection
                 directors={request.companyDirectors ?? []}
+                requestStatus={request.status}
+                onPreview={(director, index) =>
+                  setPreviewDirector({ director, index })
+                }
+                onAccept={(director, index) =>
+                  setApproveDirector({ director, index })
+                }
+                onReject={(director, index) =>
+                  setRejectDirector({ director, index })
+                }
               />
             ) : null}
 
@@ -453,8 +695,10 @@ export function TierRequestSidebar({
                   Reviewing as {reviewer}. Approving upgrades the customer to
                   Tier {targetTier}; rejecting a required document or declining
                   the request {declineCopy}.
-                  {blockers.length > 0
-                    ? ` Approval remains disabled until all required documents are manually accepted for Tier ${targetTier}.`
+                  {totalBlockers > 0
+                    ? isTier4Upgrade && hasDirectors
+                      ? " Approval remains disabled until all required documents and submitted director identification documents are accepted."
+                      : ` Approval remains disabled until all required documents are manually accepted for Tier ${targetTier}.`
                     : ""}
                 </p>
                 <div className="flex items-center justify-between gap-2">
@@ -531,6 +775,47 @@ export function TierRequestSidebar({
             onSubmit={(reason, feedback) => {
               onRejectDocument(rejectDocument.id, reason, feedback);
               setRejectDocument(null);
+            }}
+          />
+        ) : null}
+
+        {previewDirector ? (
+          <DocumentPreviewDialog
+            open
+            onOpenChange={(open) =>
+              !open ? setPreviewDirector(null) : undefined
+            }
+            documentName={`${previewDirector.director.firstName} ${previewDirector.director.lastName} — Identification Document`}
+            submission={previewDirector.director.identificationDocument}
+          />
+        ) : null}
+
+        {approveDirector ? (
+          <ApproveDocumentDialog
+            key={approveDirector.director.id}
+            document={{
+              name: `${approveDirector.director.firstName} ${approveDirector.director.lastName} — Identification Document`,
+            }}
+            onCancel={() => setApproveDirector(null)}
+            onConfirm={() => {
+              onAcceptDirector(approveDirector.director.id);
+              setApproveDirector(null);
+            }}
+          />
+        ) : null}
+
+        {rejectDirector ? (
+          <RejectDocumentDialog
+            key={rejectDirector.director.id}
+            document={{
+              name: `${rejectDirector.director.firstName} ${rejectDirector.director.lastName} — Identification Document`,
+            }}
+            requestedTier={request.requestedTier}
+            scope="director"
+            onCancel={() => setRejectDirector(null)}
+            onSubmit={(reason, feedback) => {
+              onRejectDirector(rejectDirector.director.id, reason, feedback);
+              setRejectDirector(null);
             }}
           />
         ) : null}

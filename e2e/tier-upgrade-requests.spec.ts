@@ -751,6 +751,297 @@ test.describe("Tier upgrade request verification", () => {
     ).toHaveAttribute("data-status", "declined");
   });
 
+  test("supports independent director identification preview, acceptance and rejection", async ({
+    page,
+  }) => {
+    await openTierRequests(page);
+    await openRequest(page, "tier_req_015");
+
+    await expect(page.getByTestId("company-director-status-1")).toContainText(
+      "Pending Review",
+    );
+    await expect(page.getByTestId("company-director-status-2")).toContainText(
+      "Pending Review",
+    );
+
+    await page.getByTestId("company-director-toggle-1").click();
+    const identification1 = page.getByTestId(
+      "company-director-identification-1",
+    );
+    await expect(identification1).toBeVisible();
+    await expect(identification1).toContainText("Identification Document");
+    await expect(identification1).toContainText("chinedu-nin-card.pdf");
+    await expect(identification1).toContainText("PDF document");
+    await expect(identification1).toContainText("Pending Review");
+    await expect(
+      page.getByTestId("accept-company-director-document-1"),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId("reject-company-director-document-1"),
+    ).toBeVisible();
+
+    // Open the uploaded identification document in the full preview dialog.
+    await page.getByTestId("preview-company-director-document-1").click();
+    const preview = page.getByTestId("document-preview-dialog");
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText(
+      "Chinedu Nwankwo — Identification Document",
+    );
+    await expect(preview.getByTestId("document-page-preview")).toBeVisible();
+    await expect(preview.getByText(/original file is not stored/i)).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Zoom in" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(preview).toHaveCount(0);
+
+    // Accept Director 1 using the existing document confirmation dialog.
+    await page.getByTestId("accept-company-director-document-1").click();
+    const approveDialog = page.getByTestId("approve-document-dialog");
+    await expect(approveDialog).toBeVisible();
+    await expect(approveDialog).toContainText(
+      "Chinedu Nwankwo — Identification Document",
+    );
+    await page.getByTestId("approve-document-confirmation").click();
+    await page.getByTestId("confirm-document-approval").click();
+    await expect(approveDialog).toHaveCount(0);
+
+    await expect(page.getByTestId("company-director-status-1")).toContainText(
+      "Accepted",
+    );
+    await expect(page.getByTestId("company-director-1")).toHaveAttribute(
+      "data-director-status",
+      "accepted",
+    );
+    await expect(identification1).toContainText("Accepted");
+    await expect(identification1).toContainText("Demo Operator");
+    await expect(
+      page.getByTestId("company-director-review-history-1"),
+    ).toContainText("Accepted");
+    await expect(
+      page.getByTestId("company-director-review-history-1"),
+    ).toContainText("Demo Operator");
+    await expect(
+      page.getByTestId("accept-company-director-document-1"),
+    ).toHaveCount(0);
+    await expect(
+      page.getByTestId("reject-company-director-document-1"),
+    ).toBeVisible();
+    await expect(page.getByTestId("company-director-status-2")).toContainText(
+      "Pending Review",
+    );
+
+    // Reject Director 2 independently with a mandatory reason.
+    await page.getByTestId("company-director-toggle-2").click();
+    await page.getByTestId("reject-company-director-document-2").click();
+    const rejectDialog = page.getByTestId("reject-document-dialog");
+    await expect(rejectDialog).toBeVisible();
+    await expect(
+      rejectDialog.getByRole("heading", {
+        name: "Reject Identification Document",
+      }),
+    ).toBeVisible();
+    await expect(rejectDialog).toContainText(
+      "This marks only this director's identification document as Rejected. Other directors and the upgrade request are not rejected.",
+    );
+    await rejectDialog
+      .getByRole("button", { name: "Send Rejection" })
+      .click();
+    await expect(
+      rejectDialog.getByText("Select a rejection reason."),
+    ).toBeVisible();
+    await rejectDialog.getByLabel("Rejection reason").selectOption("other");
+    await rejectDialog
+      .getByRole("button", { name: "Send Rejection" })
+      .click();
+    await expect(
+      rejectDialog.getByText("Provide a short explanation when selecting Other."),
+    ).toBeVisible();
+    await rejectDialog
+      .getByLabel("Rejection reason")
+      .selectOption("unclear");
+    await rejectDialog
+      .getByLabel("Additional feedback (optional)")
+      .fill("Passport photo page is blurred.");
+    await rejectDialog.getByRole("button", { name: "Send Rejection" }).click();
+    await expect(rejectDialog).toHaveCount(0);
+
+    const identification2 = page.getByTestId(
+      "company-director-identification-2",
+    );
+    await expect(page.getByTestId("company-director-status-2")).toContainText(
+      "Rejected",
+    );
+    await expect(page.getByTestId("company-director-2")).toHaveAttribute(
+      "data-director-status",
+      "rejected",
+    );
+    await expect(identification2).toContainText(
+      "Rejected · Document is unclear or unreadable",
+    );
+    await expect(identification2).toContainText(
+      "Passport photo page is blurred.",
+    );
+    await expect(identification2).toContainText("Demo Operator");
+    const history2 = page.getByTestId("company-director-review-history-2");
+    await expect(history2).toContainText("Rejected");
+    await expect(history2).toContainText("Document is unclear or unreadable");
+    await expect(history2).toContainText("Passport photo page is blurred.");
+    await expect(history2).toContainText("Demo Operator");
+    await expect(
+      page.getByTestId("accept-company-director-document-2"),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId("reject-company-director-document-2"),
+    ).toHaveCount(0);
+
+    // Director 2's rejection does not reject Director 1 or the request.
+    await expect(page.getByTestId("company-director-status-1")).toContainText(
+      "Accepted",
+    );
+    const sidebar = page.getByTestId("tier-request-sidebar");
+    await expect(sidebar.getByText("Pending Review").first()).toBeVisible();
+    await expect(page.getByTestId("customer-tier-badge")).toContainText(
+      "Tier 3",
+    );
+    await expect(page.getByTestId("decline-request-button")).toBeVisible();
+    await expect(page.getByTestId("approve-request-button")).toBeDisabled();
+    const history = page.getByTestId("request-history");
+    await expect(
+      history.getByTestId("request-history-director-accepted"),
+    ).toContainText("Chinedu Nwankwo");
+    await expect(
+      history.getByTestId("request-history-director-rejected"),
+    ).toContainText("Amaka Nwankwo");
+    await expect(
+      history.getByTestId("request-history-director-rejected"),
+    ).toContainText("Document is unclear or unreadable");
+    await expect(
+      history.getByTestId("request-history-director-rejected"),
+    ).toContainText("Passport photo page is blurred.");
+    await expect(
+      history.getByTestId("request-history-declined"),
+    ).toHaveCount(0);
+  });
+
+  test("blocks Tier 3 → Tier 4 approval while director identification is pending or rejected and preserves resolution history", async ({
+    page,
+  }) => {
+    await openTierRequests(page);
+    await openRequest(page, "tier_req_015");
+
+    for (const document of TIER4_DOCUMENTS) {
+      await page.getByTestId(`accept-document-${document.slug}`).click();
+      await confirmDocumentApproval(page);
+      await expect(
+        page.getByTestId(`tier-document-${document.slug}`),
+      ).toHaveAttribute("data-document-status", "accepted");
+    }
+
+    // All company documents are accepted, but pending directors still block approval.
+    await expect(page.getByTestId("approve-request-button")).toBeDisabled();
+    await expect(page.getByText("Overall approval is blocked")).toBeVisible();
+    const sidebar = page.getByTestId("tier-request-sidebar");
+    await expect(sidebar).toContainText(
+      "Director 1 Chinedu Nwankwo (Pending Review)",
+    );
+    await expect(sidebar).toContainText(
+      "Director 2 Amaka Nwankwo (Pending Review)",
+    );
+    await expect(
+      page.getByText(
+        "All required documents and submitted director identification documents are accepted for Tier 4. Overall approval is available.",
+      ),
+    ).toHaveCount(0);
+
+    // Accept Director 1; Director 2 remains pending and still blocks approval.
+    await page.getByTestId("company-director-toggle-1").click();
+    await page.getByTestId("accept-company-director-document-1").click();
+    await confirmDocumentApproval(page);
+    await expect(page.getByTestId("company-director-status-1")).toContainText(
+      "Accepted",
+    );
+    await expect(page.getByTestId("approve-request-button")).toBeDisabled();
+    await expect(sidebar).toContainText(
+      "Director 2 Amaka Nwankwo (Pending Review)",
+    );
+
+    // A rejected director remains flagged and blocks approval until resolved.
+    await page.getByTestId("company-director-toggle-2").click();
+    await page.getByTestId("reject-company-director-document-2").click();
+    const rejectDialog = page.getByTestId("reject-document-dialog");
+    await rejectDialog
+      .getByLabel("Rejection reason")
+      .selectOption("missing-information");
+    await rejectDialog
+      .getByLabel("Additional feedback (optional)")
+      .fill("Passport number is missing from the submitted copy.");
+    await rejectDialog.getByRole("button", { name: "Send Rejection" }).click();
+    await expect(rejectDialog).toHaveCount(0);
+    await expect(page.getByTestId("company-director-status-2")).toContainText(
+      "Rejected",
+    );
+    await expect(page.getByTestId("approve-request-button")).toBeDisabled();
+    await expect(sidebar).toContainText(
+      "Director 2 Amaka Nwankwo (Rejected)",
+    );
+    await expect(sidebar.getByText("Pending Review").first()).toBeVisible();
+
+    // Resolve the rejected director by re-reviewing and accepting the document.
+    await page.getByTestId("accept-company-director-document-2").click();
+    await confirmDocumentApproval(page);
+    await expect(page.getByTestId("company-director-status-2")).toContainText(
+      "Accepted",
+    );
+    await expect(
+      page.getByTestId("company-director-review-history-2"),
+    ).toContainText("Rejected");
+    await expect(
+      page.getByTestId("company-director-review-history-2"),
+    ).toContainText("Required information is missing");
+    await expect(
+      page.getByTestId("company-director-review-history-2"),
+    ).toContainText("Accepted");
+
+    // All required documents and submitted directors are now accepted.
+    await expect(page.getByText("Overall approval is blocked")).toHaveCount(0);
+    await expect(
+      page.getByText(
+        "All required documents and submitted director identification documents are accepted for Tier 4. Overall approval is available.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByTestId("approve-request-button")).toBeEnabled();
+
+    const history = page.getByTestId("request-history");
+    await expect(
+      history.locator('[data-testid="request-history-director-accepted"]'),
+    ).toHaveCount(2);
+    await expect(
+      history.getByTestId("request-history-director-rejected"),
+    ).toContainText("Amaka Nwankwo");
+    await expect(
+      history.getByTestId("request-history-director-rejected"),
+    ).toContainText("Required information is missing");
+    await expect(
+      history.getByTestId("request-history-director-rejected"),
+    ).toContainText("Passport number is missing from the submitted copy.");
+
+    await page.getByTestId("approve-request-button").click();
+    await expect(page.getByTestId("customer-tier-badge")).toContainText(
+      "Tier 4",
+    );
+    await expect(
+      page.getByText("This request is approved and read-only."),
+    ).toBeVisible();
+    await expect(
+      history.getByTestId("request-history-approved"),
+    ).toContainText("Customer tier: Tier 4");
+    await expect(
+      page.getByTestId("accept-company-director-document-1"),
+    ).toHaveCount(0);
+    await expect(
+      page.getByTestId("reject-company-director-document-2"),
+    ).toHaveCount(0);
+  });
+
   test("overall Tier 3 → Tier 4 decline records the note and keeps the customer at Tier 3", async ({
     page,
   }) => {
