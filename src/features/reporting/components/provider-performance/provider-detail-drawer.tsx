@@ -314,7 +314,13 @@ export function ProviderDetailDrawer({
                         </span>
                         <span className="shrink-0 tabular-nums text-foreground">
                           {item.count.toLocaleString("en-GB")} ·{" "}
-                          {item.sharePct.toFixed(1)}%
+                          <span
+                            className="font-semibold text-destructive"
+                            data-testid="provider-failure-reason-share"
+                            data-failure-share={item.sharePct.toFixed(4)}
+                          >
+                            {item.sharePct.toFixed(1)}%
+                          </span>
                         </span>
                       </li>
                     ))}

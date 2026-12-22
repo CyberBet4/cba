@@ -158,9 +158,10 @@ Columns: Provider, Service Category, Status, Total Requests, Successful, Failed,
 
 Shared threshold logic lives in `src/features/reporting/lib/provider-rates.ts` and the reusable `RateValue` component:
 
-- **Success rate:** green at ≥80% (Good; provider health indicator Healthy), yellow at 50–79% (Warning), red below 50% (Critical).
-- **Failure rate (inverse):** green below 20% (Good), yellow at 20–49% (Warning), red at ≥50% (Critical).
-- Applied consistently to KPI values, health breakdown, provider table, provider detail overview/category metrics/failure analysis, service breakdowns, Top Performing Providers rates/bars and tooltips. Worst Performing Providers uses intentional red failure-rate styling without health badges.
+- **Success rate:** unchanged threshold colours — green at ≥80% (Good; provider health indicator Healthy), yellow at 50–79% (Warning), red below 50% (Critical).
+- **Failure percentages:** every failure percentage is always red (`destructive` semantic token), independent of the value — even a low failure rate such as 2.2% is red. Failure-rate badges use red text with a subtle light-red background and red border.
+- This applies to the Failed Requests KPI failure rate, Provider Details Failure Rate badge, Card Collection failure rate, Worst Performing Providers failure rate percentages/bars/counts, Failure Analysis `% of Failures` across every row and pagination page, and provider detail failure-reason percentage breakdowns. No failure percentage uses green, yellow or neutral styling.
+- Success-rate thresholds remain green/yellow/red and are not affected.
 - Percentages remain visible in every state. Response time, availability and count metrics are not coloured by rate thresholds.
 - Uses existing semantic success/warning/destructive tokens for light and dark theme contrast.
 
@@ -225,6 +226,7 @@ If the production log source does not expose a field, the dependent metric shoul
 - Independent reporting period and refresh frequency with all five options (including every 2 hours, 4 hours and 1 day), custom two-calendar range picker reuse, side-by-side calendars, month navigation, range highlighting, ordered invalid-range prevention, Apply/Cancel and applied-range display, plus refresh timestamps and data regeneration.
 - Bar/pie-only charts and category-scoped failure analysis.
 - Provider detail overview, category-specific metrics, multi-service breakdowns and failure analysis, without Performance History or interval charts.
-- Worst Performing Providers failure-rate ranking, red failure styling, absence of health badges/success rates, clickable rows and synchronized period selection.
+- Worst Performing Providers failure-rate ranking, always-red failure styling, absence of health badges/success rates, clickable rows and synchronized period selection.
+- Always-red failure percentages in Failure Analysis tables across pages, provider detail failure rate badge and breakdowns, KPI failure rate and category failure rates, while success-rate threshold colours remain unchanged.
 - Failure row selection opening the Failure detail drawer with reconciled occurrence count, individual service/timestamp rows and empty-safe rendering.
 - Metric updates on reporting-period changes and responsive behaviour at narrow viewports.

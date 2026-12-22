@@ -1566,7 +1566,11 @@ export function ProviderPerformanceView() {
                               <TableCell className="text-right text-[11px] tabular-nums">
                                 {failure.occurrences.toLocaleString("en-GB")}
                               </TableCell>
-                              <TableCell className="text-right text-[11px] tabular-nums">
+                              <TableCell
+                                className="text-right text-[11px] font-semibold tabular-nums text-destructive"
+                                data-testid="provider-failure-share"
+                                data-failure-share={failure.sharePct.toFixed(4)}
+                              >
                                 {failure.sharePct.toFixed(1)}%
                               </TableCell>
                               <TableCell className="text-[10px] text-muted-foreground">

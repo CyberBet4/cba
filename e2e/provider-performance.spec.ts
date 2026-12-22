@@ -716,7 +716,7 @@ test.describe("Provider Performance dashboard", () => {
     await page.getByRole("button", { name: "Close details" }).click();
   });
 
-  test("applies shared success and failure rate threshold colours consistently", async ({
+  test("keeps success-rate thresholds while showing every failure percentage in red", async ({
     page,
   }) => {
     await openProviderPerformance(page);
@@ -727,19 +727,21 @@ test.describe("Provider Performance dashboard", () => {
     await expect(kpiSuccess).toHaveAttribute("data-rate-tone", "good");
     await expect(kpiSuccess).toContainText("%");
     await expect(kpiFailure).toHaveAttribute("data-rate-kind", "failure");
-    await expect(kpiFailure).toHaveAttribute("data-rate-tone", "good");
+    await expect(kpiFailure).toHaveAttribute("data-rate-tone", "critical");
+    await expect(kpiFailure).toHaveClass(/text-destructive/);
+    await expect(kpiFailure).not.toHaveClass(/text-success|text-warning/);
     await expect(kpiFailure).toContainText("%");
     await expect(
       page.getByTestId("provider-health-success-rate-nibss-fbn"),
     ).toHaveAttribute("data-rate-tone", "good");
 
-    // Warning range and inverse failure-rate colouring.
+    // Warning range for success rate; failure rate remains red.
     await page.getByTestId("provider-status-filter").selectOption("unavailable");
     const opayRate = page.getByTestId("provider-table-success-rate-opay");
     await expect(opayRate).toHaveAttribute("data-rate-kind", "success");
     await expect(opayRate).toHaveAttribute("data-rate-tone", "warning");
     await expect(kpiSuccess).toHaveAttribute("data-rate-tone", "good");
-    await expect(kpiFailure).toHaveAttribute("data-rate-tone", "good");
+    await expect(kpiFailure).toHaveAttribute("data-rate-tone", "critical");
     await expect(page.getByTestId("provider-top-rate-opay")).toHaveAttribute(
       "data-rate-tone",
       "warning",
@@ -762,8 +764,26 @@ test.describe("Provider Performance dashboard", () => {
     );
     await expect(page.getByTestId("provider-detail-failure-rate")).toHaveAttribute(
       "data-rate-tone",
-      "warning",
+      "critical",
     );
+    await expect(page.getByTestId("provider-detail-failure-rate")).toHaveClass(
+      /text-destructive/,
+    );
+    await expect(page.getByTestId("provider-detail-failure-rate")).toHaveClass(
+      /bg-destructive-soft/,
+    );
+    await expect(page.getByTestId("provider-detail-failure-rate")).toHaveClass(
+      /border-destructive-border/,
+    );
+    await expect(
+      page.getByTestId("provider-detail-failure-rate"),
+    ).not.toHaveClass(/text-success|text-warning/);
+    const reasonShares = page.getByTestId("provider-failure-reason-share");
+    await expect(reasonShares.first()).toBeVisible();
+    for (const share of await reasonShares.all()) {
+      await expect(share).toHaveClass(/text-destructive/);
+      await expect(share).not.toHaveClass(/text-success|text-warning/);
+    }
     await expect(
       page.getByTestId("provider-service-success-rate-all-services"),
     ).toHaveAttribute("data-rate-tone", "warning");
@@ -790,7 +810,7 @@ test.describe("Provider Performance dashboard", () => {
     );
     await page.getByRole("button", { name: "Close details" }).click();
 
-    // Category failure rate uses inverse logic and success rate uses success logic.
+    // Category failure rate is always red; success rate keeps success logic.
     await page.getByTestId("provider-period-select").selectOption("24h");
     await page.getByTestId("provider-status-filter").selectOption("all");
     await page.getByTestId("provider-category-filter").selectOption("card-collection");
@@ -801,7 +821,13 @@ test.describe("Provider Performance dashboard", () => {
     );
     await expect(page.getByTestId("provider-category-rate")).toHaveAttribute(
       "data-rate-tone",
-      "good",
+      "critical",
+    );
+    await expect(page.getByTestId("provider-category-rate")).toHaveClass(
+      /text-destructive/,
+    );
+    await expect(page.getByTestId("provider-category-rate")).not.toHaveClass(
+      /text-success|text-warning/,
     );
     await expect(page.getByTestId("provider-detail-success-rate")).toHaveAttribute(
       "data-rate-kind",
@@ -811,6 +837,39 @@ test.describe("Provider Performance dashboard", () => {
       "data-rate-tone",
       "good",
     );
+  });
+
+  test("styles every Failure Analysis percentage red across pages", async ({
+    page,
+  }) => {
+    await openProviderPerformance(page);
+
+    for (let pageIndex = 0; pageIndex < 6; pageIndex += 1) {
+      const shares = page.getByTestId("provider-failure-share");
+      const count = await shares.count();
+      expect(count).toBeGreaterThan(0);
+      const classes = await shares.evaluateAll((elements) =>
+        elements.map((element) => element.className),
+      );
+      for (const className of classes) {
+        expect(className).toContain("text-destructive");
+        expect(className).not.toContain("text-success");
+        expect(className).not.toContain("text-warning");
+      }
+      const cells = page
+        .locator('[data-testid="provider-failure-row"]')
+        .locator("td:nth-child(5)");
+      const cellClasses = await cells.evaluateAll((elements) =>
+        elements.map((element) => element.className),
+      );
+      expect(cellClasses.length).toBe(count);
+      for (const className of cellClasses) {
+        expect(className).toContain("text-destructive");
+      }
+      const next = page.getByTestId("provider-failure-next");
+      if (!(await next.isEnabled())) break;
+      await next.click();
+    }
   });
 
   test("ranks worst and top performing providers with synced period controls and clickable details", async ({

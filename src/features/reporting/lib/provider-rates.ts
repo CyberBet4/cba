@@ -13,10 +13,6 @@ export const PROVIDER_RATE_THRESHOLDS = {
     goodMinPct: 80,
     warningMinPct: 50,
   },
-  failure: {
-    goodBelowPct: 20,
-    criticalMinPct: 50,
-  },
 } as const;
 
 export function evaluateProviderRate(
@@ -35,13 +31,7 @@ export function evaluateProviderRate(
     }
     return { tone: "critical", label: "Critical", color: "var(--destructive)" };
   }
-  if (value < PROVIDER_RATE_THRESHOLDS.failure.goodBelowPct) {
-    return { tone: "good", label: "Good", color: "var(--success)" };
-  }
-  if (value < PROVIDER_RATE_THRESHOLDS.failure.criticalMinPct) {
-    return { tone: "warning", label: "Warning", color: "var(--warning)" };
-  }
-  return { tone: "critical", label: "Critical", color: "var(--destructive)" };
+  return { tone: "critical", label: null, color: "var(--destructive)" };
 }
 
 export function rateTextClass(tone: ProviderRateTone) {
