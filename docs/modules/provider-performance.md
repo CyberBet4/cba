@@ -124,9 +124,9 @@ Single-series charts only (no line charts, no stacked charts):
 
 - **Requests by provider:** vertical bars for top providers in scope.
 - **Worst Performing Providers:** horizontal failed-volume bars ranked highest first, with failed count at the bar end, provider success rate, a Healthy / Warning / Critical severity indicator based on success-rate thresholds, and the leading problem provider visually emphasised. Each provider row opens its detail view.
-- **Success Rate by Provider:** retained bar chart with threshold-coloured bars and clickable provider labels that open the provider detail view.
-- Worst Performing Providers and Success Rate by Provider each have a reporting period selector in the card header, bound to the same dashboard reporting period so changing either updates both widgets and all dashboard data.
-- Charts respond to filters and periods and cap displayed providers to avoid overcrowding. Failure-volume rank does not replace success-rate health classification.
+- **Top Performing Providers:** horizontal ranked list by success rate highest first, with prominent threshold-coloured percentage values and bars plus clickable provider rows opening the provider detail view.
+- Worst Performing Providers and Top Performing Providers each have a reporting period selector in the card header, bound to the same dashboard reporting period so changing either updates both widgets and all dashboard data.
+- Widgets respond to filters and periods and cap displayed providers to avoid overcrowding. Failure-volume rank does not replace success-rate health classification.
 
 ### Provider performance table
 
@@ -151,7 +151,7 @@ Shared threshold logic lives in `src/features/reporting/lib/provider-rates.ts` a
 
 - **Success rate:** green at ≥80% (Good; provider health indicator Healthy), yellow at 50–79% (Warning), red below 50% (Critical).
 - **Failure rate (inverse):** green below 20% (Good), yellow at 20–49% (Warning), red at ≥50% (Critical).
-- Applied consistently to KPI values, health breakdown, provider table, provider detail overview/category metrics/failure analysis, service breakdowns, Worst Performing Providers rate/severity indicators, success-rate bar charts and tooltips.
+- Applied consistently to KPI values, health breakdown, provider table, provider detail overview/category metrics/failure analysis, service breakdowns, Worst Performing Providers rate/severity indicators, Top Performing Providers rates/bars, success-rate history charts and tooltips.
 - Percentages remain visible in every state. Response time, availability and count metrics are not coloured by rate thresholds.
 - Uses existing semantic success/warning/destructive tokens for light and dark theme contrast.
 

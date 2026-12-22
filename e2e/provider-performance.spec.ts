@@ -486,9 +486,7 @@ test.describe("Provider Performance dashboard", () => {
     await expect(page.getByTestId("provider-health-pie")).toBeVisible();
     await expect(page.getByTestId("provider-requests-chart")).toBeVisible();
     await expect(page.getByTestId("provider-worst-performing")).toBeVisible();
-    await expect(
-      page.getByTestId("provider-success-rate-chart"),
-    ).toBeVisible();
+    await expect(page.getByTestId("provider-top-performing")).toBeVisible();
     await expect(
       page.getByTestId("provider-failure-reason-chart"),
     ).toHaveCount(0);
@@ -659,9 +657,14 @@ test.describe("Provider Performance dashboard", () => {
     await expect(opayRate).toHaveAttribute("data-rate-tone", "warning");
     await expect(kpiSuccess).toHaveAttribute("data-rate-tone", "warning");
     await expect(kpiFailure).toHaveAttribute("data-rate-tone", "warning");
-    await expect(
-      page.getByTestId("provider-success-rate-chart-bar-opay-successRate"),
-    ).toHaveAttribute("fill", "var(--warning)");
+    await expect(page.getByTestId("provider-top-rate-opay")).toHaveAttribute(
+      "data-rate-tone",
+      "warning",
+    );
+    await expect(page.getByTestId("provider-top-bar-opay")).toHaveAttribute(
+      "data-color",
+      "var(--warning)",
+    );
     await page.getByTestId("provider-requests-chart-bar-opay-requests").focus();
     const tooltip = page.getByRole("tooltip");
     await expect(tooltip).toContainText("success rate");
@@ -727,7 +730,7 @@ test.describe("Provider Performance dashboard", () => {
     );
   });
 
-  test("ranks worst performing providers horizontally with synced period controls and clickable details", async ({
+  test("ranks worst and top performing providers with synced period controls and clickable details", async ({
     page,
   }) => {
     await openProviderPerformance(page);
@@ -736,17 +739,39 @@ test.describe("Provider Performance dashboard", () => {
     await expect(
       worstCard.getByRole("heading", { name: "Worst Performing Providers" }),
     ).toBeVisible();
-    const successCard = page.getByTestId("provider-success-rate-chart-card");
+    const topCard = page.getByTestId("provider-top-performing");
     await expect(
-      successCard.getByRole("heading", { name: "Success Rate by Provider" }),
+      topCard.getByRole("heading", { name: "Top Performing Providers" }),
     ).toBeVisible();
+    await expect(
+      page.getByText("Failed requests by provider"),
+    ).toHaveCount(0);
+    await expect(
+      page.getByText("Success rate by provider"),
+    ).toHaveCount(0);
     await expect(page.getByTestId("provider-worst-period-select")).toHaveValue(
       "24h",
     );
-    await expect(page.getByTestId("provider-success-period-select")).toHaveValue(
+    await expect(page.getByTestId("provider-top-period-select")).toHaveValue(
       "24h",
     );
     await expect(page.getByTestId("provider-failed-chart")).toHaveCount(0);
+
+    const topRows = page.locator('[data-testid^="provider-top-row-"]');
+    const successRates = await topRows.evaluateAll((rows) =>
+      rows.map((row) => Number(row.getAttribute("data-success-rate"))),
+    );
+    expect(successRates.length).toBeGreaterThan(0);
+    expect(successRates.length).toBeLessThanOrEqual(6);
+    expect(successRates).toEqual([...successRates].sort((a, b) => b - a));
+    const topSuccessRow = topRows.first();
+    const topSuccessId = await topSuccessRow.getAttribute("data-provider-id");
+    await expect(
+      page.getByTestId(`provider-top-rate-${topSuccessId}`),
+    ).toContainText("%");
+    await expect(
+      page.getByTestId(`provider-top-bar-${topSuccessId}`),
+    ).toHaveAttribute("data-color", "var(--success)");
 
     const worstRows = page.locator('[data-testid^="provider-worst-row-"]');
     const failedCounts = await worstRows.evaluateAll((rows) =>
@@ -800,7 +825,7 @@ test.describe("Provider Performance dashboard", () => {
     await expect(page.getByTestId("provider-worst-period-select")).toHaveValue(
       "30m",
     );
-    await expect(page.getByTestId("provider-success-period-select")).toHaveValue(
+    await expect(page.getByTestId("provider-top-period-select")).toHaveValue(
       "30m",
     );
     await expect(page.getByTestId("provider-period-select")).toHaveValue("30m");
@@ -814,20 +839,20 @@ test.describe("Provider Performance dashboard", () => {
     await expect(page.getByTestId("provider-worst-list")).toBeVisible();
 
     await page
-      .getByTestId("provider-success-period-select")
+      .getByTestId("provider-top-period-select")
       .selectOption("6h");
     await expect(page.getByTestId("provider-worst-period-select")).toHaveValue(
       "6h",
     );
-    await expect(page.getByTestId("provider-success-period-select")).toHaveValue(
+    await expect(page.getByTestId("provider-top-period-select")).toHaveValue(
       "6h",
     );
     await expect(page.getByTestId("provider-period-select")).toHaveValue("6h");
 
-    // Success-rate provider labels are clickable and open details.
+    // Top Performing Providers rows are clickable and open details.
     await page.getByTestId("provider-period-select").selectOption("24h");
     await page.getByTestId("provider-search").fill("OPAY");
-    await page.getByTestId("provider-success-rate-chart-label-opay").click();
+    await page.getByTestId("provider-top-row-opay").click();
     await expect(page.getByTestId("provider-detail-drawer")).toBeVisible();
     await expect(
       page.getByTestId("provider-detail-drawer").getByRole("heading", {

@@ -459,14 +459,15 @@ export function ProviderPerformanceView() {
     [activeChartRows],
   );
 
-  const successRateChartRows = useMemo(
+  const topPerformingRows = useMemo(
     () =>
       [...activeChartRows]
         .sort(
           (left, right) =>
-            (left.metrics.successRatePct ?? 0) -
-              (right.metrics.successRatePct ?? 0) ||
-            right.metrics.totalRequests - left.metrics.totalRequests,
+            (right.metrics.successRatePct ?? -1) -
+              (left.metrics.successRatePct ?? -1) ||
+            right.metrics.totalRequests - left.metrics.totalRequests ||
+            left.provider.name.localeCompare(right.provider.name),
         )
         .slice(0, CHART_PROVIDER_LIMIT),
     [activeChartRows],
@@ -1093,58 +1094,97 @@ export function ProviderPerformanceView() {
                   )}
                 </CardContent>
               </Card>
-              <ProviderChartCard
-                title="Success Rate by Provider"
-                testId="provider-success-rate-chart"
-                action={
-                  <WidgetPeriodSelect
-                    title="Success Rate by Provider"
-                    testId="provider-success-period-select"
-                    value={period}
-                    onChange={changePeriod}
-                  />
-                }
-              >
-                <InteractiveBarChart
-                  groups={successRateChartRows.map((row) => ({
-                    key: row.provider.id,
-                    label: row.provider.name,
-                    values: [
-                      {
-                        seriesId: "successRate",
-                        value: row.metrics.successRatePct ?? 0,
-                        color: evaluateProviderRate(
+              <Card data-testid="provider-top-performing">
+                <CardHeader className="pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CardTitle className="text-[12px]">
+                      Top Performing Providers
+                    </CardTitle>
+                    <WidgetPeriodSelect
+                      title="Top Performing Providers"
+                      testId="provider-top-period-select"
+                      value={period}
+                      onChange={changePeriod}
+                    />
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {topPerformingRows.length === 0 ? (
+                    <div className="flex min-h-[220px] items-center justify-center rounded-lg border border-dashed border-border bg-surface-sunken px-4 text-center">
+                      <p className="text-[12px] text-muted-foreground">
+                        No provider success-rate data in this period.
+                      </p>
+                    </div>
+                  ) : (
+                    <ol className="space-y-1.5" data-testid="provider-top-list">
+                      {topPerformingRows.map((row, index) => {
+                        const evaluation = evaluateProviderRate(
                           row.metrics.successRatePct,
                           "success",
-                        ).color,
-                        tooltipItems: [
-                          {
-                            text: `${row.metrics.totalRequests.toLocaleString("en-GB")} total requests`,
-                          },
-                          {
-                            text: `${row.metrics.failed.toLocaleString("en-GB")} failed`,
-                          },
-                        ],
-                      },
-                    ],
-                  }))}
-                  series={[
-                    {
-                      id: "successRate",
-                      label: "Success rate",
-                      color: "var(--success)",
-                    },
-                  ]}
-                  formatValue={(value) => `${value.toFixed(1)}%`}
-                  formatAxis={(value) => `${Math.round(value)}%`}
-                  ariaLabel="Success rate by provider"
-                  height={220}
-                  testId="provider-success-rate-chart"
-                  onGroupLabelClick={(key) => setSelectedProviderId(key)}
-                  onGroupSelect={(key) => setSelectedProviderId(key)}
-                  emptyMessage="No provider success-rate data in this period."
-                />
-              </ProviderChartCard>
+                        );
+                        return (
+                          <li key={row.provider.id}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedProviderId(row.provider.id)
+                              }
+                              data-testid={`provider-top-row-${row.provider.id}`}
+                              data-provider-id={row.provider.id}
+                              data-success-rate={
+                                row.metrics.successRatePct === null
+                                  ? ""
+                                  : row.metrics.successRatePct.toFixed(4)
+                              }
+                              data-rate-tone={evaluation.tone}
+                              aria-label={`View provider details for ${row.provider.name}: ${formatProviderPercent(row.metrics.successRatePct)} success rate`}
+                              className="group w-full rounded-md border border-transparent px-2.5 py-2 text-left transition-colors hover:border-border hover:bg-muted/30 focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <span className="w-4 shrink-0 text-right text-[9px] font-semibold tabular-nums text-muted-foreground">
+                                    {index + 1}
+                                  </span>
+                                  <span className="truncate text-[11px] font-medium text-foreground group-hover:underline">
+                                    {row.provider.name}
+                                  </span>
+                                </div>
+                                <RateValue
+                                  value={row.metrics.successRatePct}
+                                  kind="success"
+                                  variant="text"
+                                  className="text-[12px]"
+                                  testId={`provider-top-rate-${row.provider.id}`}
+                                />
+                              </div>
+                              <div className="mt-1.5 flex items-center pl-6">
+                                <div
+                                  className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
+                                  aria-hidden="true"
+                                >
+                                  <div
+                                    className="h-full rounded-full"
+                                    style={{
+                                      width: `${Math.max(
+                                        4,
+                                        row.metrics.successRatePct ?? 0,
+                                      )}%`,
+                                      backgroundColor: evaluation.color,
+                                    }}
+                                    data-testid={`provider-top-bar-${row.provider.id}`}
+                                    data-color={evaluation.color}
+                                    data-rate-tone={evaluation.tone}
+                                  />
+                                </div>
+                              </div>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </CardContent>
+              </Card>
             </div>
           </section>
 
