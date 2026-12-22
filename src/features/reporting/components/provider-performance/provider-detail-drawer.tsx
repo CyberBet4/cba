@@ -9,7 +9,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { InteractiveBarChart } from "@/components/charts/interactive-bar-chart";
 import { InteractivePieChart } from "@/components/charts/interactive-pie-chart";
 import { PieChartLayout } from "@/components/charts/pie-chart-layout";
 import {
@@ -21,17 +20,12 @@ import { ProviderHealthBadge } from "@/features/reporting/components/provider-pe
 import { RateValue } from "@/features/reporting/components/provider-performance/rate-value";
 import {
   computeProviderFailureReasons,
-  computeProviderPerformanceHistory,
   computeProviderServiceBreakdown,
   formatProviderCount,
   formatProviderLastActivity,
   formatProviderResponseTime,
   type ProviderPerformanceRow,
 } from "@/features/reporting/lib/provider-performance";
-import {
-  evaluateProviderRate,
-  rateTooltipTone,
-} from "@/features/reporting/lib/provider-rates";
 import { formatDateTime } from "@/features/reporting/lib/format";
 import {
   Field,
@@ -42,14 +36,10 @@ import {
 export function ProviderDetailDrawer({
   row,
   periodLabel,
-  fromMs,
-  toMs,
   onClose,
 }: {
   row: ProviderPerformanceRow;
   periodLabel: string;
-  fromMs: number;
-  toMs: number;
   onClose: () => void;
 }) {
   const { provider, metrics, health, logs } = row;
@@ -57,7 +47,6 @@ export function ProviderDetailDrawer({
   const services = computeProviderServiceBreakdown(row);
   const failureReasons = computeProviderFailureReasons(logs);
   const failureOccurrences = logs.filter((log) => log.outcome === "failed");
-  const history = computeProviderPerformanceHistory(row, fromMs, toMs);
   const metricLabels = PROVIDER_CATEGORY_METRIC_LABELS[provider.category];
   const categoryLabel = PROVIDER_CATEGORY_LABELS[provider.category];
 
@@ -389,87 +378,6 @@ export function ProviderDetailDrawer({
           )}
         </SectionCard>
 
-        <SectionCard title="Performance history" testId="provider-performance-history">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div>
-              <p className="text-[10px] font-medium text-foreground">
-                Requests by interval
-              </p>
-              <InteractiveBarChart
-                groups={history.map((bucket) => ({
-                  key: bucket.key,
-                  label: bucket.label,
-                  values: [
-                    {
-                      seriesId: "requests",
-                      value: bucket.totalRequests,
-                      tooltipLines: [
-                        `${bucket.totalRequests.toLocaleString("en-GB")} requests`,
-                        `${bucket.failed.toLocaleString("en-GB")} failed`,
-                      ],
-                    },
-                  ],
-                }))}
-                series={[
-                  { id: "requests", label: "Requests", color: "var(--foreground)" },
-                ]}
-                formatValue={(value) =>
-                  `${value.toLocaleString("en-GB")} requests`
-                }
-                ariaLabel={`Requests by interval for ${provider.name}`}
-                height={150}
-                testId="provider-history-requests"
-                emptyMessage="No requests in this period."
-              />
-            </div>
-            <div>
-              <p className="text-[10px] font-medium text-foreground">
-                Success rate by interval
-              </p>
-              <InteractiveBarChart
-                groups={history.map((bucket) => {
-                  const evaluation = evaluateProviderRate(
-                    bucket.successRatePct,
-                    "success",
-                  );
-                  return {
-                    key: bucket.key,
-                    label: bucket.label,
-                    values: [
-                      {
-                        seriesId: "successRate",
-                        value: bucket.successRatePct ?? 0,
-                        color: evaluation.color,
-                        tooltipItems: [
-                          {
-                            text:
-                              bucket.successRatePct === null
-                                ? "No requests in interval"
-                                : `${bucket.successRatePct.toFixed(1)}% success rate`,
-                            tone: rateTooltipTone(evaluation.tone),
-                          },
-                        ],
-                      },
-                    ],
-                  };
-                })}
-                series={[
-                  {
-                    id: "successRate",
-                    label: "Success rate",
-                    color: "var(--success)",
-                  },
-                ]}
-                formatValue={(value) => `${value.toFixed(1)}%`}
-                formatAxis={(value) => `${Math.round(value)}%`}
-                ariaLabel={`Success rate by interval for ${provider.name}`}
-                height={150}
-                testId="provider-history-success-rate"
-                emptyMessage="No requests in this period."
-              />
-            </div>
-          </div>
-        </SectionCard>
       </div>
     </SideDrawer>
   );

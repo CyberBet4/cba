@@ -69,10 +69,3 @@ export function rateTooltipTone(
   if (tone === "critical") return "destructive";
   return undefined;
 }
-
-export function rateSeverityLabel(tone: ProviderRateTone) {
-  if (tone === "good") return "Healthy";
-  if (tone === "warning") return "Warning";
-  if (tone === "critical") return "Critical";
-  return "No Data";
-}

@@ -84,16 +84,6 @@ export interface ProviderFailureAnalysisRow {
   occurrenceRecords: ProviderFailureOccurrence[];
 }
 
-export interface ProviderHistoryBucket {
-  key: string;
-  label: string;
-  totalRequests: number;
-  successful: number;
-  failed: number;
-  successRatePct: number | null;
-  avgResponseTimeMs: number | null;
-}
-
 export interface ProviderPeriodWindow {
   fromMs: number;
   toMs: number;
@@ -373,44 +363,6 @@ export function computeProviderFailureAnalysisRows(
         left.service.localeCompare(right.service) ||
         left.reason.localeCompare(right.reason),
     );
-}
-
-export function computeProviderPerformanceHistory(
-  row: ProviderPerformanceRow,
-  fromMs: number,
-  toMs: number,
-  bucketCount = 6,
-): ProviderHistoryBucket[] {
-  if (toMs <= fromMs || bucketCount <= 0) return [];
-  const span = toMs - fromMs;
-  const useDate = span > 24 * 60 * 60 * 1000;
-  const formatter = new Intl.DateTimeFormat("en-GB", {
-    ...(useDate
-      ? { day: "2-digit", month: "short" }
-      : { hour: "2-digit", minute: "2-digit" }),
-  });
-
-  return Array.from({ length: bucketCount }, (_, index) => {
-    const start = fromMs + (span * index) / bucketCount;
-    const end = fromMs + (span * (index + 1)) / bucketCount;
-    const logs = row.logs.filter((log) => {
-      const timestamp = new Date(log.requestedAt).getTime();
-      return (
-        timestamp >= start &&
-        (index === bucketCount - 1 ? timestamp <= end : timestamp < end)
-      );
-    });
-    const metrics = computeProviderMetrics(logs);
-    return {
-      key: `bucket_${index}`,
-      label: formatter.format(new Date(start + (end - start) / 2)),
-      totalRequests: metrics.totalRequests,
-      successful: metrics.successful,
-      failed: metrics.failed,
-      successRatePct: metrics.successRatePct,
-      avgResponseTimeMs: metrics.avgResponseTimeMs,
-    };
-  });
 }
 
 export function getProviderPeriodWindow({

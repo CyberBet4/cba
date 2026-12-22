@@ -50,10 +50,7 @@ import {
 import { createProviderPerformanceSnapshot } from "@/features/reporting/adapters/mock-provider-performance";
 import { FailureDetailDrawer } from "@/features/reporting/components/provider-performance/failure-detail-drawer";
 import { ProviderDetailDrawer } from "@/features/reporting/components/provider-performance/provider-detail-drawer";
-import {
-  RateSeverityBadge,
-  RateValue,
-} from "@/features/reporting/components/provider-performance/rate-value";
+import { RateValue } from "@/features/reporting/components/provider-performance/rate-value";
 import { ProviderHealthBadge } from "@/features/reporting/components/provider-performance/provider-health-badge";
 import { ReportingDetailSkeleton } from "@/features/reporting/components/shared/detail-skeleton";
 import { ReportsSectionTabs } from "@/features/reporting/components/shared/reports-section-tabs";
@@ -491,12 +488,14 @@ export function ProviderPerformanceView() {
     [activeChartRows],
   );
 
-  const failedChartRows = useMemo(
+  const worstPerformingRows = useMemo(
     () =>
       [...activeChartRows]
         .filter((row) => row.metrics.failed > 0)
         .sort(
           (left, right) =>
+            (right.metrics.failureRatePct ?? -1) -
+              (left.metrics.failureRatePct ?? -1) ||
             right.metrics.failed - left.metrics.failed ||
             left.provider.name.localeCompare(right.provider.name),
         )
@@ -562,11 +561,6 @@ export function ProviderPerformanceView() {
 
   const hasActiveFilters =
     category !== "all" || statusFilter !== "all" || search.trim() !== "";
-
-  const maxFailedRequests = Math.max(
-    ...failedChartRows.map((row) => row.metrics.failed),
-    1,
-  );
 
   const customError =
     period === "custom" && periodWindow && !periodWindow.valid
@@ -1129,7 +1123,7 @@ export function ProviderPerformanceView() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {failedChartRows.length === 0 ? (
+                  {worstPerformingRows.length === 0 ? (
                     <div className="flex min-h-[220px] items-center justify-center rounded-lg border border-dashed border-border bg-surface-sunken px-4 text-center">
                       <p className="text-[12px] text-muted-foreground">
                         No failed requests in this period.
@@ -1137,14 +1131,17 @@ export function ProviderPerformanceView() {
                     </div>
                   ) : (
                     <ol className="space-y-1.5" data-testid="provider-worst-list">
-                      {failedChartRows.map((row, index) => {
-                        const evaluation = evaluateProviderRate(
-                          row.metrics.successRatePct,
-                          "success",
-                        );
-                        const barWidth = Math.max(
-                          4,
-                          (row.metrics.failed / maxFailedRequests) * 100,
+                      {worstPerformingRows.map((row, index) => {
+                        const failureRate =
+                          row.metrics.failureRatePct ??
+                          (row.metrics.totalRequests > 0
+                            ? (row.metrics.failed /
+                                row.metrics.totalRequests) *
+                              100
+                            : 0);
+                        const barWidth = Math.min(
+                          100,
+                          Math.max(4, failureRate),
                         );
                         return (
                           <li key={row.provider.id}>
@@ -1156,8 +1153,9 @@ export function ProviderPerformanceView() {
                               data-testid={`provider-worst-row-${row.provider.id}`}
                               data-provider-id={row.provider.id}
                               data-failed={row.metrics.failed}
-                              data-rate-tone={evaluation.tone}
-                              aria-label={`View provider details for ${row.provider.name}: ${row.metrics.failed} failed requests, ${formatProviderPercent(row.metrics.successRatePct)} success rate`}
+                              data-total-requests={row.metrics.totalRequests}
+                              data-failure-rate={failureRate.toFixed(4)}
+                              aria-label={`View provider details for ${row.provider.name}: ${formatProviderPercent(failureRate)} failure rate, ${row.metrics.failed} failed requests`}
                               className={cn(
                                 "group w-full rounded-md border px-2.5 py-2 text-left transition-colors focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none",
                                 index === 0
@@ -1182,16 +1180,16 @@ export function ProviderPerformanceView() {
                                   </span>
                                 </div>
                                 <div className="flex shrink-0 items-center gap-1.5">
-                                  <RateValue
-                                    value={row.metrics.successRatePct}
-                                    kind="success"
-                                    testId={`provider-worst-rate-${row.provider.id}`}
-                                  />
-                                  <RateSeverityBadge
-                                    value={row.metrics.successRatePct}
-                                    kind="success"
-                                    testId={`provider-worst-severity-${row.provider.id}`}
-                                  />
+                                  <span className="text-[9px] font-medium tracking-[0.05em] text-muted-foreground uppercase">
+                                    Failure rate
+                                  </span>
+                                  <span
+                                    className="inline-flex items-center rounded-md border border-destructive-border bg-destructive-soft px-1.5 py-0.5 text-[11px] leading-4 font-semibold whitespace-nowrap tabular-nums text-destructive"
+                                    data-testid={`provider-worst-failure-rate-${row.provider.id}`}
+                                    data-failure-rate={failureRate.toFixed(4)}
+                                  >
+                                    {formatProviderPercent(failureRate)}
+                                  </span>
                                 </div>
                               </div>
                               <div className="mt-1.5 flex items-center gap-2 pl-6">
@@ -1713,8 +1711,6 @@ export function ProviderPerformanceView() {
               key={selectedRow.provider.id}
               row={selectedRow}
               periodLabel={periodWindow.label}
-              fromMs={periodWindow.fromMs}
-              toMs={periodWindow.toMs}
               onClose={() => setSelectedProviderId(null)}
             />
           ) : null}

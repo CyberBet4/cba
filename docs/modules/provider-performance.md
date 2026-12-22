@@ -128,10 +128,10 @@ All KPIs are derived from the filtered request logs and provider health rows. Th
 Single-series charts only (no line charts, no stacked charts):
 
 - **Requests by provider:** vertical bars for top providers in scope.
-- **Worst Performing Providers:** horizontal failed-volume bars ranked highest first, with failed count at the bar end, provider success rate, a Healthy / Warning / Critical severity indicator based on success-rate thresholds, and the leading problem provider visually emphasised. Each provider row opens its detail view.
+- **Worst Performing Providers:** providers ranked by failure rate highest first, with failed request volume as supporting information. Each row shows the failure rate percentage in red, a red failure-rate progress bar, and the red failed request count at the bar end. Failed-volume ties fall back deterministically. No health badges or success-rate values appear in this widget. Each provider row opens its detail view.
 - **Top Performing Providers:** horizontal ranked list by success rate highest first, with prominent threshold-coloured percentage values and bars plus clickable provider rows opening the provider detail view.
 - Worst Performing Providers and Top Performing Providers each have a reporting period selector in the card header, bound to the same dashboard reporting period so changing either updates both widgets and all dashboard data.
-- Widgets respond to filters and periods and cap displayed providers to avoid overcrowding. Failure-volume rank does not replace success-rate health classification.
+- Widgets respond to filters and periods and cap displayed providers to avoid overcrowding.
 
 ### Provider performance table
 
@@ -156,7 +156,7 @@ Shared threshold logic lives in `src/features/reporting/lib/provider-rates.ts` a
 
 - **Success rate:** green at ≥80% (Good; provider health indicator Healthy), yellow at 50–79% (Warning), red below 50% (Critical).
 - **Failure rate (inverse):** green below 20% (Good), yellow at 20–49% (Warning), red at ≥50% (Critical).
-- Applied consistently to KPI values, health breakdown, provider table, provider detail overview/category metrics/failure analysis, service breakdowns, Worst Performing Providers rate/severity indicators, Top Performing Providers rates/bars, success-rate history charts and tooltips.
+- Applied consistently to KPI values, health breakdown, provider table, provider detail overview/category metrics/failure analysis, service breakdowns, Top Performing Providers rates/bars and tooltips. Worst Performing Providers uses intentional red failure-rate styling without health badges.
 - Percentages remain visible in every state. Response time, availability and count metrics are not coloured by rate thresholds.
 - Uses existing semantic success/warning/destructive tokens for light and dark theme contrast.
 
@@ -177,15 +177,14 @@ Opened from a table row or **View details**. Reuses the shared right-side drawer
   - Unclassified providers do not render fabricated category metrics.
 - **Service breakdown:** independent metrics per known service, or one aggregate All services row where no individual services are confirmed.
 - **Failure analysis:** failure count, failure rate, pie distribution by reason and reason legend, plus a compact individual failure occurrences table with service, failure reason and timestamp.
-- **Performance history:** compact requests-by-interval and success-rate-by-interval bar charts for the selected period.
 
-Changing the reporting period updates the drawer metrics.
+Changing the reporting period updates the drawer metrics. Performance History and its interval charts are not present in Provider Details.
 
 ## 7. Architecture
 
 - `src/features/reporting/config/providers.ts` — inventory, category labels, thresholds, period/refresh options, category metric labels, status colours.
 - `src/features/reporting/adapters/mock-provider-performance.ts` — deterministic mock request logs and profile generation.
-- `src/features/reporting/lib/provider-performance.ts` — metric aggregation, health classification, filtering, summary reconciliation, service breakdown, failure analysis, performance history and formatting helpers.
+- `src/features/reporting/lib/provider-performance.ts` — metric aggregation, health classification, filtering, summary reconciliation, service breakdown, failure analysis and formatting helpers.
 - `src/features/reporting/components/provider-performance/provider-performance-view.tsx` — dashboard controls, KPIs, charts, tables and failure analysis.
 - `src/features/reporting/components/provider-performance/provider-detail-drawer.tsx` — provider detail drawer.
 - `src/features/reporting/components/provider-performance/failure-detail-drawer.tsx` — failure occurrence detail drawer.
@@ -220,6 +219,7 @@ If the production log source does not expose a field, the dependent metric shoul
 - Sorting, pagination, row/detail actions and search.
 - Independent reporting period and refresh frequency, custom range validation, refresh timestamps and refresh data regeneration.
 - Bar/pie-only charts and category-scoped failure analysis.
-- Provider detail overview, category-specific metrics, multi-service breakdowns, failure analysis and performance history.
+- Provider detail overview, category-specific metrics, multi-service breakdowns and failure analysis, without Performance History or interval charts.
+- Worst Performing Providers failure-rate ranking, red failure styling, absence of health badges/success rates, clickable rows and synchronized period selection.
 - Failure row selection opening the Failure detail drawer with reconciled occurrence count, individual service/timestamp rows and empty-safe rendering.
 - Metric updates on reporting-period changes and responsive behaviour at narrow viewports.

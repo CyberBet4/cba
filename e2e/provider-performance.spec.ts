@@ -774,38 +774,45 @@ test.describe("Provider Performance dashboard", () => {
     ).toHaveAttribute("data-color", "var(--success)");
 
     const worstRows = page.locator('[data-testid^="provider-worst-row-"]');
-    const failedCounts = await worstRows.evaluateAll((rows) =>
-      rows.map((row) => Number(row.getAttribute("data-failed"))),
+    const failureRates = await worstRows.evaluateAll((rows) =>
+      rows.map((row) => Number(row.getAttribute("data-failure-rate"))),
     );
-    expect(failedCounts.length).toBeGreaterThan(0);
-    expect(failedCounts.length).toBeLessThanOrEqual(6);
-    expect(failedCounts).toEqual([...failedCounts].sort((a, b) => b - a));
+    expect(failureRates.length).toBeGreaterThan(0);
+    expect(failureRates.length).toBeLessThanOrEqual(6);
+    expect(failureRates).toEqual([...failureRates].sort((a, b) => b - a));
+    await expect(worstCard).not.toContainText("Success rate");
+    await expect(worstCard).not.toContainText("Healthy");
+    await expect(worstCard).not.toContainText("Warning");
+    await expect(worstCard).not.toContainText("Critical");
 
     const topRow = worstRows.first();
     const topProviderId = await topRow.getAttribute("data-provider-id");
     const topFailed = Number(await topRow.getAttribute("data-failed"));
+    const topTotal = Number(await topRow.getAttribute("data-total-requests"));
+    const topFailureRate = (topFailed / topTotal) * 100;
+    expect((await topRow.getAttribute("data-failure-rate"))).toBe(
+      topFailureRate.toFixed(4),
+    );
+    const topRate = page.getByTestId(
+      `provider-worst-failure-rate-${topProviderId}`,
+    );
+    await expect(topRate).toHaveText(`${topFailureRate.toFixed(1)}%`);
+    await expect(topRate).toHaveClass(/text-destructive/);
     await expect(
       page.getByTestId(`provider-worst-bar-${topProviderId}`),
-    ).toHaveAttribute("data-width", "100.0");
+    ).toHaveAttribute(
+      "data-width",
+      Math.min(100, Math.max(4, topFailureRate)).toFixed(1),
+    );
     await expect(
       page.getByTestId(`provider-worst-failed-${topProviderId}`),
     ).toContainText(`${topFailed.toLocaleString("en-GB")} failed`);
     await expect(
-      page.getByTestId(`provider-worst-rate-${topProviderId}`),
-    ).toContainText("%");
-    await expect(
-      page.getByTestId(`provider-worst-severity-${topProviderId}`),
-    ).toHaveAttribute("data-rate-tone");
+      page.getByTestId(`provider-worst-failed-${topProviderId}`),
+    ).toHaveClass(/text-destructive/);
 
-    // Severity uses success-rate thresholds, not failure-volume rank alone.
     const thermolinks = page.getByTestId("provider-worst-row-thermolinks-2");
     await expect(thermolinks).toBeVisible();
-    await expect(
-      page.getByTestId("provider-worst-severity-thermolinks-2"),
-    ).toHaveAttribute("data-rate-tone", "good");
-    await expect(
-      page.getByTestId("provider-worst-severity-thermolinks-2"),
-    ).toContainText("Healthy");
 
     // Row click opens the corresponding provider detail view.
     await thermolinks.click();
@@ -829,13 +836,18 @@ test.describe("Provider Performance dashboard", () => {
       "30m",
     );
     await expect(page.getByTestId("provider-period-select")).toHaveValue("30m");
-    const failedAt30m = Number(
-      await page
-        .locator('[data-testid^="provider-worst-row-"]')
-        .first()
-        .getAttribute("data-failed"),
+    const topAt30m = page
+      .locator('[data-testid^="provider-worst-row-"]')
+      .first();
+    const failedAt30m = Number(await topAt30m.getAttribute("data-failed"));
+    const totalAt30m = Number(
+      await topAt30m.getAttribute("data-total-requests"),
+    );
+    const failureRateAt30m = Number(
+      await topAt30m.getAttribute("data-failure-rate"),
     );
     expect(failedAt30m).toBeLessThan(failedOnLoad);
+    expect(failureRateAt30m).toBe((failedAt30m / totalAt30m) * 100);
     await expect(page.getByTestId("provider-worst-list")).toBeVisible();
 
     await page
@@ -1100,12 +1112,15 @@ test.describe("Provider Performance dashboard", () => {
     await expect(failure.getByTestId("provider-failure-reasons-pie")).toBeVisible();
 
     await expect(
-      drawer.getByTestId("provider-history-requests"),
-    ).toBeVisible();
+      drawer.getByTestId("provider-performance-history"),
+    ).toHaveCount(0);
+    await expect(drawer.getByText("Performance history")).toHaveCount(0);
+    await expect(drawer.getByText("Requests by interval")).toHaveCount(0);
+    await expect(drawer.getByText("Success rate by interval")).toHaveCount(0);
+    await expect(drawer.getByTestId("provider-history-requests")).toHaveCount(0);
     await expect(
       drawer.getByTestId("provider-history-success-rate"),
-    ).toBeVisible();
-    await expect(drawer.locator("polyline")).toHaveCount(0);
+    ).toHaveCount(0);
     await page.getByRole("button", { name: "Close details" }).click();
     await expect(drawer).toHaveCount(0);
 
@@ -1173,9 +1188,10 @@ test.describe("Provider Performance dashboard", () => {
     await expect(
       page.getByTestId("provider-failure-reasons-pie"),
     ).toHaveCount(0);
-    await expect(page.getByTestId("provider-performance-history")).toContainText(
-      "No requests in this period.",
-    );
+    await expect(
+      page.getByTestId("provider-performance-history"),
+    ).toHaveCount(0);
+    await expect(page.getByText("Performance history")).toHaveCount(0);
   });
 
   test("updates provider detail metrics when the reporting period changes", async ({
