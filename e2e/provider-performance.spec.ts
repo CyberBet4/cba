@@ -491,7 +491,7 @@ test.describe("Provider Performance dashboard", () => {
     ).toBeVisible();
     await expect(
       page.getByTestId("provider-failure-reason-chart"),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(page.locator("polyline")).toHaveCount(0);
     const requestBars = await page
       .locator('[data-testid^="provider-requests-chart-bar-"]')
@@ -543,6 +543,96 @@ test.describe("Provider Performance dashboard", () => {
     for (const providerId of smsFailureProviders) {
       expect(["bleeprs", "icell", "thermolinks-2"]).toContain(providerId);
     }
+  });
+
+  test("opens failure occurrence details from a clickable failure row and reconciles individual occurrences", async ({
+    page,
+  }) => {
+    await openProviderPerformance(page);
+    await expect(page.getByTestId("provider-failure-reason-chart")).toHaveCount(0);
+
+    const row = page.locator(
+      '[data-testid="provider-failure-row"][data-failure-provider="opay"][data-failure-reason="Provider timeout"]',
+    );
+    await expect(row).toBeVisible();
+    const expectedOccurrences = Number(
+      await row.getAttribute("data-failure-occurrences"),
+    );
+    const expectedService = await row.getAttribute("data-failure-service");
+    expect(expectedOccurrences).toBeGreaterThan(0);
+    expect(expectedService).toBeTruthy();
+
+    await row.click();
+    const drawer = page.getByTestId("failure-detail-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("heading", { name: "Failure detail" }),
+    ).toBeVisible();
+    const summary = page.getByTestId("failure-detail-summary");
+    await expect(page.getByTestId("failure-detail-reason")).toHaveText(
+      "Provider timeout",
+    );
+    await expect(page.getByTestId("failure-detail-provider")).toHaveText("OPAY");
+    await expect(
+      page.getByTestId("failure-detail-total-occurrences"),
+    ).toHaveText(String(expectedOccurrences));
+    await expect(page.getByTestId("failure-detail-period")).toHaveText(
+      "Last 24 hours",
+    );
+    await expect(summary).toContainText("Failure reason");
+    await expect(summary).toContainText("Total occurrences");
+
+    const occurrenceRows = drawer.locator(
+      '[data-testid="failure-occurrence-row"]',
+    );
+    await expect(occurrenceRows).toHaveCount(expectedOccurrences);
+    await expect(
+      page.getByTestId("failure-detail-occurrence-count"),
+    ).toHaveText(String(expectedOccurrences));
+    const occurrenceData = await occurrenceRows.evaluateAll((rows) =>
+      rows.map((row) => {
+        const cells = [...row.querySelectorAll("td")].map(
+          (cell) => cell.textContent?.trim() ?? "",
+        );
+        return {
+          dataId: row.getAttribute("data-occurrence-id"),
+          service: cells[0],
+          timestamp: cells[1],
+        };
+      }),
+    );
+    for (const occurrence of occurrenceData) {
+      expect(occurrence.dataId).toBeTruthy();
+      expect(occurrence.service).toBe(expectedService);
+      expect(occurrence.timestamp).toMatch(/\d{2} \w{3} \d{4}, \d{2}:\d{2}/);
+    }
+    expect(new Set(occurrenceData.map((entry) => entry.timestamp)).size).toBe(
+      expectedOccurrences,
+    );
+
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(row).toBeVisible();
+
+    // Row selection uses the current reporting period.
+    await page.getByTestId("provider-period-select").selectOption("30m");
+    const periodRow = page
+      .locator('[data-testid="provider-failure-row"]')
+      .first();
+    const periodOccurrences = Number(
+      await periodRow.getAttribute("data-failure-occurrences"),
+    );
+    await periodRow.click();
+    await expect(page.getByTestId("failure-detail-period")).toHaveText(
+      "Last 30 minutes",
+    );
+    await expect(
+      page.getByTestId("failure-detail-total-occurrences"),
+    ).toHaveText(String(periodOccurrences));
+    await expect(
+      page.locator('[data-testid="failure-occurrence-row"]'),
+    ).toHaveCount(periodOccurrences);
+    await page.getByRole("button", { name: "Close details" }).click();
   });
 
   test("shows provider detail overview, category metrics, service breakdown, failures and history", async ({

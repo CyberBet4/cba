@@ -48,6 +48,7 @@ import {
   PROVIDER_REFRESH_OPTIONS,
 } from "@/features/reporting/config/providers";
 import { createProviderPerformanceSnapshot } from "@/features/reporting/adapters/mock-provider-performance";
+import { FailureDetailDrawer } from "@/features/reporting/components/provider-performance/failure-detail-drawer";
 import { ProviderDetailDrawer } from "@/features/reporting/components/provider-performance/provider-detail-drawer";
 import { ProviderHealthBadge } from "@/features/reporting/components/provider-performance/provider-health-badge";
 import { ReportingDetailSkeleton } from "@/features/reporting/components/shared/detail-skeleton";
@@ -55,7 +56,6 @@ import { ReportsSectionTabs } from "@/features/reporting/components/shared/repor
 import {
   buildProviderPerformanceRows,
   computeProviderFailureAnalysisRows,
-  computeProviderFailureReasons,
   filterProviderRows,
   formatProviderCount,
   formatProviderLastActivity,
@@ -80,7 +80,6 @@ import { cn } from "@/lib/utils";
 const TABLE_PAGE_SIZE = 10;
 const FAILURE_PAGE_SIZE = 8;
 const CHART_PROVIDER_LIMIT = 6;
-const CHART_FAILURE_REASON_LIMIT = 6;
 
 const HEALTH_SORT_ORDER: Record<ProviderHealthStatus, number> = {
   unavailable: 0,
@@ -225,6 +224,9 @@ export function ProviderPerformanceView() {
   const [selectedProviderId, setSelectedProviderId] = useState<string | null>(
     null,
   );
+  const [selectedFailureId, setSelectedFailureId] = useState<string | null>(
+    null,
+  );
   const [page, setPage] = useState(1);
   const [failurePage, setFailurePage] = useState(1);
   const [sort, setSort] = useState<ProviderSortState>({
@@ -256,12 +258,14 @@ export function ProviderPerformanceView() {
     setLastRefreshedAt(now.toISOString());
     setPage(1);
     setFailurePage(1);
+    setSelectedFailureId(null);
   }
 
   function changePeriod(next: ProviderReportingPeriod) {
     setPeriod(next);
     setPage(1);
     setFailurePage(1);
+    setSelectedFailureId(null);
   }
 
   function changeCategory(next: "all" | ProviderServiceCategory) {
@@ -269,6 +273,7 @@ export function ProviderPerformanceView() {
     setPage(1);
     setFailurePage(1);
     setSelectedProviderId(null);
+    setSelectedFailureId(null);
   }
 
   function changeStatus(next: "all" | ProviderHealthStatus) {
@@ -276,6 +281,7 @@ export function ProviderPerformanceView() {
     setPage(1);
     setFailurePage(1);
     setSelectedProviderId(null);
+    setSelectedFailureId(null);
   }
 
   function changeSearch(next: string) {
@@ -283,6 +289,7 @@ export function ProviderPerformanceView() {
     setPage(1);
     setFailurePage(1);
     setSelectedProviderId(null);
+    setSelectedFailureId(null);
   }
 
   function clearFilters() {
@@ -292,6 +299,7 @@ export function ProviderPerformanceView() {
     setPage(1);
     setFailurePage(1);
     setSelectedProviderId(null);
+    setSelectedFailureId(null);
   }
 
   function toggleSort(key: ProviderSortKey) {
@@ -379,12 +387,6 @@ export function ProviderPerformanceView() {
     [filteredRows, periodWindow],
   );
 
-  const failureReasons = useMemo(
-    () =>
-      computeProviderFailureReasons(filteredRows.flatMap((row) => row.logs)),
-    [filteredRows],
-  );
-
   const activeChartRows = useMemo(
     () => filteredRows.filter((row) => row.metrics.totalRequests > 0),
     [filteredRows],
@@ -448,6 +450,10 @@ export function ProviderPerformanceView() {
       ? filteredRows.find(
           (row) => row.provider.id === selectedProviderId,
         ) ?? null
+      : null;
+  const selectedFailure =
+    selectedFailureId !== null
+      ? failureRows.find((row) => row.id === selectedFailureId) ?? null
       : null;
 
   const refreshOption = PROVIDER_REFRESH_OPTIONS.find(
@@ -609,6 +615,7 @@ export function ProviderPerformanceView() {
                           setCustomFrom(event.target.value);
                           setPage(1);
                           setFailurePage(1);
+                          setSelectedFailureId(null);
                         }}
                       />
                     </div>
@@ -623,6 +630,7 @@ export function ProviderPerformanceView() {
                           setCustomTo(event.target.value);
                           setPage(1);
                           setFailurePage(1);
+                          setSelectedFailureId(null);
                         }}
                       />
                     </div>
@@ -1212,48 +1220,8 @@ export function ProviderPerformanceView() {
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid gap-4 xl:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
-                <div>
-                  <p className="mb-2 text-[10px] font-medium text-foreground">
-                    Failures by reason
-                  </p>
-                  <InteractiveBarChart
-                    groups={failureReasons
-                      .slice(0, CHART_FAILURE_REASON_LIMIT)
-                      .map((item) => ({
-                        key: item.reason
-                          .toLowerCase()
-                          .replaceAll(/[^a-z0-9]+/g, "-"),
-                        label: item.reason,
-                        values: [
-                          {
-                            seriesId: "occurrences",
-                            value: item.count,
-                            tooltipLines: [
-                              `${item.sharePct.toFixed(1)}% of failures`,
-                            ],
-                          },
-                        ],
-                      }))}
-                    series={[
-                      {
-                        id: "occurrences",
-                        label: "Occurrences",
-                        color: "var(--destructive)",
-                      },
-                    ]}
-                    formatValue={(value) =>
-                      `${value.toLocaleString("en-GB")} occurrences`
-                    }
-                    ariaLabel="Failures by reason"
-                    height={220}
-                    testId="provider-failure-reason-chart"
-                    emptyMessage="No failures in this period."
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <div className="overflow-x-auto rounded-md border border-border">
+              <div className="min-w-0">
+                <div className="overflow-x-auto rounded-md border border-border">
                     <Table
                       className="min-w-[720px]"
                       data-testid="provider-failure-table"
@@ -1288,6 +1256,23 @@ export function ProviderPerformanceView() {
                               key={failure.id}
                               data-testid="provider-failure-row"
                               data-failure-provider={failure.providerId}
+                              data-failure-reason={failure.reason}
+                              data-failure-service={failure.service}
+                              data-failure-occurrences={failure.occurrences}
+                              tabIndex={0}
+                              role="link"
+                              aria-label={`View occurrence details for ${failure.reason} from ${failure.providerName}`}
+                              onClick={() => setSelectedFailureId(failure.id)}
+                              onKeyDown={(event) => {
+                                if (
+                                  event.key === "Enter" ||
+                                  event.key === " "
+                                ) {
+                                  event.preventDefault();
+                                  setSelectedFailureId(failure.id);
+                                }
+                              }}
+                              className="cursor-pointer focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none"
                             >
                               <TableCell className="text-[11px] font-medium">
                                 {failure.reason}
@@ -1357,9 +1342,15 @@ export function ProviderPerformanceView() {
                     </div>
                   </div>
                 </div>
-              </div>
             </CardContent>
           </Card>
+
+          {selectedFailure ? (
+            <FailureDetailDrawer
+              failure={selectedFailure}
+              onClose={() => setSelectedFailureId(null)}
+            />
+          ) : null}
 
           {selectedRow && periodWindow?.valid ? (
             <ProviderDetailDrawer

@@ -139,9 +139,11 @@ Columns: Provider, Service Category, Status, Total Requests, Successful, Failed,
 
 ### Failure analysis
 
-- Bar chart of failures by reason.
-- Paginated table with Failure reason, Provider, Service, Occurrences, % of failures and Reporting period.
-- Failure reasons are illustrative mock categories, not production error codes.
+- Full-width paginated table with Failure reason, Provider, Service, Occurrences, % of failures and Reporting period. No chart is rendered in this section.
+- Every failure row is clickable and opens the **Failure detail** side drawer for that exact failure group.
+- The drawer summary shows Failure reason, Provider, Total occurrences and Reporting period; the Individual occurrences table lists each occurrence's Service involved and its own Timestamp. Occurrence count reconciles with the selected row and an empty state is handled.
+- Failure reasons and occurrence timestamps are deterministic illustrative mock records, not production error codes or transactions.
+- Existing failure table pagination and reporting-period behaviour are preserved.
 
 ## 6. Provider detail drawer
 
@@ -171,6 +173,7 @@ Changing the reporting period updates the drawer metrics.
 - `src/features/reporting/lib/provider-performance.ts` — metric aggregation, health classification, filtering, summary reconciliation, service breakdown, failure analysis, performance history and formatting helpers.
 - `src/features/reporting/components/provider-performance/provider-performance-view.tsx` — dashboard controls, KPIs, charts, tables and failure analysis.
 - `src/features/reporting/components/provider-performance/provider-detail-drawer.tsx` — provider detail drawer.
+- `src/features/reporting/components/provider-performance/failure-detail-drawer.tsx` — failure occurrence detail drawer.
 - `src/features/reporting/components/provider-performance/provider-health-badge.tsx` — shared health badge.
 
 ## 8. Future production integration
@@ -203,4 +206,5 @@ If the production log source does not expose a field, the dependent metric shoul
 - Independent reporting period and refresh frequency, custom range validation, refresh timestamps and refresh data regeneration.
 - Bar/pie-only charts and category-scoped failure analysis.
 - Provider detail overview, category-specific metrics, multi-service breakdowns, failure analysis and performance history.
+- Failure row selection opening the Failure detail drawer with reconciled occurrence count, individual service/timestamp rows and empty-safe rendering.
 - Metric updates on reporting-period changes and responsive behaviour at narrow viewports.

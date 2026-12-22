@@ -66,6 +66,12 @@ export interface ProviderFailureReasonItem {
   sharePct: number;
 }
 
+export interface ProviderFailureOccurrence {
+  id: string;
+  service: string;
+  requestedAt: string;
+}
+
 export interface ProviderFailureAnalysisRow {
   id: string;
   reason: string;
@@ -75,6 +81,7 @@ export interface ProviderFailureAnalysisRow {
   occurrences: number;
   sharePct: number;
   periodLabel: string;
+  occurrenceRecords: ProviderFailureOccurrence[];
 }
 
 export interface ProviderHistoryBucket {
@@ -314,6 +321,7 @@ export function computeProviderFailureAnalysisRows(
       providerName: string;
       service: string;
       occurrences: number;
+      occurrenceRecords: ProviderFailureOccurrence[];
     }
   >();
   let totalFailures = 0;
@@ -324,9 +332,15 @@ export function computeProviderFailureAnalysisRows(
       totalFailures += 1;
       const reason = log.failureReason ?? "Unspecified failure";
       const key = `${row.provider.id}__${log.service}__${reason}`;
+      const occurrence = {
+        id: log.id,
+        service: log.service,
+        requestedAt: log.requestedAt,
+      };
       const existing = counts.get(key);
       if (existing) {
         existing.occurrences += 1;
+        existing.occurrenceRecords.push(occurrence);
       } else {
         counts.set(key, {
           reason,
@@ -334,6 +348,7 @@ export function computeProviderFailureAnalysisRows(
           providerName: row.provider.name,
           service: log.service,
           occurrences: 1,
+          occurrenceRecords: [occurrence],
         });
       }
     }
@@ -343,6 +358,11 @@ export function computeProviderFailureAnalysisRows(
     .map(([key, entry]) => ({
       id: key,
       ...entry,
+      occurrenceRecords: [...entry.occurrenceRecords].sort(
+        (left, right) =>
+          new Date(right.requestedAt).getTime() -
+          new Date(left.requestedAt).getTime(),
+      ),
       sharePct: totalFailures > 0 ? (entry.occurrences / totalFailures) * 100 : 0,
       periodLabel,
     }))
