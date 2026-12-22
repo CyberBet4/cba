@@ -150,6 +150,9 @@ export const PROVIDER_REFRESH_OPTIONS: Array<{
 }> = [
   { id: "30m", label: "Every 30 minutes", minutes: 30 },
   { id: "1h", label: "Every 1 hour", minutes: 60 },
+  { id: "2h", label: "Every 2 hours", minutes: 120 },
+  { id: "4h", label: "Every 4 hours", minutes: 240 },
+  { id: "1d", label: "Every 1 day", minutes: 1440 },
 ];
 
 export const PROVIDER_FAILURE_REASON_COLORS = [

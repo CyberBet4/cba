@@ -2,6 +2,8 @@ import {
   PROVIDER_HEALTH_THRESHOLDS,
   PROVIDER_PERIOD_OPTIONS,
 } from "@/features/reporting/config/providers";
+import { parseDateInput } from "@/features/reporting/lib/format";
+import { formatPeriodLabel } from "@/features/reporting/lib/period";
 import type {
   ProviderConfig,
   ProviderHealthStatus,
@@ -33,7 +35,6 @@ export interface ProviderPerformanceRow {
 export interface ProviderPerformanceFilters {
   category: "all" | ProviderServiceCategory;
   status: "all" | ProviderHealthStatus;
-  search: string;
 }
 
 export interface ProviderHealthCounts {
@@ -213,12 +214,10 @@ export function filterProviderRows(
   rows: ProviderPerformanceRow[],
   filters: ProviderPerformanceFilters,
 ) {
-  const query = filters.search.trim().toLowerCase();
   return rows.filter((row) => {
     if (filters.category !== "all" && row.provider.category !== filters.category)
       return false;
     if (filters.status !== "all" && row.health !== filters.status) return false;
-    if (query && !row.provider.name.toLowerCase().includes(query)) return false;
     return true;
   });
 }
@@ -377,19 +376,36 @@ export function getProviderPeriodWindow({
   customTo: string;
 }): ProviderPeriodWindow {
   if (period === "custom") {
-    const fromMs = new Date(customFrom).getTime();
-    const toMs = new Date(customTo).getTime();
-    const valid =
-      Number.isFinite(fromMs) &&
-      Number.isFinite(toMs) &&
-      fromMs <= toMs &&
-      Boolean(customFrom) &&
-      Boolean(customTo);
+    const start = parseDateInput(customFrom);
+    const end = parseDateInput(customTo);
+    const valid = Boolean(
+      start &&
+        end &&
+        customFrom &&
+        customTo &&
+        start.getTime() <= end.getTime(),
+    );
+    if (!valid || !start || !end) {
+      return {
+        fromMs: 0,
+        toMs: 0,
+        label: "Custom range",
+        valid: false,
+      };
+    }
     return {
-      fromMs: valid ? fromMs : 0,
-      toMs: valid ? toMs : 0,
-      label: "Custom range",
-      valid,
+      fromMs: start.getTime(),
+      toMs: new Date(
+        end.getFullYear(),
+        end.getMonth(),
+        end.getDate(),
+        23,
+        59,
+        59,
+        999,
+      ).getTime(),
+      label: formatPeriodLabel(customFrom, customTo),
+      valid: true,
     };
   }
   const option = PROVIDER_PERIOD_OPTIONS.find((entry) => entry.id === period);
@@ -401,13 +417,6 @@ export function getProviderPeriodWindow({
     label: option?.label ?? "Last 24 hours",
     valid: Number.isFinite(fromMs) && Number.isFinite(toMs),
   };
-}
-
-export function toDateTimeLocalValue(date: Date) {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate(),
-  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 export function formatProviderPercent(value: number | null) {

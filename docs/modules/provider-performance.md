@@ -8,13 +8,14 @@
 
 - Reports sidebar group includes **Provider Performance**; shared Reports tabs include the same route and active state.
 - Header controls are independent and all update the dashboard consistently:
-  - Reporting period: Last 30 minutes, Last 1 hour, Last 6 hours, Last 24 hours, Custom range (`From` / `To` date-time inputs).
+  - Reporting period: Last 30 minutes, Last 1 hour, Last 6 hours, Last 24 hours, Custom range.
   - Service category filter.
   - Provider status filter.
-  - Provider search by name.
-  - Refresh frequency: Every 30 minutes / Every 1 hour.
+  - Refresh frequency: Every 30 minutes (default), Every 1 hour, Every 2 hours, Every 4 hours, Every 1 day.
   - Refresh action plus last refreshed and next scheduled refresh timestamps.
-- Changing refresh frequency changes the next scheduled refresh only; it does not alter the selected reporting period.
+- There is no Provider Search field. The remaining filters share the available horizontal width across responsive columns.
+- Selecting Custom range opens the same two-calendar range picker used on the Overview dashboard, displaying start and end calendars side by side with range highlighting, month navigation, Apply and Cancel actions, and ordered ranges that prevent an end date before the start date. Applying a range displays it in the reporting period field and all period-scoped widgets. Custom dates are interpreted as inclusive whole days.
+- Changing refresh frequency changes the next simulated scheduled refresh timestamp only; it preserves the last refreshed timestamp and does not alter the selected reporting period. No real background refresh runs.
 
 ## 2. Provider inventory and classifications
 
@@ -105,13 +106,16 @@ Classification order:
 
 ### Summary KPIs
 
+Four equal-width KPI cards:
+
 - Active Providers (providers with requests in scope)
 - Overall Success Rate (derived from successful / total requests)
 - Total Requests
 - Failed Requests
-- Provider Health counts: Healthy, Degraded, Unavailable, No Data
 
-All KPIs are derived from the filtered request logs and provider health rows. They reconcile with the provider table and update with search, category, status and period filters.
+The Provider Health summary KPI card was removed. Provider health distribution remains in the Provider Health Overview section below.
+
+All KPIs are derived from the filtered request logs and provider health rows. They reconcile with the provider table and update with category, status and period filters.
 
 ### Provider health overview
 
@@ -137,7 +141,7 @@ Single-series charts only (no line charts, no stacked charts):
 
 Columns: Provider, Service Category, Status, Total Requests, Successful, Failed, Success Rate, Avg. Response Time, Last Activity and Action.
 
-- Search, category, status and reporting period filters apply.
+- Category, status and reporting period filters apply.
 - Sortable columns with default attention-first ordering.
 - Paginated, entire row clickable and **View details** action shows.
 - No Data rows display dashes instead of misleading zeros/percentages.
@@ -186,6 +190,7 @@ Changing the reporting period updates the drawer metrics. Performance History an
 - `src/features/reporting/adapters/mock-provider-performance.ts` — deterministic mock request logs and profile generation.
 - `src/features/reporting/lib/provider-performance.ts` — metric aggregation, health classification, filtering, summary reconciliation, service breakdown, failure analysis and formatting helpers.
 - `src/features/reporting/components/provider-performance/provider-performance-view.tsx` — dashboard controls, KPIs, charts, tables and failure analysis.
+- `src/features/overview/components/dashboard-date-range-picker.tsx` — shared two-calendar range picker reused by Overview and Provider Performance custom periods.
 - `src/features/reporting/components/provider-performance/provider-detail-drawer.tsx` — provider detail drawer.
 - `src/features/reporting/components/provider-performance/failure-detail-drawer.tsx` — failure occurrence detail drawer.
 - `src/features/reporting/components/provider-performance/provider-health-badge.tsx` — shared health badge.
@@ -213,11 +218,11 @@ If the production log source does not expose a field, the dependent metric shoul
 `e2e/provider-performance.spec.ts` covers:
 
 - Reports navigation and active tab.
-- All 31 configurations, exact initial classifications and preserved duplicate configurations.
+- All 31 configurations, exact initial classifications, preserved duplicate configurations and absence of Provider Search.
 - Health states including No Data vs Unavailable.
-- KPI reconciliation with table rows and consistent filtering across summary, charts, health breakdown, table and failure analysis.
-- Sorting, pagination, row/detail actions and search.
-- Independent reporting period and refresh frequency, custom range validation, refresh timestamps and refresh data regeneration.
+- Four KPI cards without the Provider Health summary card, equal horizontal layout, reconciliation with table rows and consistent filtering across summary, charts, health breakdown, table and failure analysis.
+- Sorting, pagination and row/detail actions.
+- Independent reporting period and refresh frequency with all five options (including every 2 hours, 4 hours and 1 day), custom two-calendar range picker reuse, side-by-side calendars, month navigation, range highlighting, ordered invalid-range prevention, Apply/Cancel and applied-range display, plus refresh timestamps and data regeneration.
 - Bar/pie-only charts and category-scoped failure analysis.
 - Provider detail overview, category-specific metrics, multi-service breakdowns and failure analysis, without Performance History or interval charts.
 - Worst Performing Providers failure-rate ranking, red failure styling, absence of health badges/success rates, clickable rows and synchronized period selection.

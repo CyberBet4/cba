@@ -73,22 +73,37 @@ export function DashboardDateRangePicker({
   dateTo,
   onApply,
   disabled = false,
+  open,
+  onOpenChange,
+  testIdPrefix = "dashboard",
+  align = "end",
 }: {
   dateFrom: string;
   dateTo: string;
   onApply: (range: { dateFrom: string; dateTo: string }) => void;
   disabled?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  testIdPrefix?: string;
+  align?: "start" | "center" | "end";
 }) {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isOpen = open ?? uncontrolledOpen;
   const [draftFrom, setDraftFrom] = useState(dateFrom);
   const [draftTo, setDraftTo] = useState(dateTo);
   const [month, setMonth] = useState(() =>
     startOfMonth(parseDateInput(dateFrom) ?? new Date()),
   );
 
-  function handleOpenChange(next: boolean) {
-    setOpen(next);
-    if (next) {
+  function setOpen(next: boolean) {
+    if (open === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  }
+
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
       setDraftFrom(dateFrom);
       setDraftTo(dateTo);
       setMonth(startOfMonth(parseDateInput(dateFrom) ?? new Date()));
@@ -97,6 +112,8 @@ export function DashboardDateRangePicker({
 
   const start = parseDateInput(draftFrom);
   const end = parseDateInput(draftTo);
+  const invalidRange =
+    Boolean(start && end) && start!.getTime() > end!.getTime();
 
   const calendars = useMemo(
     () => [
@@ -134,7 +151,7 @@ export function DashboardDateRangePicker({
   }
 
   function apply() {
-    if (!draftFrom || !draftTo) return;
+    if (!draftFrom || !draftTo || invalidRange) return;
     onApply({ dateFrom: draftFrom, dateTo: draftTo });
     setOpen(false);
   }
@@ -148,16 +165,22 @@ export function DashboardDateRangePicker({
   }
 
   const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const baseTestId =
+    testIdPrefix === "dashboard" ? "dashboard-date-range" : testIdPrefix;
+  const calendarTestIdPrefix =
+    testIdPrefix === "dashboard"
+      ? "dashboard-calendar"
+      : `${testIdPrefix}-calendar`;
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
+    <Popover open={isOpen} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
           variant="outline"
           size="sm"
           disabled={disabled}
-          data-testid="dashboard-date-range-button"
+          data-testid={`${baseTestId}-button`}
           aria-label={`Reporting period ${formatPeriodLabel(dateFrom, dateTo)}`}
         >
           <CalendarRange className="size-3.5" aria-hidden="true" />
@@ -171,9 +194,9 @@ export function DashboardDateRangePicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        align="end"
+        align={align}
         className="max-h-[calc(100vh-2rem)] w-[min(42rem,calc(100vw-2rem))] overflow-y-auto p-0"
-        data-testid="dashboard-date-range-popover"
+        data-testid={`${baseTestId}-popover`}
       >
         <div className="border-b border-border px-4 py-3">
           <p className="text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
@@ -275,9 +298,13 @@ export function DashboardDateRangePicker({
                           key={`${calendarKey}-${day.key}`}
                           type="button"
                           onClick={() => selectDay(day.date)}
-                          data-testid={`dashboard-calendar-${calendarKey}-day-${day.key}`}
+                          data-testid={`${calendarTestIdPrefix}-${calendarKey}-day-${day.key}`}
                           data-date={day.key}
+                          data-range-start={selectedStart ? "true" : undefined}
+                          data-range-end={selectedEnd ? "true" : undefined}
+                          data-in-range={inRange ? "true" : "false"}
                           aria-label={day.key}
+                          aria-pressed={selectedStart || selectedEnd}
                           className={cn(
                             "flex size-7 items-center justify-center rounded-md text-[10px] tabular-nums transition-colors",
                             !day.inMonth && "text-muted-foreground/40",
@@ -307,6 +334,7 @@ export function DashboardDateRangePicker({
             variant="secondary"
             size="sm"
             onClick={() => setOpen(false)}
+            data-testid={`${baseTestId}-cancel`}
           >
             Cancel
           </Button>
@@ -314,7 +342,8 @@ export function DashboardDateRangePicker({
             type="button"
             size="sm"
             onClick={apply}
-            disabled={!draftFrom || !draftTo}
+            disabled={!draftFrom || !draftTo || invalidRange}
+            data-testid={`${baseTestId}-apply`}
           >
             Apply period
           </Button>

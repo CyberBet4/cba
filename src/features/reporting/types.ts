@@ -201,7 +201,7 @@ export type ProviderReportingPeriod =
   | "24h"
   | "custom";
 
-export type ProviderRefreshFrequency = "30m" | "1h";
+export type ProviderRefreshFrequency = "30m" | "1h" | "2h" | "4h" | "1d";
 
 export interface ProviderConfig {
   id: string;

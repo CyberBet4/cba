@@ -8,10 +8,8 @@ import {
   ArrowUp,
   ArrowUpDown,
   CheckCircle2,
-  HeartPulse,
   ListChecks,
   RefreshCw,
-  Search,
   XCircle,
 } from "lucide-react";
 
@@ -24,7 +22,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import {
@@ -54,6 +51,9 @@ import { RateValue } from "@/features/reporting/components/provider-performance/
 import { ProviderHealthBadge } from "@/features/reporting/components/provider-performance/provider-health-badge";
 import { ReportingDetailSkeleton } from "@/features/reporting/components/shared/detail-skeleton";
 import { ReportsSectionTabs } from "@/features/reporting/components/shared/reports-section-tabs";
+import { DashboardDateRangePicker } from "@/features/overview/components/dashboard-date-range-picker";
+import { toDateInputValue } from "@/features/reporting/lib/format";
+import { formatPeriodLabel } from "@/features/reporting/lib/period";
 import {
   evaluateProviderRate,
   rateTooltipTone,
@@ -69,7 +69,6 @@ import {
   formatProviderResponseTime,
   getProviderPeriodWindow,
   summarizeProviderRows,
-  toDateTimeLocalValue,
   type ProviderPerformanceRow,
   type ProviderPeriodWindow,
 } from "@/features/reporting/lib/provider-performance";
@@ -228,16 +227,28 @@ function ProviderChartCard({
   );
 }
 
+function providerPeriodOptionLabel(
+  option: (typeof PROVIDER_PERIOD_OPTIONS)[number],
+  customRangeLabel: string | null,
+) {
+  if (option.id === "custom" && customRangeLabel) {
+    return `${option.label} (${customRangeLabel})`;
+  }
+  return option.label;
+}
+
 function WidgetPeriodSelect({
   title,
   testId,
   value,
   onChange,
+  customRangeLabel,
 }: {
   title: string;
   testId: string;
   value: ProviderReportingPeriod;
   onChange: (value: ProviderReportingPeriod) => void;
+  customRangeLabel: string | null;
 }) {
   return (
     <Select
@@ -251,7 +262,7 @@ function WidgetPeriodSelect({
     >
       {PROVIDER_PERIOD_OPTIONS.map((option) => (
         <option key={option.id} value={option.id}>
-          {option.label}
+          {providerPeriodOptionLabel(option, customRangeLabel)}
         </option>
       ))}
     </Select>
@@ -272,9 +283,9 @@ export function ProviderPerformanceView() {
   const [statusFilter, setStatusFilter] = useState<
     "all" | ProviderHealthStatus
   >("all");
-  const [search, setSearch] = useState("");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
+  const [customPickerOpen, setCustomPickerOpen] = useState(false);
   const [selectedProviderId, setSelectedProviderId] = useState<string | null>(
     null,
   );
@@ -300,10 +311,13 @@ export function ProviderPerformanceView() {
       const next = createProviderPerformanceSnapshot(now.getTime());
       setSnapshot(next);
       setLastRefreshedAt(now.toISOString());
-      setCustomFrom(
-        toDateTimeLocalValue(new Date(now.getTime() - 6 * 60 * 60 * 1000)),
+      const customStart = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() - 6,
       );
-      setCustomTo(toDateTimeLocalValue(now));
+      setCustomFrom(toDateInputValue(customStart));
+      setCustomTo(toDateInputValue(now));
     });
     return () => {
       active = false;
@@ -321,6 +335,15 @@ export function ProviderPerformanceView() {
 
   function changePeriod(next: ProviderReportingPeriod) {
     setPeriod(next);
+    setCustomPickerOpen(next === "custom");
+    setPage(1);
+    setFailurePage(1);
+    setSelectedFailureId(null);
+  }
+
+  function applyCustomRange(next: { dateFrom: string; dateTo: string }) {
+    setCustomFrom(next.dateFrom);
+    setCustomTo(next.dateTo);
     setPage(1);
     setFailurePage(1);
     setSelectedFailureId(null);
@@ -342,18 +365,9 @@ export function ProviderPerformanceView() {
     setSelectedFailureId(null);
   }
 
-  function changeSearch(next: string) {
-    setSearch(next);
-    setPage(1);
-    setFailurePage(1);
-    setSelectedProviderId(null);
-    setSelectedFailureId(null);
-  }
-
   function clearFilters() {
     setCategory("all");
     setStatusFilter("all");
-    setSearch("");
     setPage(1);
     setFailurePage(1);
     setSelectedProviderId(null);
@@ -407,9 +421,8 @@ export function ProviderPerformanceView() {
       filterProviderRows(rowsInPeriod, {
         category,
         status: statusFilter,
-        search,
       }),
-    [rowsInPeriod, category, statusFilter, search],
+    [rowsInPeriod, category, statusFilter],
   );
 
   const summary = useMemo(
@@ -560,12 +573,9 @@ export function ProviderPerformanceView() {
       : null;
 
   const hasActiveFilters =
-    category !== "all" || statusFilter !== "all" || search.trim() !== "";
-
-  const customError =
-    period === "custom" && periodWindow && !periodWindow.valid
-      ? "From must be before To."
-      : null;
+    category !== "all" || statusFilter !== "all";
+  const customRangeLabel =
+    customFrom && customTo ? formatPeriodLabel(customFrom, customTo) : null;
 
   return (
     <div className="space-y-5" data-testid="provider-performance">
@@ -595,7 +605,7 @@ export function ProviderPerformanceView() {
         <>
           <Card data-testid="provider-controls">
             <CardContent className="space-y-3 p-3.5 sm:p-4">
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="provider-period">Reporting period</Label>
                   <Select
@@ -608,10 +618,21 @@ export function ProviderPerformanceView() {
                   >
                     {PROVIDER_PERIOD_OPTIONS.map((option) => (
                       <option key={option.id} value={option.id}>
-                        {option.label}
+                        {providerPeriodOptionLabel(option, customRangeLabel)}
                       </option>
                     ))}
                   </Select>
+                  {period === "custom" ? (
+                    <DashboardDateRangePicker
+                      dateFrom={customFrom}
+                      dateTo={customTo}
+                      onApply={applyCustomRange}
+                      open={customPickerOpen}
+                      onOpenChange={setCustomPickerOpen}
+                      testIdPrefix="provider-custom-date-range"
+                      align="start"
+                    />
+                  ) : null}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="provider-category">Service category</Label>
@@ -674,70 +695,7 @@ export function ProviderPerformanceView() {
                     ))}
                   </Select>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="provider-search">Provider search</Label>
-                  <div className="relative">
-                    <Search
-                      className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <Input
-                      id="provider-search"
-                      data-testid="provider-search"
-                      value={search}
-                      onChange={(event) => changeSearch(event.target.value)}
-                      placeholder="Provider name"
-                      className="pl-8"
-                    />
-                  </div>
-                </div>
               </div>
-
-              {period === "custom" ? (
-                <div className="space-y-2">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="provider-custom-from">From</Label>
-                      <Input
-                        id="provider-custom-from"
-                        data-testid="provider-custom-from"
-                        type="datetime-local"
-                        value={customFrom}
-                        onChange={(event) => {
-                          setCustomFrom(event.target.value);
-                          setPage(1);
-                          setFailurePage(1);
-                          setSelectedFailureId(null);
-                        }}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="provider-custom-to">To</Label>
-                      <Input
-                        id="provider-custom-to"
-                        data-testid="provider-custom-to"
-                        type="datetime-local"
-                        value={customTo}
-                        onChange={(event) => {
-                          setCustomTo(event.target.value);
-                          setPage(1);
-                          setFailurePage(1);
-                          setSelectedFailureId(null);
-                        }}
-                      />
-                    </div>
-                  </div>
-                  {customError ? (
-                    <p
-                      className="text-[10px] font-medium text-destructive"
-                      role="alert"
-                      data-testid="provider-custom-error"
-                    >
-                      {customError}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
 
               <div
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3 text-[10px] text-muted-foreground"
@@ -770,7 +728,7 @@ export function ProviderPerformanceView() {
           </Card>
 
           <div
-            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
             data-testid="provider-summary"
           >
             <ProviderKpiCard
@@ -826,42 +784,6 @@ export function ProviderPerformanceView() {
               testId="provider-kpi-failed-requests"
               dataValue={summary.failed}
             />
-            <Card data-testid="provider-kpi-health">
-              <CardContent className="p-3.5">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-[9px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
-                    Provider Health
-                  </p>
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
-                    <HeartPulse className="size-3.5" aria-hidden="true" />
-                  </span>
-                </div>
-                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
-                  {PROVIDER_HEALTH_ORDER.map((status) => (
-                    <div
-                      key={status}
-                      className="flex items-center justify-between gap-2 text-[10px]"
-                      data-testid={`provider-health-count-${status}`}
-                      data-value={summary.health[status]}
-                    >
-                      <dt className="flex items-center gap-1.5 text-muted-foreground">
-                        <span
-                          className="size-1.5 rounded-full"
-                          style={{
-                            backgroundColor: PROVIDER_HEALTH_COLORS[status],
-                          }}
-                          aria-hidden="true"
-                        />
-                        {PROVIDER_HEALTH_LABELS[status]}
-                      </dt>
-                      <dd className="font-semibold tabular-nums text-foreground">
-                        {summary.health[status].toLocaleString("en-GB")}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </CardContent>
-            </Card>
           </div>
 
           <Card data-testid="provider-health-overview">
@@ -875,6 +797,7 @@ export function ProviderPerformanceView() {
                   testId="provider-health-period-select"
                   value={period}
                   onChange={changePeriod}
+                  customRangeLabel={customRangeLabel}
                 />
               </div>
             </CardHeader>
@@ -1119,6 +1042,7 @@ export function ProviderPerformanceView() {
                       testId="provider-worst-period-select"
                       value={period}
                       onChange={changePeriod}
+                      customRangeLabel={customRangeLabel}
                     />
                   </div>
                 </CardHeader>
@@ -1230,6 +1154,7 @@ export function ProviderPerformanceView() {
                       testId="provider-top-period-select"
                       value={period}
                       onChange={changePeriod}
+                      customRangeLabel={customRangeLabel}
                     />
                   </div>
                 </CardHeader>
@@ -1256,6 +1181,7 @@ export function ProviderPerformanceView() {
                               }
                               data-testid={`provider-top-row-${row.provider.id}`}
                               data-provider-id={row.provider.id}
+                              data-provider-name={row.provider.name}
                               data-success-rate={
                                 row.metrics.successRatePct === null
                                   ? ""

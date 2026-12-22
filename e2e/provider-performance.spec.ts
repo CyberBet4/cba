@@ -54,13 +54,30 @@ async function readNumber(
 }
 
 async function healthCounts(page: Page) {
-  const counts = {
-    healthy: await readNumber(page, "provider-health-count-healthy"),
-    degraded: await readNumber(page, "provider-health-count-degraded"),
-    unavailable: await readNumber(page, "provider-health-count-unavailable"),
-    noData: await readNumber(page, "provider-health-count-no-data"),
-  };
+  const statuses = await page
+    .locator(
+      '[data-testid="provider-health-breakdown"] tbody tr[data-testid^="provider-health-row-"]',
+    )
+    .evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-health-status") ?? ""),
+    );
+  const counts = { healthy: 0, degraded: 0, unavailable: 0, noData: 0 };
+  for (const status of statuses) {
+    if (status === "healthy") counts.healthy += 1;
+    if (status === "degraded") counts.degraded += 1;
+    if (status === "unavailable") counts.unavailable += 1;
+    if (status === "no-data") counts.noData += 1;
+  }
   return counts;
+}
+
+function localDateKey(offsetDays = 0) {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 test.describe("Provider Performance dashboard", () => {
@@ -103,51 +120,35 @@ test.describe("Provider Performance dashboard", () => {
         counts.noData,
     ).toBe(31);
 
-    // Duplicate provider configurations remain separate, with independent categories.
-    const search = page.getByTestId("provider-search");
-    const rows = page.locator('[data-testid^="provider-row-"]');
-    await search.fill("INTERSWITCH");
-    await expect(rows).toHaveCount(2);
-    await expect(page.getByTestId("provider-table-count")).toHaveText(
-      "2 providers",
-    );
-    await expect(page.getByTestId("provider-row-interswitch-1")).toContainText(
-      "INTERSWITCH — 1",
-    );
-    await expect(page.getByTestId("provider-row-interswitch-2")).toContainText(
-      "INTERSWITCH — 2",
-    );
-    await expect(page.getByTestId("provider-row-interswitch-1")).toContainText(
-      "Unclassified",
-    );
-    await expect(page.getByTestId("provider-row-interswitch-2")).toContainText(
-      "Unclassified",
-    );
+    // Provider search is removed; remaining filters use the available width.
+    await expect(page.getByTestId("provider-search")).toHaveCount(0);
+    await expect(page.getByLabel("Provider search")).toHaveCount(0);
+    await expect(page.getByText("Provider search")).toHaveCount(0);
 
-    await search.fill("THERMOLINKS");
-    await expect(rows).toHaveCount(2);
-    await expect(
-      page.getByTestId("provider-row-thermolinks-1"),
-    ).toContainText("THERMOLINKS — 1");
-    await expect(
-      page.getByTestId("provider-row-thermolinks-1"),
-    ).toContainText("Unclassified");
-    await expect(
-      page.getByTestId("provider-row-thermolinks-2"),
-    ).toContainText("THERMOLINKS — 2");
-    await expect(
-      page.getByTestId("provider-row-thermolinks-2"),
-    ).toContainText("SMS");
+    // Duplicate provider configurations remain separate, with independent categories.
+    const rows = page.locator('[data-testid^="provider-row-"]');
+    const inventory = new Map<string, string>();
+    for (let pageIndex = 0; pageIndex < 4; pageIndex += 1) {
+      const pageEntries = await rows.evaluateAll((pageRows) =>
+        pageRows.map((row) => ({
+          name: row.getAttribute("data-provider-name") ?? "",
+          category: row.querySelectorAll("td")[1]?.textContent?.trim() ?? "",
+        })),
+      );
+      for (const entry of pageEntries) inventory.set(entry.name, entry.category);
+      if (await page.getByTestId("provider-next-page").isEnabled()) {
+        await page.getByTestId("provider-next-page").click();
+      }
+    }
+    expect(inventory.size).toBe(31);
+    expect(inventory.get("INTERSWITCH — 1")).toBe("Unclassified");
+    expect(inventory.get("INTERSWITCH — 2")).toBe("Unclassified");
+    expect(inventory.get("THERMOLINKS — 1")).toBe("Unclassified");
+    expect(inventory.get("THERMOLINKS — 2")).toBe("SMS");
 
     // Every supplied provider is represented with its initial classification.
     for (const provider of PROVIDER_INVENTORY) {
-      await search.fill(provider.name);
-      await expect(rows).toHaveCount(1);
-      await expect(rows.first()).toHaveAttribute(
-        "data-provider-name",
-        provider.name,
-      );
-      await expect(rows.first()).toContainText(provider.category);
+      expect(inventory.get(provider.name)).toBe(provider.category);
     }
   });
 
@@ -164,6 +165,30 @@ test.describe("Provider Performance dashboard", () => {
     expect(total24).toBeGreaterThan(0);
     expect(failed24).toBeGreaterThan(0);
     expect(Number(successRate24)).toBeGreaterThan(0);
+    await expect(page.getByTestId("provider-kpi-health")).toHaveCount(0);
+    for (const testId of [
+      "provider-kpi-active",
+      "provider-kpi-success-rate",
+      "provider-kpi-total-requests",
+      "provider-kpi-failed-requests",
+    ]) {
+      await expect(page.getByTestId(testId)).toBeVisible();
+    }
+    const kpiBoxes = await Promise.all(
+      [
+        "provider-kpi-active",
+        "provider-kpi-success-rate",
+        "provider-kpi-total-requests",
+        "provider-kpi-failed-requests",
+      ].map(async (testId) => {
+        const box = await page.getByTestId(testId).boundingBox();
+        return box ?? { x: 0, y: 0, width: 0, height: 0 };
+      }),
+    );
+    expect(new Set(kpiBoxes.map((box) => Math.round(box.y))).size).toBe(1);
+    const kpiWidths = kpiBoxes.map((box) => box.width);
+    expect(Math.max(...kpiWidths) - Math.min(...kpiWidths)).toBeLessThan(2);
+
     const baselineCounts = await healthCounts(page);
     expect(baselineCounts.healthy).toBeGreaterThan(0);
     expect(baselineCounts.degraded).toBeGreaterThan(0);
@@ -212,9 +237,7 @@ test.describe("Provider Performance dashboard", () => {
         "unavailable",
       );
     }
-    await expect(
-      page.getByTestId("provider-health-count-unavailable"),
-    ).toHaveAttribute("data-value", "2");
+    expect((await healthCounts(page)).unavailable).toBe(2);
 
     await statusFilter.selectOption("healthy");
     const healthyTotal = (await healthCounts(page)).healthy;
@@ -227,47 +250,7 @@ test.describe("Provider Performance dashboard", () => {
       "31 providers",
     );
 
-    // Search narrows every KPI, chart, health breakdown and failure row.
-    await page.getByTestId("provider-search").fill("NIBSS-FBN");
-    await expect(page.getByTestId("provider-table-count")).toHaveText(
-      "1 provider",
-    );
-    rows = page.locator('[data-testid^="provider-row-"]');
-    await expect(rows).toHaveCount(1);
-    const row = rows.first();
-    await expect(row).toHaveAttribute("data-provider-name", "NIBSS-FBN");
-    const rowTotal = Number(await row.getAttribute("data-total-requests"));
-    const rowFailed = Number(await row.getAttribute("data-failed"));
-    const rowSuccess = Number(await row.getAttribute("data-success-rate"));
-    await expect(
-      page.getByTestId("provider-kpi-total-requests"),
-    ).toHaveAttribute("data-value", String(rowTotal));
-    await expect(
-      page.getByTestId("provider-kpi-failed-requests"),
-    ).toHaveAttribute("data-value", String(rowFailed));
-    await expect(
-      page.getByTestId("provider-kpi-success-rate"),
-    ).toHaveAttribute("data-value", rowSuccess.toFixed(4));
-    await expect(page.getByTestId("provider-kpi-active")).toHaveAttribute(
-      "data-value",
-      "1",
-    );
-    const filteredCounts = await healthCounts(page);
-    expect(
-      filteredCounts.healthy +
-        filteredCounts.degraded +
-        filteredCounts.unavailable +
-        filteredCounts.noData,
-    ).toBe(1);
-    await expect(
-      page.getByTestId("provider-health-breakdown").locator("tbody tr"),
-    ).toHaveCount(1);
-    await expect(
-      page.getByTestId("provider-health-breakdown"),
-    ).toContainText("NIBSS-FBN");
-
     // Category filter narrows the table, charts, health breakdown and failures.
-    await page.getByTestId("provider-search").fill("");
     await page.getByTestId("provider-category-filter").selectOption(
       "bank-transfer",
     );
@@ -283,6 +266,21 @@ test.describe("Provider Performance dashboard", () => {
       );
       await expect(rows.nth(index)).toContainText("Bank Transfer");
     }
+    const categoryTotals = await rows.evaluateAll((categoryRows) =>
+      categoryRows.reduce(
+        (totals, row) => ({
+          total: totals.total + Number(row.getAttribute("data-total-requests")),
+          failed: totals.failed + Number(row.getAttribute("data-failed")),
+        }),
+        { total: 0, failed: 0 },
+      ),
+    );
+    await expect(
+      page.getByTestId("provider-kpi-total-requests"),
+    ).toHaveAttribute("data-value", String(categoryTotals.total));
+    await expect(
+      page.getByTestId("provider-kpi-failed-requests"),
+    ).toHaveAttribute("data-value", String(categoryTotals.failed));
     const categoryCounts = await healthCounts(page);
     expect(
       categoryCounts.healthy +
@@ -299,20 +297,20 @@ test.describe("Provider Performance dashboard", () => {
     expect(barCount).toBeGreaterThan(0);
     expect(barCount).toBeLessThanOrEqual(6);
 
-    await page.getByTestId("provider-clear-filters").click();
-    await page.getByTestId("provider-search").fill("NIBSS");
-    await expect(page.getByTestId("provider-table-count")).toHaveText(
-      "4 providers",
-    );
-
-    await page.getByTestId("provider-clear-filters").click();
-    await page.getByTestId("provider-search").fill("no-such-provider");
+    // Combined filters can produce an empty state, and clearing restores all rows.
+    await page.getByTestId("provider-status-filter").selectOption("unavailable");
     await expect(page.getByTestId("provider-table-count")).toHaveText(
       "0 providers",
     );
     await expect(
       page.getByText("No providers match the current filters.").first(),
     ).toBeVisible();
+    await page.getByTestId("provider-clear-filters").first().click();
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      "31 providers",
+    );
+    await expect(page.getByTestId("provider-category-filter")).toHaveValue("all");
+    await expect(page.getByTestId("provider-status-filter")).toHaveValue("all");
   });
 
   test("supports sorting, pagination and row detail actions", async ({
@@ -385,6 +383,14 @@ test.describe("Provider Performance dashboard", () => {
     const frequencySelect = page.getByTestId("provider-refresh-frequency");
     const total24 = await readNumber(page, "provider-kpi-total-requests");
 
+    await expect(frequencySelect).toHaveValue("30m");
+    await expect(frequencySelect.locator("option")).toHaveText([
+      "Every 30 minutes",
+      "Every 1 hour",
+      "Every 2 hours",
+      "Every 4 hours",
+      "Every 1 day",
+    ]);
     await expect(page.getByTestId("provider-last-refreshed")).toHaveAttribute(
       "data-refreshed-at",
       /.+/,
@@ -399,15 +405,28 @@ test.describe("Provider Performance dashboard", () => {
       30 * 60 * 1000,
     );
 
-    await frequencySelect.selectOption("1h");
-    await expect(periodSelect).toHaveValue("24h");
-    const nextAt60 = await page
-      .getByTestId("provider-next-refresh")
-      .getAttribute("data-refresh-at");
-    expect(new Date(nextAt60 ?? "").getTime() - new Date(refreshedAt ?? "").getTime()).toBe(
-      60 * 60 * 1000,
-    );
+    for (const [frequency, minutes] of [
+      ["1h", 60],
+      ["2h", 120],
+      ["4h", 240],
+      ["1d", 1440],
+      ["30m", 30],
+    ] as const) {
+      await frequencySelect.selectOption(frequency);
+      await expect(periodSelect).toHaveValue("24h");
+      await expect(
+        page.getByTestId("provider-last-refreshed"),
+      ).toHaveAttribute("data-refreshed-at", refreshedAt ?? "");
+      const nextAt = await page
+        .getByTestId("provider-next-refresh")
+        .getAttribute("data-refresh-at");
+      expect(
+        new Date(nextAt ?? "").getTime() -
+          new Date(refreshedAt ?? "").getTime(),
+      ).toBe(minutes * 60 * 1000);
+    }
 
+    await frequencySelect.selectOption("1h");
     await periodSelect.selectOption("30m");
     await expect(frequencySelect).toHaveValue("1h");
     const total30 = await readNumber(page, "provider-kpi-total-requests");
@@ -431,30 +450,94 @@ test.describe("Provider Performance dashboard", () => {
     expect(total24Again).toBeGreaterThan(total6h);
     expect(total24Again).toBe(total24);
 
-    // Custom range includes the full generated 24h dataset.
+    // Custom range opens the shared two-calendar picker.
     await periodSelect.selectOption("custom");
-    const customFrom = page.getByTestId("provider-custom-from");
-    const customTo = page.getByTestId("provider-custom-to");
-    await expect(customFrom).toBeVisible();
-    await customFrom.fill("2020-01-01T00:00");
-    await customTo.fill("2030-01-01T00:00");
+    const customPopover = page.getByTestId("provider-custom-date-range-popover");
+    const customTrigger = page.getByTestId("provider-custom-date-range-button");
+    await expect(customPopover).toBeVisible();
+    await expect(customTrigger).toBeVisible();
+    await expect(page.getByTestId("provider-custom-from")).toHaveCount(0);
+    await expect(page.getByTestId("provider-custom-to")).toHaveCount(0);
     await expect(page.getByTestId("provider-custom-error")).toHaveCount(0);
-    expect(await readNumber(page, "provider-kpi-total-requests")).toBe(total24);
-    await expect(page.getByTestId("provider-failure-analysis-section")).toContainText(
-      "Custom range",
+    const dayCells = customPopover.locator(
+      '[data-testid^="provider-custom-date-range-calendar-"][data-date]',
+    );
+    await expect(dayCells).toHaveCount(84);
+    const calendars = customPopover.locator(
+      ".sm\\:grid-cols-2 > div",
+    );
+    await expect(calendars).toHaveCount(2);
+    const leftCalendarBox = await calendars.nth(0).boundingBox();
+    const rightCalendarBox = await calendars.nth(1).boundingBox();
+    expect(leftCalendarBox).not.toBeNull();
+    expect(rightCalendarBox).not.toBeNull();
+    expect((leftCalendarBox?.x ?? 0) < (rightCalendarBox?.x ?? 0)).toBe(true);
+    expect(
+      Math.abs((leftCalendarBox?.y ?? 0) - (rightCalendarBox?.y ?? 0)),
+    ).toBeLessThan(2);
+
+    // Month navigation moves both calendars together.
+    const monthHeaders = customPopover.locator("p.text-center");
+    const firstMonth = await monthHeaders.first().innerText();
+    await customPopover
+      .getByRole("button", { name: "Next month" })
+      .click();
+    await expect(monthHeaders.first()).not.toHaveText(firstMonth);
+    await customPopover
+      .getByRole("button", { name: "Previous month" })
+      .click();
+    await expect(monthHeaders.first()).toHaveText(firstMonth);
+
+    // Selecting a start and end date highlights the edges and dates between.
+    const startKey = localDateKey(-2);
+    const middleKey = localDateKey(-1);
+    const endKey = localDateKey(0);
+    const dayByKey = (key: string) =>
+      customPopover.locator(`[data-date="${key}"]`).first();
+    await dayByKey(startKey).click();
+    await dayByKey(endKey).click();
+    await expect(dayByKey(startKey)).toHaveAttribute("data-range-start", "true");
+    await expect(dayByKey(endKey)).toHaveAttribute("data-range-end", "true");
+    await expect(dayByKey(middleKey)).toHaveAttribute("data-in-range", "true");
+    await expect(dayByKey(middleKey)).not.toHaveAttribute(
+      "data-range-start",
+      "true",
     );
 
-    await customFrom.fill("2030-01-01T00:00");
-    await customTo.fill("2020-01-01T00:00");
-    await expect(page.getByTestId("provider-custom-error")).toHaveText(
-      "From must be before To.",
-    );
+    // Choosing an earlier date keeps the range ordered instead of invalid.
+    await dayByKey(endKey).click();
+    await expect(dayByKey(endKey)).toHaveAttribute("data-range-start", "true");
+    await expect(dayByKey(endKey)).toHaveAttribute("data-range-end", "true");
+    await dayByKey(startKey).click();
+    await expect(dayByKey(startKey)).toHaveAttribute("data-range-start", "true");
+    await expect(dayByKey(endKey)).toHaveAttribute("data-range-end", "true");
+
+    // Cancel closes without applying the draft range.
+    const appliedLabelBeforeCancel = (await customTrigger.innerText()).trim();
+    await customPopover
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+    await expect(customPopover).toBeHidden();
+    await expect(customTrigger).toHaveText(appliedLabelBeforeCancel);
+
+    // Apply commits the selected range and displays it in the reporting period field.
+    await customTrigger.click();
+    await expect(customPopover).toBeVisible();
+    await dayByKey(startKey).click();
+    await dayByKey(endKey).click();
+    await customPopover
+      .getByRole("button", { name: "Apply period", exact: true })
+      .click();
+    await expect(customPopover).toBeHidden();
+    const appliedLabel = (await customTrigger.innerText()).trim();
+    expect(appliedLabel).toContain("–");
     await expect(
-      page.getByTestId("provider-kpi-total-requests"),
-    ).toHaveAttribute("data-value", "0");
-    await expect(page.getByTestId("provider-table-count")).toHaveText(
-      "0 providers",
-    );
+      periodSelect.locator("option:checked"),
+    ).toHaveText(`Custom range (${appliedLabel})`);
+    await expect(
+      page.getByTestId("provider-failure-analysis-section"),
+    ).toContainText(appliedLabel);
+    expect(await readNumber(page, "provider-kpi-total-requests")).toBe(total24);
 
     await periodSelect.selectOption("24h");
     await frequencySelect.selectOption("30m");
@@ -651,12 +734,12 @@ test.describe("Provider Performance dashboard", () => {
     ).toHaveAttribute("data-rate-tone", "good");
 
     // Warning range and inverse failure-rate colouring.
-    await page.getByTestId("provider-search").fill("OPAY");
+    await page.getByTestId("provider-status-filter").selectOption("unavailable");
     const opayRate = page.getByTestId("provider-table-success-rate-opay");
     await expect(opayRate).toHaveAttribute("data-rate-kind", "success");
     await expect(opayRate).toHaveAttribute("data-rate-tone", "warning");
-    await expect(kpiSuccess).toHaveAttribute("data-rate-tone", "warning");
-    await expect(kpiFailure).toHaveAttribute("data-rate-tone", "warning");
+    await expect(kpiSuccess).toHaveAttribute("data-rate-tone", "good");
+    await expect(kpiFailure).toHaveAttribute("data-rate-tone", "good");
     await expect(page.getByTestId("provider-top-rate-opay")).toHaveAttribute(
       "data-rate-tone",
       "warning",
@@ -690,7 +773,6 @@ test.describe("Provider Performance dashboard", () => {
     await page.getByRole("button", { name: "Close details" }).click();
 
     // Critical range at 30 minutes: recent failures have 0% success / 100% failure.
-    await page.getByTestId("provider-search").fill("THERMOLINKS — 2");
     await page.getByTestId("provider-period-select").selectOption("30m");
     const criticalRate = page.getByTestId(
       "provider-table-success-rate-thermolinks-2",
@@ -710,7 +792,8 @@ test.describe("Provider Performance dashboard", () => {
 
     // Category failure rate uses inverse logic and success rate uses success logic.
     await page.getByTestId("provider-period-select").selectOption("24h");
-    await page.getByTestId("provider-search").fill("PAYAZA");
+    await page.getByTestId("provider-status-filter").selectOption("all");
+    await page.getByTestId("provider-category-filter").selectOption("card-collection");
     await page.getByTestId("provider-row-payaza").click();
     await expect(page.getByTestId("provider-category-rate")).toHaveAttribute(
       "data-rate-kind",
@@ -863,12 +946,15 @@ test.describe("Provider Performance dashboard", () => {
 
     // Top Performing Providers rows are clickable and open details.
     await page.getByTestId("provider-period-select").selectOption("24h");
-    await page.getByTestId("provider-search").fill("OPAY");
-    await page.getByTestId("provider-top-row-opay").click();
+    const topClickName = await topRows
+      .first()
+      .getAttribute("data-provider-name");
+    expect(topClickName).toBeTruthy();
+    await topRows.first().click();
     await expect(page.getByTestId("provider-detail-drawer")).toBeVisible();
     await expect(
       page.getByTestId("provider-detail-drawer").getByRole("heading", {
-        name: "OPAY",
+        name: topClickName ?? "",
       }),
     ).toBeVisible();
   });
@@ -985,11 +1071,7 @@ test.describe("Provider Performance dashboard", () => {
         ]),
       ),
     );
-    const countsBefore = await Promise.all(
-      ["healthy", "degraded", "unavailable", "no-data"].map((status) =>
-        readNumber(page, `provider-health-count-${status}`),
-      ),
-    );
+    const countsBefore = await healthCounts(page);
 
     await page.getByTestId("provider-health-period-select").selectOption("30m");
     await expect(page.getByTestId("provider-health-period-select")).toHaveValue(
@@ -1010,11 +1092,7 @@ test.describe("Provider Performance dashboard", () => {
         ]),
       ),
     );
-    const countsAfter = await Promise.all(
-      ["healthy", "degraded", "unavailable", "no-data"].map((status) =>
-        readNumber(page, `provider-health-count-${status}`),
-      ),
-    );
+    const countsAfter = await healthCounts(page);
     expect(ratesAfterPeriod).not.toEqual(ratesBeforePeriod);
     expect(countsAfter).not.toEqual(countsBefore);
     await expect(
@@ -1040,14 +1118,12 @@ test.describe("Provider Performance dashboard", () => {
     await page.getByRole("button", { name: "Close details" }).click();
   });
 
-  test("shows provider detail overview, category metrics, service breakdown, failures and history", async ({
+  test("shows provider detail overview, category metrics, service breakdown and failures without history", async ({
     page,
   }) => {
     await openProviderPerformance(page);
-    const search = page.getByTestId("provider-search");
 
-    await search.fill("MONNIFY");
-    await page.getByTestId("provider-row-monnify").click();
+    await page.getByTestId("provider-health-row-monnify").click();
     const drawer = page.getByTestId("provider-detail-drawer");
     await expect(drawer).toBeVisible();
     await expect(
@@ -1125,8 +1201,7 @@ test.describe("Provider Performance dashboard", () => {
     await expect(drawer).toHaveCount(0);
 
     // Known multi-service providers retain their individual service breakdowns.
-    await search.fill("HYDROGEN");
-    await page.getByTestId("provider-row-hydrogen").click();
+    await page.getByTestId("provider-health-row-hydrogen").click();
     await expect(page.getByTestId("provider-detail-drawer")).toContainText(
       "Settlement Balance",
     );
@@ -1135,8 +1210,7 @@ test.describe("Provider Performance dashboard", () => {
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await search.fill("MOCKIDENTITY");
-    await page.getByTestId("provider-row-mockidentity").click();
+    await page.getByTestId("provider-health-row-mockidentity").click();
     await expect(
       page.getByTestId("provider-detail-drawer"),
     ).toContainText("Identity Verification");
@@ -1152,8 +1226,7 @@ test.describe("Provider Performance dashboard", () => {
     await page.keyboard.press("Escape");
 
     // Unclassified providers do not show fabricated category metrics.
-    await search.fill("BUYPOWER");
-    await page.getByTestId("provider-row-buypower").click();
+    await page.getByTestId("provider-health-row-buypower").click();
     await expect(page.getByTestId("provider-category-metrics")).toHaveCount(0);
     await expect(
       page.getByTestId("provider-service-row-all-services"),
@@ -1161,8 +1234,7 @@ test.describe("Provider Performance dashboard", () => {
     await page.keyboard.press("Escape");
 
     // No Data providers show unavailable values rather than misleading zeros.
-    await search.fill("PREMBLY");
-    await page.getByTestId("provider-row-prembly").click();
+    await page.getByTestId("provider-health-row-prembly").click();
     await expect(page.getByTestId("provider-detail-health")).toContainText(
       "No Data",
     );
@@ -1198,8 +1270,7 @@ test.describe("Provider Performance dashboard", () => {
     page,
   }) => {
     await openProviderPerformance(page);
-    await page.getByTestId("provider-search").fill("NIBSS-FBN");
-    await page.getByTestId("provider-row-nibss-fbn").click();
+    await page.getByTestId("provider-health-row-nibss-fbn").click();
     const drawer = page.getByTestId("provider-detail-drawer");
     await expect(drawer).toBeVisible();
     const total24Text = await drawer
@@ -1207,7 +1278,7 @@ test.describe("Provider Performance dashboard", () => {
       .innerText();
     await page.keyboard.press("Escape");
     await page.getByTestId("provider-period-select").selectOption("30m");
-    await page.getByTestId("provider-row-nibss-fbn").click();
+    await page.getByTestId("provider-health-row-nibss-fbn").click();
     await expect(drawer).toBeVisible();
     await expect(drawer).toContainText("Last 30 minutes");
     const total30Text = await drawer
@@ -1232,6 +1303,18 @@ test.describe("Provider Performance dashboard", () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await openProviderPerformance(page);
+    await page.getByTestId("provider-period-select").selectOption("custom");
+    const customPopover = page.getByTestId("provider-custom-date-range-popover");
+    await expect(customPopover).toBeVisible();
+    const pickerOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    expect(pickerOverflow).toBe(false);
+    await page.keyboard.press("Escape");
+    await expect(customPopover).toBeHidden();
+    await page.getByTestId("provider-period-select").selectOption("24h");
     await page
       .locator('[data-testid^="provider-row-"]')
       .first()
