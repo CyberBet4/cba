@@ -1,0 +1,752 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { openWorkspace } from "./helpers";
+
+const PROVIDER_INVENTORY: Array<{ name: string; category: string }> = [
+  { name: "BUYPOWER", category: "Unclassified" },
+  { name: "INTERSWITCH — 1", category: "Unclassified" },
+  { name: "MONNIFY", category: "Disbursements" },
+  { name: "NIBSS-FBN", category: "Bank Transfer" },
+  { name: "NINEPSB", category: "Bank Transfer" },
+  { name: "NIBSSEASYPAY", category: "Unclassified" },
+  { name: "OPAY", category: "Unclassified" },
+  { name: "REMITA", category: "Bank Transfer" },
+  { name: "THERMOLINKS — 1", category: "Unclassified" },
+  { name: "VTPASS", category: "Unclassified" },
+  { name: "ZENITH", category: "Bank Transfer" },
+  { name: "BLEEPRS", category: "SMS" },
+  { name: "DOJAH", category: "Unclassified" },
+  { name: "FIRSTCENTRAL", category: "Unclassified" },
+  { name: "HUGGINGFACE", category: "OCR / Document Processing" },
+  { name: "HYDROGEN", category: "Bank Transfer" },
+  { name: "ICELL", category: "SMS" },
+  { name: "INTERSWITCH — 2", category: "Unclassified" },
+  { name: "IRECHARGE", category: "VAS" },
+  { name: "MKEL", category: "Unclassified" },
+  { name: "MOCKIDENTITY", category: "Identity Verification" },
+  { name: "NIBSS_UBA", category: "Bank Transfer" },
+  { name: "NIBSSNPS", category: "Bank Transfer" },
+  { name: "NIP-FCMB", category: "Bank Transfer" },
+  { name: "PADDLEOCR", category: "OCR / Document Processing" },
+  { name: "PAYAZA", category: "Card Collection" },
+  { name: "PREMBLY", category: "Unclassified" },
+  { name: "THERMOLINKS — 2", category: "SMS" },
+  { name: "TRANSFERBRIDGE", category: "Bank Transfer" },
+  { name: "VFD", category: "Bank Transfer" },
+  { name: "YOUVERIFY", category: "Facial Verification" },
+];
+
+async function openProviderPerformance(page: Page) {
+  await openWorkspace(page, "/reports/provider-performance");
+  await expect(page.getByTestId("provider-performance")).toBeVisible({
+    timeout: 10000,
+  });
+  await expect(page.getByTestId("provider-summary")).toBeVisible();
+}
+
+async function readNumber(
+  page: Page,
+  testId: string,
+  attribute = "data-value",
+) {
+  const value = await page.getByTestId(testId).getAttribute(attribute);
+  return Number(value ?? "0");
+}
+
+async function healthCounts(page: Page) {
+  const counts = {
+    healthy: await readNumber(page, "provider-health-count-healthy"),
+    degraded: await readNumber(page, "provider-health-count-degraded"),
+    unavailable: await readNumber(page, "provider-health-count-unavailable"),
+    noData: await readNumber(page, "provider-health-count-no-data"),
+  };
+  return counts;
+}
+
+test.describe("Provider Performance dashboard", () => {
+  test("appears under Reports and represents all 31 provider configurations", async ({
+    page,
+  }) => {
+    await openWorkspace(page, "/reports");
+    const primaryNav = page.getByRole("navigation", { name: "Primary" });
+    const reportsButton = primaryNav.getByRole("button", { name: "Reports" });
+    if ((await reportsButton.getAttribute("aria-expanded")) !== "true") {
+      await reportsButton.click();
+    }
+    const providerLink = primaryNav.getByRole("link", {
+      name: "Provider Performance",
+    });
+    await expect(providerLink).toBeVisible();
+    await providerLink.click();
+    await expect(page).toHaveURL(/\/reports\/provider-performance$/);
+    await expect(
+      page.getByRole("heading", { name: "Provider Performance", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId("provider-summary")).toBeVisible();
+    await expect(
+      page.getByTestId("reports-tab-provider-performance"),
+    ).toHaveAttribute("data-active", "true");
+    await expect(providerLink).toHaveAttribute("aria-current", "page");
+    await expect(primaryNav.getByRole("link", { name: "Platform Overview" })).toBeVisible();
+
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      "31 providers",
+    );
+    await expect(
+      page.getByTestId("provider-health-breakdown").locator("tbody tr"),
+    ).toHaveCount(31);
+    const counts = await healthCounts(page);
+    expect(
+      counts.healthy +
+        counts.degraded +
+        counts.unavailable +
+        counts.noData,
+    ).toBe(31);
+
+    // Duplicate provider configurations remain separate, with independent categories.
+    const search = page.getByTestId("provider-search");
+    const rows = page.locator('[data-testid^="provider-row-"]');
+    await search.fill("INTERSWITCH");
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      "2 providers",
+    );
+    await expect(page.getByTestId("provider-row-interswitch-1")).toContainText(
+      "INTERSWITCH — 1",
+    );
+    await expect(page.getByTestId("provider-row-interswitch-2")).toContainText(
+      "INTERSWITCH — 2",
+    );
+    await expect(page.getByTestId("provider-row-interswitch-1")).toContainText(
+      "Unclassified",
+    );
+    await expect(page.getByTestId("provider-row-interswitch-2")).toContainText(
+      "Unclassified",
+    );
+
+    await search.fill("THERMOLINKS");
+    await expect(rows).toHaveCount(2);
+    await expect(
+      page.getByTestId("provider-row-thermolinks-1"),
+    ).toContainText("THERMOLINKS — 1");
+    await expect(
+      page.getByTestId("provider-row-thermolinks-1"),
+    ).toContainText("Unclassified");
+    await expect(
+      page.getByTestId("provider-row-thermolinks-2"),
+    ).toContainText("THERMOLINKS — 2");
+    await expect(
+      page.getByTestId("provider-row-thermolinks-2"),
+    ).toContainText("SMS");
+
+    // Every supplied provider is represented with its initial classification.
+    for (const provider of PROVIDER_INVENTORY) {
+      await search.fill(provider.name);
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first()).toHaveAttribute(
+        "data-provider-name",
+        provider.name,
+      );
+      await expect(rows.first()).toContainText(provider.category);
+    }
+  });
+
+  test("reconciles KPI cards with the provider table and updates the whole dashboard with filters", async ({
+    page,
+  }) => {
+    await openProviderPerformance(page);
+
+    const total24 = await readNumber(page, "provider-kpi-total-requests");
+    const failed24 = await readNumber(page, "provider-kpi-failed-requests");
+    const successRate24 = await page
+      .getByTestId("provider-kpi-success-rate")
+      .getAttribute("data-value");
+    expect(total24).toBeGreaterThan(0);
+    expect(failed24).toBeGreaterThan(0);
+    expect(Number(successRate24)).toBeGreaterThan(0);
+    const baselineCounts = await healthCounts(page);
+    expect(baselineCounts.healthy).toBeGreaterThan(0);
+    expect(baselineCounts.degraded).toBeGreaterThan(0);
+    expect(baselineCounts.unavailable).toBe(2);
+    expect(baselineCounts.noData).toBe(5);
+
+    // No Data and Unavailable remain distinct.
+    const statusFilter = page.getByTestId("provider-status-filter");
+    await statusFilter.selectOption("no-data");
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      "5 providers",
+    );
+    let rows = page.locator('[data-testid^="provider-row-"]');
+    await expect(rows).toHaveCount(5);
+    for (let index = 0; index < 5; index += 1) {
+      await expect(rows.nth(index)).toHaveAttribute(
+        "data-health-status",
+        "no-data",
+      );
+    }
+    await expect(page.getByTestId("provider-kpi-active")).toHaveAttribute(
+      "data-value",
+      "0",
+    );
+    await expect(
+      page.getByTestId("provider-kpi-total-requests"),
+    ).toHaveAttribute("data-value", "0");
+    await expect(
+      page.getByTestId("provider-kpi-success-rate"),
+    ).toContainText("—");
+    await expect(rows.first()).toContainText("—");
+
+    await statusFilter.selectOption("unavailable");
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      "2 providers",
+    );
+    rows = page.locator('[data-testid^="provider-row-"]');
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId("provider-row-opay")).toBeVisible();
+    await expect(
+      page.getByTestId("provider-row-thermolinks-2"),
+    ).toBeVisible();
+    for (let index = 0; index < 2; index += 1) {
+      await expect(rows.nth(index)).toHaveAttribute(
+        "data-health-status",
+        "unavailable",
+      );
+    }
+    await expect(
+      page.getByTestId("provider-health-count-unavailable"),
+    ).toHaveAttribute("data-value", "2");
+
+    await statusFilter.selectOption("healthy");
+    const healthyTotal = (await healthCounts(page)).healthy;
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      `${healthyTotal} providers`,
+    );
+
+    await page.getByTestId("provider-clear-filters").click();
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      "31 providers",
+    );
+
+    // Search narrows every KPI, chart, health breakdown and failure row.
+    await page.getByTestId("provider-search").fill("NIBSS-FBN");
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      "1 provider",
+    );
+    rows = page.locator('[data-testid^="provider-row-"]');
+    await expect(rows).toHaveCount(1);
+    const row = rows.first();
+    await expect(row).toHaveAttribute("data-provider-name", "NIBSS-FBN");
+    const rowTotal = Number(await row.getAttribute("data-total-requests"));
+    const rowFailed = Number(await row.getAttribute("data-failed"));
+    const rowSuccess = Number(await row.getAttribute("data-success-rate"));
+    await expect(
+      page.getByTestId("provider-kpi-total-requests"),
+    ).toHaveAttribute("data-value", String(rowTotal));
+    await expect(
+      page.getByTestId("provider-kpi-failed-requests"),
+    ).toHaveAttribute("data-value", String(rowFailed));
+    await expect(
+      page.getByTestId("provider-kpi-success-rate"),
+    ).toHaveAttribute("data-value", rowSuccess.toFixed(4));
+    await expect(page.getByTestId("provider-kpi-active")).toHaveAttribute(
+      "data-value",
+      "1",
+    );
+    const filteredCounts = await healthCounts(page);
+    expect(
+      filteredCounts.healthy +
+        filteredCounts.degraded +
+        filteredCounts.unavailable +
+        filteredCounts.noData,
+    ).toBe(1);
+    await expect(
+      page.getByTestId("provider-health-breakdown").locator("tbody tr"),
+    ).toHaveCount(1);
+    await expect(
+      page.getByTestId("provider-health-breakdown"),
+    ).toContainText("NIBSS-FBN");
+
+    // Category filter narrows the table, charts, health breakdown and failures.
+    await page.getByTestId("provider-search").fill("");
+    await page.getByTestId("provider-category-filter").selectOption(
+      "bank-transfer",
+    );
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      "10 providers",
+    );
+    rows = page.locator('[data-testid^="provider-row-"]');
+    await expect(rows).toHaveCount(10);
+    for (let index = 0; index < 10; index += 1) {
+      await expect(rows.nth(index)).toHaveAttribute(
+        "data-category",
+        "bank-transfer",
+      );
+      await expect(rows.nth(index)).toContainText("Bank Transfer");
+    }
+    const categoryCounts = await healthCounts(page);
+    expect(
+      categoryCounts.healthy +
+        categoryCounts.degraded +
+        categoryCounts.unavailable +
+        categoryCounts.noData,
+    ).toBe(10);
+    await expect(
+      page.getByTestId("provider-health-breakdown").locator("tbody tr"),
+    ).toHaveCount(10);
+    const barCount = await page
+      .locator('[data-testid^="provider-requests-chart-bar-"]')
+      .count();
+    expect(barCount).toBeGreaterThan(0);
+    expect(barCount).toBeLessThanOrEqual(6);
+
+    await page.getByTestId("provider-clear-filters").click();
+    await page.getByTestId("provider-search").fill("NIBSS");
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      "4 providers",
+    );
+
+    await page.getByTestId("provider-clear-filters").click();
+    await page.getByTestId("provider-search").fill("no-such-provider");
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      "0 providers",
+    );
+    await expect(
+      page.getByText("No providers match the current filters.").first(),
+    ).toBeVisible();
+  });
+
+  test("supports sorting, pagination and row detail actions", async ({
+    page,
+  }) => {
+    await openProviderPerformance(page);
+
+    // Default sort prioritises unavailable providers.
+    const rows = page.locator('[data-testid^="provider-row-"]');
+    await expect(rows.first()).toHaveAttribute(
+      "data-health-status",
+      "unavailable",
+    );
+    await expect(page.getByTestId("provider-page-label")).toHaveText(
+      "Page 1 of 4",
+    );
+
+    await page.getByTestId("provider-sort-provider").click();
+    await expect(rows.first()).toHaveAttribute("data-provider-name", "BLEEPRS");
+    await expect(
+      page.getByTestId("provider-sort-provider").locator(".."),
+    ).toHaveAttribute("aria-sort", "ascending");
+    await page.getByTestId("provider-sort-provider").click();
+    await expect(rows.first()).toHaveAttribute(
+      "data-provider-name",
+      "ZENITH",
+    );
+
+    await page.getByTestId("provider-sort-totalRequests").click();
+    await expect(rows.first()).toHaveAttribute("data-provider-name", "THERMOLINKS — 2");
+    await expect(rows.first()).toHaveAttribute("data-total-requests", "220");
+    await page.getByTestId("provider-sort-totalRequests").click();
+    await expect(rows.first()).toHaveAttribute("data-total-requests", "0");
+
+    await page.getByTestId("provider-sort-provider").click();
+    await expect(rows.first()).toHaveAttribute("data-provider-name", "BLEEPRS");
+    const firstPageName = await rows.first().getAttribute("data-provider-name");
+    await page.getByTestId("provider-next-page").click();
+    await expect(page.getByTestId("provider-page-label")).toHaveText(
+      "Page 2 of 4",
+    );
+    await expect(rows.first()).not.toHaveAttribute(
+      "data-provider-name",
+      firstPageName ?? "",
+    );
+    await page.getByTestId("provider-prev-page").click();
+    await expect(page.getByTestId("provider-page-label")).toHaveText(
+      "Page 1 of 4",
+    );
+
+    await page.getByTestId("provider-row-buypower").click();
+    const drawer = page.getByTestId("provider-detail-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole("heading", { name: "BUYPOWER" })).toBeVisible();
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+
+    await page.getByTestId("view-provider-buypower").click();
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+  });
+
+  test("keeps reporting period and refresh frequency independent and updates timestamps", async ({
+    page,
+  }) => {
+    await openProviderPerformance(page);
+
+    const periodSelect = page.getByTestId("provider-period-select");
+    const frequencySelect = page.getByTestId("provider-refresh-frequency");
+    const total24 = await readNumber(page, "provider-kpi-total-requests");
+
+    await expect(page.getByTestId("provider-last-refreshed")).toHaveAttribute(
+      "data-refreshed-at",
+      /.+/,
+    );
+    const refreshedAt = await page
+      .getByTestId("provider-last-refreshed")
+      .getAttribute("data-refreshed-at");
+    const nextAt30 = await page
+      .getByTestId("provider-next-refresh")
+      .getAttribute("data-refresh-at");
+    expect(new Date(nextAt30 ?? "").getTime() - new Date(refreshedAt ?? "").getTime()).toBe(
+      30 * 60 * 1000,
+    );
+
+    await frequencySelect.selectOption("1h");
+    await expect(periodSelect).toHaveValue("24h");
+    const nextAt60 = await page
+      .getByTestId("provider-next-refresh")
+      .getAttribute("data-refresh-at");
+    expect(new Date(nextAt60 ?? "").getTime() - new Date(refreshedAt ?? "").getTime()).toBe(
+      60 * 60 * 1000,
+    );
+
+    await periodSelect.selectOption("30m");
+    await expect(frequencySelect).toHaveValue("1h");
+    const total30 = await readNumber(page, "provider-kpi-total-requests");
+    expect(total30).toBeGreaterThan(0);
+    expect(total30).toBeLessThan(total24);
+    await expect(
+      page.getByTestId("provider-performance-analysis-heading").locator(".."),
+    ).toContainText("Last 30 minutes");
+    await expect(page.getByTestId("provider-failure-analysis-section")).toContainText(
+      "Last 30 minutes",
+    );
+
+    await periodSelect.selectOption("1h");
+    const total1h = await readNumber(page, "provider-kpi-total-requests");
+    expect(total1h).toBeGreaterThan(total30);
+    await periodSelect.selectOption("6h");
+    const total6h = await readNumber(page, "provider-kpi-total-requests");
+    expect(total6h).toBeGreaterThan(total1h);
+    await periodSelect.selectOption("24h");
+    const total24Again = await readNumber(page, "provider-kpi-total-requests");
+    expect(total24Again).toBeGreaterThan(total6h);
+    expect(total24Again).toBe(total24);
+
+    // Custom range includes the full generated 24h dataset.
+    await periodSelect.selectOption("custom");
+    const customFrom = page.getByTestId("provider-custom-from");
+    const customTo = page.getByTestId("provider-custom-to");
+    await expect(customFrom).toBeVisible();
+    await customFrom.fill("2020-01-01T00:00");
+    await customTo.fill("2030-01-01T00:00");
+    await expect(page.getByTestId("provider-custom-error")).toHaveCount(0);
+    expect(await readNumber(page, "provider-kpi-total-requests")).toBe(total24);
+    await expect(page.getByTestId("provider-failure-analysis-section")).toContainText(
+      "Custom range",
+    );
+
+    await customFrom.fill("2030-01-01T00:00");
+    await customTo.fill("2020-01-01T00:00");
+    await expect(page.getByTestId("provider-custom-error")).toHaveText(
+      "From must be before To.",
+    );
+    await expect(
+      page.getByTestId("provider-kpi-total-requests"),
+    ).toHaveAttribute("data-value", "0");
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      "0 providers",
+    );
+
+    await periodSelect.selectOption("24h");
+    await frequencySelect.selectOption("30m");
+    const beforeRefresh = await page
+      .getByTestId("provider-last-refreshed")
+      .getAttribute("data-refreshed-at");
+    await page.waitForTimeout(30);
+    await page.getByTestId("provider-refresh-button").click();
+    const afterRefresh = await page
+      .getByTestId("provider-last-refreshed")
+      .getAttribute("data-refreshed-at");
+    expect(afterRefresh).not.toBe(beforeRefresh);
+    await expect(page.getByTestId("provider-summary")).toBeVisible();
+    expect(await readNumber(page, "provider-kpi-total-requests")).toBe(total24);
+    const nextAfterRefresh = await page
+      .getByTestId("provider-next-refresh")
+      .getAttribute("data-refresh-at");
+    expect(
+      new Date(nextAfterRefresh ?? "").getTime() -
+        new Date(afterRefresh ?? "").getTime(),
+    ).toBe(30 * 60 * 1000);
+  });
+
+  test("uses bar and pie charts only and filters performance and failure analysis consistently", async ({
+    page,
+  }) => {
+    await openProviderPerformance(page);
+
+    await expect(page.getByTestId("provider-health-pie")).toBeVisible();
+    await expect(page.getByTestId("provider-requests-chart")).toBeVisible();
+    await expect(page.getByTestId("provider-failed-chart")).toBeVisible();
+    await expect(
+      page.getByTestId("provider-success-rate-chart"),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId("provider-failure-reason-chart"),
+    ).toBeVisible();
+    await expect(page.locator("polyline")).toHaveCount(0);
+    const requestBars = await page
+      .locator('[data-testid^="provider-requests-chart-bar-"]')
+      .count();
+    expect(requestBars).toBeGreaterThan(0);
+    expect(requestBars).toBeLessThanOrEqual(6);
+
+    const failureTable = page.getByTestId("provider-failure-table");
+    for (const header of [
+      "Failure reason",
+      "Provider",
+      "Service",
+      "Occurrences",
+      "% of failures",
+      "Reporting period",
+    ]) {
+      await expect(
+        failureTable.getByRole("columnheader", { name: header }),
+      ).toBeVisible();
+    }
+    const failureRows = page.locator('[data-testid="provider-failure-row"]');
+    await expect(failureRows.first()).toContainText("Last 24 hours");
+    await expect(page.getByTestId("provider-failure-next")).toBeEnabled();
+    await page.getByTestId("provider-failure-next").click();
+    await expect(page.getByTestId("provider-failure-prev")).toBeEnabled();
+
+    // Category filter updates charts, table and failure analysis together.
+    await page.getByTestId("provider-category-filter").selectOption("sms");
+    await expect(page.getByTestId("provider-table-count")).toHaveText(
+      "3 providers",
+    );
+    const smsRows = page.locator('[data-testid^="provider-row-"]');
+    await expect(smsRows).toHaveCount(3);
+    for (let index = 0; index < 3; index += 1) {
+      await expect(smsRows.nth(index)).toHaveAttribute("data-category", "sms");
+    }
+    const smsRequestBars = await page
+      .locator('[data-testid^="provider-requests-chart-bar-"]')
+      .count();
+    expect(smsRequestBars).toBe(3);
+    const smsFailureProviders = await page
+      .locator('[data-testid="provider-failure-row"]')
+      .evaluateAll((elements) =>
+        elements.map((element) =>
+          element.getAttribute("data-failure-provider"),
+        ),
+      );
+    expect(smsFailureProviders.length).toBeGreaterThan(0);
+    for (const providerId of smsFailureProviders) {
+      expect(["bleeprs", "icell", "thermolinks-2"]).toContain(providerId);
+    }
+  });
+
+  test("shows provider detail overview, category metrics, service breakdown, failures and history", async ({
+    page,
+  }) => {
+    await openProviderPerformance(page);
+    const search = page.getByTestId("provider-search");
+
+    await search.fill("MONNIFY");
+    await page.getByTestId("provider-row-monnify").click();
+    const drawer = page.getByTestId("provider-detail-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("heading", { name: "MONNIFY" }),
+    ).toBeVisible();
+    await expect(drawer).toContainText("Disbursements");
+    await expect(drawer.getByTestId("provider-detail-category")).toHaveText(
+      "Disbursements",
+    );
+    await expect(drawer.getByTestId("provider-detail-health")).toContainText(
+      "Degraded",
+    );
+    await expect(
+      drawer.getByTestId("provider-detail-success-rate"),
+    ).not.toHaveText("—");
+    await expect(
+      drawer.getByTestId("provider-detail-total-requests"),
+    ).not.toHaveText("—");
+    await expect(
+      drawer.getByTestId("provider-detail-successful"),
+    ).not.toHaveText("—");
+    await expect(drawer.getByTestId("provider-detail-failed")).not.toHaveText(
+      "—",
+    );
+    await expect(
+      drawer.getByTestId("provider-detail-response-time"),
+    ).toContainText("ms");
+    await expect(
+      drawer.getByTestId("provider-detail-last-activity"),
+    ).not.toHaveText("—");
+
+    const categoryMetrics = drawer.getByTestId("provider-category-metrics");
+    await expect(categoryMetrics).toContainText("Successful disbursements");
+    await expect(categoryMetrics).toContainText("Failed disbursements");
+    await expect(categoryMetrics).toContainText("Pending disbursements");
+    await expect(categoryMetrics).not.toContainText("Messages submitted");
+
+    const services = drawer.getByTestId("provider-service-breakdown");
+    for (const service of ["Name Enquiry", "Single Transfer", "TSQ"]) {
+      await expect(services).toContainText(service);
+    }
+    await expect(
+      services.getByTestId("provider-service-row-name-enquiry"),
+    ).toBeVisible();
+    await expect(
+      services.getByTestId("provider-service-row-single-transfer"),
+    ).toBeVisible();
+    await expect(
+      services.getByTestId("provider-service-row-tsq"),
+    ).toBeVisible();
+
+    const failure = drawer.getByTestId("provider-failure-analysis");
+    await expect(
+      failure.getByTestId("provider-detail-failure-count"),
+    ).not.toHaveText("—");
+    await expect(
+      failure.getByTestId("provider-detail-failure-rate"),
+    ).toContainText("%");
+    await expect(
+      failure.getByTestId("provider-failure-distribution"),
+    ).toBeVisible();
+    await expect(failure.getByTestId("provider-failure-reasons-pie")).toBeVisible();
+
+    await expect(
+      drawer.getByTestId("provider-history-requests"),
+    ).toBeVisible();
+    await expect(
+      drawer.getByTestId("provider-history-success-rate"),
+    ).toBeVisible();
+    await expect(drawer.locator("polyline")).toHaveCount(0);
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+
+    // Known multi-service providers retain their individual service breakdowns.
+    await search.fill("HYDROGEN");
+    await page.getByTestId("provider-row-hydrogen").click();
+    await expect(page.getByTestId("provider-detail-drawer")).toContainText(
+      "Settlement Balance",
+    );
+    await expect(
+      page.getByTestId("provider-service-row-settlement-balance"),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await search.fill("MOCKIDENTITY");
+    await page.getByTestId("provider-row-mockidentity").click();
+    await expect(
+      page.getByTestId("provider-detail-drawer"),
+    ).toContainText("Identity Verification");
+    await expect(
+      page.getByTestId("provider-service-row-bvn-lookup"),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId("provider-service-row-nin-lookup"),
+    ).toBeVisible();
+    await expect(page.getByTestId("provider-category-metrics")).toContainText(
+      "Successful lookups",
+    );
+    await page.keyboard.press("Escape");
+
+    // Unclassified providers do not show fabricated category metrics.
+    await search.fill("BUYPOWER");
+    await page.getByTestId("provider-row-buypower").click();
+    await expect(page.getByTestId("provider-category-metrics")).toHaveCount(0);
+    await expect(
+      page.getByTestId("provider-service-row-all-services"),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // No Data providers show unavailable values rather than misleading zeros.
+    await search.fill("PREMBLY");
+    await page.getByTestId("provider-row-prembly").click();
+    await expect(page.getByTestId("provider-detail-health")).toContainText(
+      "No Data",
+    );
+    await expect(
+      page.getByTestId("provider-detail-success-rate"),
+    ).toHaveText("—");
+    await expect(
+      page.getByTestId("provider-detail-total-requests"),
+    ).toHaveText("—");
+    await expect(
+      page.getByTestId("provider-detail-successful"),
+    ).toHaveText("—");
+    await expect(page.getByTestId("provider-detail-failed")).toHaveText("—");
+    await expect(
+      page.getByTestId("provider-detail-response-time"),
+    ).toHaveText("—");
+    await expect(
+      page.getByTestId("provider-detail-last-activity"),
+    ).toHaveText("—");
+    await expect(page.getByTestId("provider-failure-analysis")).toContainText(
+      "No data in this period.",
+    );
+    await expect(
+      page.getByTestId("provider-failure-reasons-pie"),
+    ).toHaveCount(0);
+    await expect(page.getByTestId("provider-performance-history")).toContainText(
+      "No requests in this period.",
+    );
+  });
+
+  test("updates provider detail metrics when the reporting period changes", async ({
+    page,
+  }) => {
+    await openProviderPerformance(page);
+    await page.getByTestId("provider-search").fill("NIBSS-FBN");
+    await page.getByTestId("provider-row-nibss-fbn").click();
+    const drawer = page.getByTestId("provider-detail-drawer");
+    await expect(drawer).toBeVisible();
+    const total24Text = await drawer
+      .getByTestId("provider-detail-total-requests")
+      .innerText();
+    await page.keyboard.press("Escape");
+    await page.getByTestId("provider-period-select").selectOption("30m");
+    await page.getByTestId("provider-row-nibss-fbn").click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText("Last 30 minutes");
+    const total30Text = await drawer
+      .getByTestId("provider-detail-total-requests")
+      .innerText();
+    expect(total30Text).not.toBe(total24Text);
+  });
+
+  test("stays inside narrow viewports including the provider detail drawer", async ({
+    page,
+  }) => {
+    for (const width of [320, 390, 768, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await openProviderPerformance(page);
+      const hasOverflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      );
+      expect(hasOverflow, `overflow at ${width}px`).toBe(false);
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openProviderPerformance(page);
+    await page
+      .locator('[data-testid^="provider-row-"]')
+      .first()
+      .locator("td")
+      .first()
+      .click();
+    const drawer = page.getByTestId("provider-detail-drawer");
+    await expect(drawer).toBeVisible();
+    const drawerOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    expect(drawerOverflow).toBe(false);
+    await page.keyboard.press("Escape");
+  });
+});

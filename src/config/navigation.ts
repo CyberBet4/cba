@@ -107,6 +107,7 @@ export const navigationSections: NavSection[] = [
         children: [
           { label: "Platform Overview", href: "/reports" },
           { label: "Transaction Reports", href: "/reports/transactions" },
+          { label: "Provider Performance", href: "/reports/provider-performance" },
         ],
       },
     ],
@@ -362,6 +363,15 @@ export const routeMeta: Record<string, RouteMeta> = {
     section: "Insights",
     parent: "Accounts",
     parentHref: "/reports/accounts",
+    icon: BarChart3,
+  },
+  "/reports/provider-performance": {
+    title: "Provider Performance",
+    description:
+      "Provider health, request performance and failure analysis across PayRep services. Illustrative prototype data.",
+    section: "Insights",
+    parent: "Reports",
+    parentHref: "/reports",
     icon: BarChart3,
   },
   "/reports/commissions": {

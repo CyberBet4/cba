@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  Activity,
   BadgeDollarSign,
   BarChart3,
   LayoutDashboard,
@@ -32,6 +33,12 @@ const REPORT_TABS = [
     label: "Mobile App Versions",
     href: "/reports/mobile-app-versions",
     icon: Smartphone,
+  },
+  {
+    id: "provider-performance",
+    label: "Provider Performance",
+    href: "/reports/provider-performance",
+    icon: Activity,
   },
 ] as const;
 

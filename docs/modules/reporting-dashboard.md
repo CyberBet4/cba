@@ -4,7 +4,7 @@
 
 **Dashboard route:** `/reports`
 
-> Reports exposes four top-level tabs directly below the page heading: **Platform Overview** (`/reports`), **Transaction Reports** (`/reports/transactions`), **Commission Report** (`/reports/commissions`) and **Mobile App Versions** (`/reports/mobile-app-versions`). The tab control is shared by all report pages and uses the existing underline-tab styling. Platform Overview is the default Reports landing view and is linked first under Reports in the sidebar.
+> Reports exposes five top-level tabs directly below the page heading: **Platform Overview** (`/reports`), **Transaction Reports** (`/reports/transactions`), **Commission Report** (`/reports/commissions`), **Mobile App Versions** (`/reports/mobile-app-versions`) and **Provider Performance** (`/reports/provider-performance`). The tab control is shared by all report pages and uses the existing underline-tab styling. Platform Overview is the default Reports landing view and is linked first under Reports in the sidebar.
 
 ## 1. Reporting categories
 
@@ -19,6 +19,7 @@
 | Teller Operations | `/reports/teller-operations` |
 | Commission Report | `/reports/commissions` |
 | Mobile App Versions | `/reports/mobile-app-versions` |
+| Provider Performance | `/reports/provider-performance` |
 
 Account categories have detailed activity routes:
 
@@ -41,7 +42,7 @@ Transaction channels have individual reports:
 | USSD | `/reports/transactions/channels/ussd` |
 | Teller | `/reports/transactions/channels/teller` |
 
-The existing four-source Transaction Reports module remains at `/reports/transactions` with its source detail routes unchanged.
+The existing four-source Transaction Reports module remains at `/reports/transactions` with its source detail routes unchanged. Provider Performance is documented separately in `docs/modules/provider-performance.md`.
 
 ## 2. Dashboard
 

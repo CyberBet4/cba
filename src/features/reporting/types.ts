@@ -168,3 +168,66 @@ export interface ReportingSnapshot {
 export interface ReportingAdapter {
   getSnapshot(): Promise<ReportingSnapshot>;
 }
+
+// ---------------------------------------------------------------------------
+// Provider performance reporting
+// ---------------------------------------------------------------------------
+
+export type ProviderServiceCategory =
+  | "bank-transfer"
+  | "disbursements"
+  | "vas"
+  | "card-collection"
+  | "identity-verification"
+  | "facial-verification"
+  | "ocr"
+  | "sms"
+  | "unclassified";
+
+export type ProviderHealthStatus =
+  | "healthy"
+  | "degraded"
+  | "unavailable"
+  | "no-data";
+
+export type ProviderAvailability = "available" | "unavailable" | "unknown";
+
+export type ProviderOutcome = "successful" | "failed" | "pending";
+
+export type ProviderReportingPeriod =
+  | "30m"
+  | "1h"
+  | "6h"
+  | "24h"
+  | "custom";
+
+export type ProviderRefreshFrequency = "30m" | "1h";
+
+export interface ProviderConfig {
+  id: string;
+  name: string;
+  category: ProviderServiceCategory;
+  /** Individual services only where the supplied provider breakdown exists. */
+  services?: string[];
+  /** Mock health-check state, kept separate from transaction performance. */
+  availability: ProviderAvailability;
+}
+
+export interface ProviderRequestLog {
+  id: string;
+  providerId: string;
+  providerName: string;
+  service: string;
+  requestReference: string;
+  requestedAt: string;
+  completedAt?: string;
+  outcome: ProviderOutcome;
+  responseTimeMs?: number;
+  failureReason?: string;
+}
+
+export interface ProviderPerformanceSnapshot {
+  generatedAt: string;
+  providers: ProviderConfig[];
+  logs: ProviderRequestLog[];
+}
