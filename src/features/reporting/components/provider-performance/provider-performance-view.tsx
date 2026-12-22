@@ -50,9 +50,14 @@ import {
 import { createProviderPerformanceSnapshot } from "@/features/reporting/adapters/mock-provider-performance";
 import { FailureDetailDrawer } from "@/features/reporting/components/provider-performance/failure-detail-drawer";
 import { ProviderDetailDrawer } from "@/features/reporting/components/provider-performance/provider-detail-drawer";
+import { RateValue } from "@/features/reporting/components/provider-performance/rate-value";
 import { ProviderHealthBadge } from "@/features/reporting/components/provider-performance/provider-health-badge";
 import { ReportingDetailSkeleton } from "@/features/reporting/components/shared/detail-skeleton";
 import { ReportsSectionTabs } from "@/features/reporting/components/shared/reports-section-tabs";
+import {
+  evaluateProviderRate,
+  rateTooltipTone,
+} from "@/features/reporting/lib/provider-rates";
 import {
   buildProviderPerformanceRows,
   computeProviderFailureAnalysisRows,
@@ -157,10 +162,10 @@ function ProviderKpiCard({
   dataValue,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   icon: typeof Activity;
   testId: string;
-  hint?: string;
+  hint?: ReactNode;
   dataValue?: string | number;
 }) {
   return (
@@ -691,7 +696,14 @@ export function ProviderPerformanceView() {
             />
             <ProviderKpiCard
               label="Overall Success Rate"
-              value={formatProviderPercent(summary.overallSuccessRatePct)}
+              value={
+                <RateValue
+                  value={summary.overallSuccessRatePct}
+                  kind="success"
+                  variant="text"
+                  testId="provider-kpi-success-rate-value"
+                />
+              }
               hint={`${summary.successful.toLocaleString("en-GB")} successful`}
               icon={CheckCircle2}
               testId="provider-kpi-success-rate"
@@ -711,7 +723,18 @@ export function ProviderPerformanceView() {
             <ProviderKpiCard
               label="Failed Requests"
               value={summary.failed.toLocaleString("en-GB")}
-              hint={`${formatProviderPercent(summary.overallFailureRatePct)} failure rate`}
+              hint={
+                <>
+                  <RateValue
+                    value={summary.overallFailureRatePct}
+                    kind="failure"
+                    variant="text"
+                    className="text-[10px]"
+                    testId="provider-kpi-failure-rate-value"
+                  />{" "}
+                  failure rate
+                </>
+              }
               icon={XCircle}
               testId="provider-kpi-failed-requests"
               dataValue={summary.failed}
@@ -840,10 +863,12 @@ export function ProviderPerformanceView() {
                               <TableCell>
                                 <ProviderHealthBadge status={row.health} />
                               </TableCell>
-                              <TableCell className="text-right text-[11px] tabular-nums">
-                                {formatProviderPercent(
-                                  row.metrics.successRatePct,
-                                )}
+                              <TableCell className="text-right">
+                                <RateValue
+                                  value={row.metrics.successRatePct}
+                                  kind="success"
+                                  testId={`provider-health-success-rate-${row.provider.id}`}
+                                />
                               </TableCell>
                             </TableRow>
                           ))
@@ -880,9 +905,19 @@ export function ProviderPerformanceView() {
                         {
                           seriesId: "requests",
                           value: row.metrics.totalRequests,
-                          tooltipLines: [
-                            `${row.metrics.failed.toLocaleString("en-GB")} failed`,
-                            `${formatProviderPercent(row.metrics.successRatePct)} success rate`,
+                          tooltipItems: [
+                            {
+                              text: `${row.metrics.failed.toLocaleString("en-GB")} failed`,
+                            },
+                            {
+                              text: `${formatProviderPercent(row.metrics.successRatePct)} success rate`,
+                              tone: rateTooltipTone(
+                                evaluateProviderRate(
+                                  row.metrics.successRatePct,
+                                  "success",
+                                ).tone,
+                              ),
+                            },
                           ],
                         },
                       ],
@@ -913,8 +948,16 @@ export function ProviderPerformanceView() {
                       {
                         seriesId: "failed",
                         value: row.metrics.failed,
-                        tooltipLines: [
-                          `${formatProviderPercent(row.metrics.failureRatePct)} failure rate`,
+                        tooltipItems: [
+                          {
+                            text: `${formatProviderPercent(row.metrics.failureRatePct)} failure rate`,
+                            tone: rateTooltipTone(
+                              evaluateProviderRate(
+                                row.metrics.failureRatePct,
+                                "failure",
+                              ).tone,
+                            ),
+                          },
                         ],
                       },
                     ],
@@ -944,9 +987,17 @@ export function ProviderPerformanceView() {
                       {
                         seriesId: "successRate",
                         value: row.metrics.successRatePct ?? 0,
-                        tooltipLines: [
-                          `${row.metrics.totalRequests.toLocaleString("en-GB")} total requests`,
-                          `${row.metrics.failed.toLocaleString("en-GB")} failed`,
+                        color: evaluateProviderRate(
+                          row.metrics.successRatePct,
+                          "success",
+                        ).color,
+                        tooltipItems: [
+                          {
+                            text: `${row.metrics.totalRequests.toLocaleString("en-GB")} total requests`,
+                          },
+                          {
+                            text: `${row.metrics.failed.toLocaleString("en-GB")} failed`,
+                          },
                         ],
                       },
                     ],
@@ -1107,30 +1158,40 @@ export function ProviderPerformanceView() {
                             <TableCell>
                               <ProviderHealthBadge status={row.health} />
                             </TableCell>
-                            {[
-                              formatProviderCount(
+                            <TableCell
+                              className="text-right text-[11px] tabular-nums"
+                              data-testid={`provider-table-total-${row.provider.id}`}
+                            >
+                              {formatProviderCount(
                                 row.metrics.totalRequests,
                                 !hasData,
-                              ),
-                              formatProviderCount(
+                              )}
+                            </TableCell>
+                            <TableCell
+                              className="text-right text-[11px] tabular-nums"
+                              data-testid={`provider-table-successful-${row.provider.id}`}
+                            >
+                              {formatProviderCount(
                                 row.metrics.successful,
                                 !hasData,
-                              ),
-                              formatProviderCount(
+                              )}
+                            </TableCell>
+                            <TableCell
+                              className="text-right text-[11px] tabular-nums"
+                              data-testid={`provider-table-failed-${row.provider.id}`}
+                            >
+                              {formatProviderCount(
                                 row.metrics.failed,
                                 !hasData,
-                              ),
-                              formatProviderPercent(
-                                row.metrics.successRatePct,
-                              ),
-                            ].map((value, index) => (
-                              <TableCell
-                                key={index}
-                                className="text-right text-[11px] tabular-nums"
-                              >
-                                {value}
-                              </TableCell>
-                            ))}
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <RateValue
+                                value={row.metrics.successRatePct}
+                                kind="success"
+                                testId={`provider-table-success-rate-${row.provider.id}`}
+                              />
+                            </TableCell>
                             <TableCell className="text-right text-[11px] tabular-nums">
                               {formatProviderResponseTime(
                                 row.metrics.avgResponseTimeMs,

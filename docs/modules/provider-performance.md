@@ -145,6 +145,16 @@ Columns: Provider, Service Category, Status, Total Requests, Successful, Failed,
 - Failure reasons and occurrence timestamps are deterministic illustrative mock records, not production error codes or transactions.
 - Existing failure table pagination and reporting-period behaviour are preserved.
 
+### Rate indicators
+
+Shared threshold logic lives in `src/features/reporting/lib/provider-rates.ts` and the reusable `RateValue` component:
+
+- **Success rate:** green at ≥80% (Good), yellow at 50–79% (Warning), red below 50% (Critical).
+- **Failure rate (inverse):** green below 20% (Good), yellow at 20–49% (Warning), red at ≥50% (Critical).
+- Applied consistently to KPI values, health breakdown, provider table, provider detail overview/category metrics/failure analysis, service breakdowns, rate bar charts and tooltips.
+- Percentages remain visible in every state. Response time, availability and count metrics are not coloured by rate thresholds.
+- Uses existing semantic success/warning/destructive tokens for light and dark theme contrast.
+
 ## 6. Provider detail drawer
 
 Opened from a table row or **View details**. Reuses the shared right-side drawer.

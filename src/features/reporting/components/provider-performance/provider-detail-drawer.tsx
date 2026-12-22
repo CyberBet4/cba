@@ -9,16 +9,20 @@ import {
   PROVIDER_FAILURE_REASON_COLORS,
 } from "@/features/reporting/config/providers";
 import { ProviderHealthBadge } from "@/features/reporting/components/provider-performance/provider-health-badge";
+import { RateValue } from "@/features/reporting/components/provider-performance/rate-value";
 import {
   computeProviderFailureReasons,
   computeProviderPerformanceHistory,
   computeProviderServiceBreakdown,
   formatProviderCount,
   formatProviderLastActivity,
-  formatProviderPercent,
   formatProviderResponseTime,
   type ProviderPerformanceRow,
 } from "@/features/reporting/lib/provider-performance";
+import {
+  evaluateProviderRate,
+  rateTooltipTone,
+} from "@/features/reporting/lib/provider-rates";
 import {
   Field,
   SectionCard,
@@ -65,9 +69,11 @@ export function ProviderDetailDrawer({
               </span>
             </Field>
             <Field label="Success rate">
-              <span className="tabular-nums" data-testid="provider-detail-success-rate">
-                {formatProviderPercent(metrics.successRatePct)}
-              </span>
+              <RateValue
+                value={metrics.successRatePct}
+                kind="success"
+                testId="provider-detail-success-rate"
+              />
             </Field>
             <Field label="Total requests">
               <span className="tabular-nums" data-testid="provider-detail-total-requests">
@@ -133,13 +139,19 @@ export function ProviderDetailDrawer({
               ) : null}
               {metricLabels.rate ? (
                 <Field label={metricLabels.rate}>
-                  <span className="tabular-nums">
-                    {formatProviderPercent(
+                  <RateValue
+                    value={
                       provider.category === "card-collection"
                         ? metrics.failureRatePct
-                        : metrics.successRatePct,
-                    )}
-                  </span>
+                        : metrics.successRatePct
+                    }
+                    kind={
+                      provider.category === "card-collection"
+                        ? "failure"
+                        : "success"
+                    }
+                    testId="provider-category-rate"
+                  />
                 </Field>
               ) : null}
               {metricLabels.time ? (
@@ -176,45 +188,53 @@ export function ProviderDetailDrawer({
               <tbody className="divide-y divide-border">
                 {services.map((service) => {
                   const serviceHasData = service.metrics.totalRequests > 0;
+                  const slug = service.service
+                    .toLowerCase()
+                    .replaceAll(/[^a-z0-9]+/g, "-");
                   return (
                     <tr
                       key={service.service}
-                      data-testid={`provider-service-row-${service.service
-                        .toLowerCase()
-                        .replaceAll(/[^a-z0-9]+/g, "-")}`}
+                      data-testid={`provider-service-row-${slug}`}
                     >
                       <td className="py-2 pr-2 align-top font-medium text-foreground">
                         {service.service}
                       </td>
-                      {[
-                        formatProviderCount(
+                      <td className="py-2 pr-2 text-right align-top tabular-nums text-muted-foreground">
+                        {formatProviderCount(
                           service.metrics.totalRequests,
                           !serviceHasData,
-                        ),
-                        formatProviderCount(
+                        )}
+                      </td>
+                      <td className="py-2 pr-2 text-right align-top tabular-nums text-muted-foreground">
+                        {formatProviderCount(
                           service.metrics.successful,
                           !serviceHasData,
-                        ),
-                        formatProviderCount(
+                        )}
+                      </td>
+                      <td className="py-2 pr-2 text-right align-top tabular-nums text-muted-foreground">
+                        {formatProviderCount(
                           service.metrics.failed,
                           !serviceHasData,
-                        ),
-                        formatProviderCount(
+                        )}
+                      </td>
+                      <td className="py-2 pr-2 text-right align-top tabular-nums text-muted-foreground">
+                        {formatProviderCount(
                           service.metrics.pending,
                           !serviceHasData,
-                        ),
-                        formatProviderPercent(service.metrics.successRatePct),
-                        formatProviderResponseTime(
+                        )}
+                      </td>
+                      <td className="py-2 pr-2 text-right align-top">
+                        <RateValue
+                          value={service.metrics.successRatePct}
+                          kind="success"
+                          testId={`provider-service-success-rate-${slug}`}
+                        />
+                      </td>
+                      <td className="py-2 text-right align-top tabular-nums text-muted-foreground">
+                        {formatProviderResponseTime(
                           service.metrics.avgResponseTimeMs,
-                        ),
-                      ].map((value, index) => (
-                        <td
-                          key={index}
-                          className="py-2 pr-2 text-right align-top tabular-nums text-muted-foreground last:pr-0"
-                        >
-                          {value}
-                        </td>
-                      ))}
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -231,9 +251,11 @@ export function ProviderDetailDrawer({
               </span>
             </Field>
             <Field label="Failure rate">
-              <span className="tabular-nums" data-testid="provider-detail-failure-rate">
-                {formatProviderPercent(metrics.failureRatePct)}
-              </span>
+              <RateValue
+                value={metrics.failureRatePct}
+                kind="failure"
+                testId="provider-detail-failure-rate"
+              />
             </Field>
           </dl>
 
@@ -340,21 +362,32 @@ export function ProviderDetailDrawer({
                 Success rate by interval
               </p>
               <InteractiveBarChart
-                groups={history.map((bucket) => ({
-                  key: bucket.key,
-                  label: bucket.label,
-                  values: [
-                    {
-                      seriesId: "successRate",
-                      value: bucket.successRatePct ?? 0,
-                      tooltipLines: [
-                        bucket.successRatePct === null
-                          ? "No requests in interval"
-                          : `${bucket.successRatePct.toFixed(1)}% success rate`,
-                      ],
-                    },
-                  ],
-                }))}
+                groups={history.map((bucket) => {
+                  const evaluation = evaluateProviderRate(
+                    bucket.successRatePct,
+                    "success",
+                  );
+                  return {
+                    key: bucket.key,
+                    label: bucket.label,
+                    values: [
+                      {
+                        seriesId: "successRate",
+                        value: bucket.successRatePct ?? 0,
+                        color: evaluation.color,
+                        tooltipItems: [
+                          {
+                            text:
+                              bucket.successRatePct === null
+                                ? "No requests in interval"
+                                : `${bucket.successRatePct.toFixed(1)}% success rate`,
+                            tone: rateTooltipTone(evaluation.tone),
+                          },
+                        ],
+                      },
+                    ],
+                  };
+                })}
                 series={[
                   {
                     id: "successRate",

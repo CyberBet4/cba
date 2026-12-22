@@ -2,10 +2,17 @@
 
 import { useState } from "react";
 
+import { cn } from "@/lib/utils";
+
 export interface BarSeries {
   id: string;
   label: string;
   color: string;
+}
+
+export interface BarTooltipItem {
+  text: string;
+  tone?: "success" | "warning" | "destructive";
 }
 
 export interface BarGroup {
@@ -15,6 +22,7 @@ export interface BarGroup {
     seriesId: string;
     value: number;
     tooltipLines?: string[];
+    tooltipItems?: BarTooltipItem[];
     /** Optional per-bar override for the series colour. */
     color?: string;
   }>;
@@ -247,17 +255,34 @@ export function InteractiveBarChart({
           <p className="font-medium text-foreground">{activeGroup.label}</p>
           <p className="mt-0.5 text-muted-foreground">
             {activeSeries.label}:{" "}
-            <span className="font-medium tabular-nums text-foreground">
+            <span
+              className="font-medium tabular-nums"
+              style={{ color: activeValueEntry?.color ?? "var(--foreground)" }}
+            >
               {formatValue(activeValue)}
             </span>
           </p>
-          {(activeValueEntry?.tooltipLines ?? activeGroup.tooltipLines)?.map(
-            (line) => (
-              <p key={line} className="mt-0.5 text-muted-foreground">
-                {line}
-              </p>
-            ),
-          )}
+          {activeValueEntry?.tooltipItems
+            ? activeValueEntry.tooltipItems.map((item) => (
+                <p
+                  key={item.text}
+                  className={cn(
+                    "mt-0.5 text-muted-foreground",
+                    item.tone === "success" && "text-success",
+                    item.tone === "warning" && "text-warning",
+                    item.tone === "destructive" && "text-destructive",
+                  )}
+                >
+                  {item.text}
+                </p>
+              ))
+            : (activeValueEntry?.tooltipLines ?? activeGroup.tooltipLines)?.map(
+                (line) => (
+                  <p key={line} className="mt-0.5 text-muted-foreground">
+                    {line}
+                  </p>
+                ),
+              )}
         </div>
       ) : null}
     </div>
