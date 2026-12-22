@@ -1,10 +1,14 @@
 import {
+  Activity,
   BarChart3,
   Calculator,
+  KeyRound,
   LayoutDashboard,
   MonitorSmartphone,
   Settings,
+  ShieldCheck,
   Smartphone,
+  UserCog,
   UserRound,
   Users,
 } from "lucide-react";
@@ -92,6 +96,27 @@ export const navigationSections: NavSection[] = [
             label: "Unaccounted Transactions",
             href: "/accounting/unaccounted-transactions",
           },
+        ],
+      },
+    ],
+  },
+  {
+    label: "Administration",
+    items: [
+      {
+        type: "group",
+        id: "user-management",
+        label: "User Management",
+        icon: Users,
+        children: [
+          { label: "Staff", href: "/user-management/staff" },
+          { label: "Roles", href: "/user-management/roles" },
+          {
+            label: "Permission Categories",
+            href: "/user-management/permission-categories",
+          },
+          { label: "Permissions", href: "/user-management/permissions" },
+          { label: "Access Activity", href: "/user-management/access-activity" },
         ],
       },
     ],
@@ -189,6 +214,41 @@ export const routeMeta: Record<string, RouteMeta> = {
     section: "Operations",
     parent: "Device Management",
     icon: MonitorSmartphone,
+  },
+  "/user-management/staff": {
+    title: "Staff",
+    description: "Staff accounts, role assignments and access status.",
+    section: "Administration",
+    parent: "User Management",
+    icon: UserRound,
+  },
+  "/user-management/roles": {
+    title: "Roles",
+    description: "Role definitions, permission counts and staff assignments.",
+    section: "Administration",
+    parent: "User Management",
+    icon: ShieldCheck,
+  },
+  "/user-management/permission-categories": {
+    title: "Permission Categories",
+    description: "Permission grouping and category records.",
+    section: "Administration",
+    parent: "User Management",
+    icon: KeyRound,
+  },
+  "/user-management/permissions": {
+    title: "Permissions",
+    description: "Permission catalogue and role usage.",
+    section: "Administration",
+    parent: "User Management",
+    icon: KeyRound,
+  },
+  "/user-management/access-activity": {
+    title: "Access Activity",
+    description: "Illustrative staff and role access events.",
+    section: "Administration",
+    parent: "User Management",
+    icon: Activity,
   },
   "/accounting/postings": {
     title: "Postings",
@@ -498,6 +558,26 @@ export function getRouteMeta(pathname: string): RouteMeta | null {
       parent: "Customer Management",
       parentHref: "/customers",
       icon: Users,
+    };
+  }
+  if (/^\/user-management\/staff\/[^/]+$/.test(pathname)) {
+    return {
+      title: "Staff Details",
+      description: "Staff overview, roles, access, security and activity.",
+      section: "Administration",
+      parent: "User Management",
+      parentHref: "/user-management/staff",
+      icon: UserCog,
+    };
+  }
+  if (/^\/user-management\/roles\/[^/]+$/.test(pathname)) {
+    return {
+      title: "Role Details",
+      description: "Role details, permissions and assigned staff.",
+      section: "Administration",
+      parent: "User Management",
+      parentHref: "/user-management/roles",
+      icon: ShieldCheck,
     };
   }
   return null;

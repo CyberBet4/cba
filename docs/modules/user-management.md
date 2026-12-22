@@ -1,0 +1,157 @@
+# User Management — module notes
+
+**Status:** Frontend-only illustrative prototype using frontend state and deterministic mock data. No production users, roles, permissions, authentication system, database or audit service are connected.
+
+**Navigation:** Administration → User Management
+
+| Route | Purpose |
+| --- | --- |
+| `/user-management` | Redirects to Staff |
+| `/user-management/staff` | Staff directory and summary metrics |
+| `/user-management/staff/[staffId]` | Staff overview, roles, effective permissions, security and activity |
+| `/user-management/roles` | Role listing and configuration actions |
+| `/user-management/roles/[roleId]` | Role details, permissions grouped by category and assigned staff |
+| `/user-management/permission-categories` | 39 permission category records with details, edit and delete |
+| `/user-management/permissions` | 285 permission catalogue records with filters and edit |
+| `/user-management/access-activity` | Illustrative access event history |
+
+## 1. Data architecture
+
+Central mock data and state live in:
+
+- `src/features/user-management/types.ts`
+- `src/features/user-management/mock-data.ts`
+- `src/features/user-management/context/user-management-context.tsx`
+- `src/features/user-management/lib/user-management.ts`
+
+The `UserManagementProvider` wraps `/user-management/*` routes through a nested layout so all views share one consistent in-memory dataset for the session. Actions update the shared state immediately and recalculate derived relationships.
+
+Relationships are derived rather than hardcoded:
+
+- Role permission counts come from `role.permissionIds`.
+- Role staff counts come from staff `roleIds`.
+- Staff effective permissions are the union of permissions from assigned roles.
+- Category permission counts come from permission `categoryId`.
+- Permission role usage is derived from role permission assignments.
+- Access Activity records are appended for simulated staff and role actions.
+
+### Seed dataset
+
+| Entity | Initial count |
+| --- | --- |
+| Staff | 34 (33 active, 1 inactive) |
+| Roles | 10 |
+| Permission Categories | 39 |
+| Permissions | 285 |
+| Access Activity | 41 illustrative seeded events |
+
+The initial counts reflect the supplied audit figures. The 39 categories include two separate **Loan Management** records with distinct IDs and permissions; they are never automatically merged.
+
+Permissions span all 39 categories and include the required examples `view_transactions`, `reverse_transaction`, and `view_account_details`. Permission technical keys remain stable when the human-readable name or category is edited.
+
+## 2. Staff
+
+### Directory
+
+- Summary metrics derived from staff records: Total Staff, Active Staff, Inactive Staff.
+- Search by name, email or phone.
+- Filters: account status, assigned role (including `No roles assigned`) and 2FA status.
+- Sortable columns: Staff, Phone, Assigned Roles, 2FA, Status, Last Login.
+- Pagination (8 staff per page).
+- Role display shows up to two role names plus `+N`, or `No roles assigned`.
+- Row click or View opens the staff detail page.
+
+### Staff details
+
+- **Overview:** full name, email, phone, account status, date created, last login.
+- **Roles & Access:** assigned roles with permission counts and descriptions, Manage roles action, effective permission summary (`N permissions` / `M categories`), and an inherited-permission table with role attribution.
+- **Security:** 2FA status, authenticator setup status, password reset requirement and last password reset timestamp.
+- **Activity:** access activity records affecting the staff member.
+- Actions: Edit staff, Manage roles, Reset password, Set up authenticator, Deactivate staff / Activate staff.
+
+### Role assignment rules
+
+- Multiple roles may be assigned simultaneously.
+- Already assigned roles are excluded from assignment options and the store rejects duplicates.
+- Removing a role updates staff role assignments and effective permissions immediately.
+- Removing a role never changes the staff account status; the account remains Active.
+- If no roles remain, the UI shows `No roles assigned`, effective permissions become zero, and no replacement permissions are granted.
+- Assigned roles and effective permissions update across Staff details and Roles views.
+
+### Sensitive actions
+
+- Deactivation requires confirmation and preserves the staff record and activity history.
+- Password reset and authenticator actions use confirmation dialogs and append Access Activity entries.
+- Editing staff updates name, email and phone with validation against duplicate email addresses.
+
+## 3. Roles
+
+- Table columns: Role, Description, Permissions, Staff Assigned, Created, Actions (View, Configure, Edit, Delete).
+- Search, permission-category filter, staff-assignment filter, sorting and pagination.
+- Role details show role information, permissions grouped by category with permission keys, and assigned staff linked to staff details.
+- Edit updates role name and description with duplicate-name validation.
+- Delete requires confirmation, removes the role, removes it from staff assignments, preserves staff records/account status and recalculates effective permissions.
+
+### Configure role permissions
+
+- Category-based permission matrix with expandable/collapsible categories.
+- Search across permission names and technical keys.
+- Individual permission checkboxes.
+- Category-level checkbox with selected/indeterminate state; toggling a category only affects permissions belonging to that category.
+- Selected permission count updates live.
+- **Review changes** step shows:
+  - Permissions being added.
+  - Permissions being removed.
+  - Staff members affected by the change.
+- **Save changes** updates the role and related effective permissions across Staff views and appends a `Role permissions updated` Access Activity record.
+- No approval workflow is implemented.
+
+## 4. Permission Categories
+
+- 39 mock category records including separate duplicate Loan Management records.
+- Table columns: Category, Description, Permissions, Actions (View, Edit, Delete).
+- Search, sorting, pagination.
+- Details drawer shows category metadata and associated permissions.
+- Edit updates category name/description.
+- Delete requires confirmation and removes the category and its permissions from roles consistently.
+
+## 5. Permissions
+
+- 285 mock permission records.
+- Table columns: Permission, Permission Key, Category, Roles Using It, Actions (View, Edit).
+- Search by permission name or technical key, category filter, sorting and pagination.
+- Details drawer shows permission fields, role usage count and roles using the permission.
+- Edit updates human-readable name and category; technical key is read-only.
+
+## 6. Access Activity
+
+- Simulated audit event view explicitly labelled **Simulated audit data**; production audit-log support is not connected.
+- Columns: Activity, Performed By, Affected Record, Date, Outcome.
+- Seeded event types: Staff role assigned, Staff role removed, Role permissions updated, Staff activated, Staff deactivated, Authentication settings changed, Password reset initiated.
+- Filters: activity type, administrator, affected staff or role, date range, plus search.
+- Sorting and pagination (10 events per page).
+- Staff and role actions performed during the prototype session append new activity entries. A seeded failure outcome is shown separately from successful events.
+
+## 7. Limitations and production requirements
+
+- State is in-memory frontend React state inside the User Management layout. Reloading resets changes to deterministic seed data; no backend, API or production storage exists.
+- Real production auth, password reset, authenticator enrolment and role enforcement are not implemented.
+- Access Activity is simulated and requires a server-side append-only audit log with actor identity, timestamps, target record and outcome.
+- Production permission updates and staff-role changes must be authorization-checked and applied transactionally server-side.
+- Deletion, deactivation, sensitive action confirmation and audit retention rules need product/security confirmation.
+- Staff and role mock names, dates, phone numbers and emails are illustrative only.
+
+## 8. Tests
+
+`e2e/user-management.spec.ts` covers:
+
+- Navigation and initial counts (34 staff / 33 active / 1 inactive, 10 roles, 39 categories, 285 permissions).
+- Staff search, status/role/2FA filters, sorting, pagination and empty state.
+- Staff details plus edit, password reset, authenticator setup, confirmed deactivation and activity updates.
+- Multiple role assignment, duplicate prevention, role removal while keeping Active status, effective permission recalculation and cross-view staff counts.
+- Category-based permission matrix selection, category selection, search, review step, save and updates to role, staff and activity views.
+- Role edit/delete and staff assignment recalculation.
+- Category details/edit/delete with duplicate Loan Management preservation and permission count reconciliation.
+- Permission search, category filtering, pagination, details and edit with fixed technical key.
+- Access Activity disclosure, filters, date range and failure outcome.
+- Responsive layout containment at narrow viewports.
