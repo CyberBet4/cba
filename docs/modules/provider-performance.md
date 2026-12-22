@@ -115,8 +115,13 @@ All KPIs are derived from the filtered request logs and provider health rows. Th
 
 ### Provider health overview
 
-- Pie chart of provider health distribution.
-- Compact Provider / Status / Success rate breakdown table sorted with attention states first.
+- Pie chart of provider health distribution with legend.
+- Reporting period selector in the card header, bound to the shared dashboard period and synchronized with the other performance widgets.
+- Compact Provider / Status / Success rate breakdown table with a max-height scrolling area.
+- Clickable provider rows (mouse and keyboard) open the provider detail drawer for the selected provider and period.
+- Sortable Status column using Healthy → Degraded → Unavailable → No Data ranking in ascending order and the reverse in descending order.
+- Sortable Success rate column: ascending lowest first, descending highest first; providers with no success-rate data remain at the bottom in both directions.
+- Stable ties are ordered by provider name; sorting, period selection and filters work together.
 
 ### Performance analysis
 
@@ -171,7 +176,7 @@ Opened from a table row or **View details**. Reuses the shared right-side drawer
   - SMS: messages submitted, delivered, failed, delivery rate.
   - Unclassified providers do not render fabricated category metrics.
 - **Service breakdown:** independent metrics per known service, or one aggregate All services row where no individual services are confirmed.
-- **Failure analysis:** failure count, failure rate, pie distribution by reason and reason legend.
+- **Failure analysis:** failure count, failure rate, pie distribution by reason and reason legend, plus a compact individual failure occurrences table with service, failure reason and timestamp.
 - **Performance history:** compact requests-by-interval and success-rate-by-interval bar charts for the selected period.
 
 Changing the reporting period updates the drawer metrics.

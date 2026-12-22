@@ -1,5 +1,14 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { InteractiveBarChart } from "@/components/charts/interactive-bar-chart";
 import { InteractivePieChart } from "@/components/charts/interactive-pie-chart";
 import { PieChartLayout } from "@/components/charts/pie-chart-layout";
@@ -23,6 +32,7 @@ import {
   evaluateProviderRate,
   rateTooltipTone,
 } from "@/features/reporting/lib/provider-rates";
+import { formatDateTime } from "@/features/reporting/lib/format";
 import {
   Field,
   SectionCard,
@@ -46,6 +56,7 @@ export function ProviderDetailDrawer({
   const hasData = metrics.totalRequests > 0;
   const services = computeProviderServiceBreakdown(row);
   const failureReasons = computeProviderFailureReasons(logs);
+  const failureOccurrences = logs.filter((log) => log.outcome === "failed");
   const history = computeProviderPerformanceHistory(row, fromMs, toMs);
   const metricLabels = PROVIDER_CATEGORY_METRIC_LABELS[provider.category];
   const categoryLabel = PROVIDER_CATEGORY_LABELS[provider.category];
@@ -264,6 +275,7 @@ export function ProviderDetailDrawer({
               {hasData ? "No failures in this period." : "No data in this period."}
             </p>
           ) : (
+            <>
             <div className="mt-4" data-testid="provider-failure-distribution">
               <PieChartLayout
                 chart={
@@ -321,6 +333,59 @@ export function ProviderDetailDrawer({
                 }
               />
             </div>
+
+            <div className="mt-4" data-testid="provider-failure-occurrences-section">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-medium text-foreground">
+                  Failure occurrences
+                </p>
+                <Badge variant="outline" data-testid="provider-failure-occurrences-count">
+                  {failureOccurrences.length}
+                </Badge>
+              </div>
+              {failureOccurrences.length === 0 ? (
+                <p
+                  className="mt-2 rounded-md border border-dashed border-border bg-surface-sunken px-3 py-4 text-center text-[10px] text-muted-foreground"
+                  data-testid="provider-failure-occurrences-empty"
+                >
+                  No failure occurrences recorded.
+                </p>
+              ) : (
+                <div className="mt-2 max-h-56 overflow-auto rounded-md border border-border">
+                  <Table
+                    className="min-w-[520px] [&_td]:px-2 [&_th]:px-2"
+                    data-testid="provider-failure-occurrences"
+                  >
+                    <TableHeader className="sticky top-0 z-10 bg-muted">
+                      <TableRow>
+                        <TableHead>Service</TableHead>
+                        <TableHead>Failure reason</TableHead>
+                        <TableHead>Timestamp</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {failureOccurrences.map((occurrence) => (
+                        <TableRow
+                          key={occurrence.id}
+                          data-testid="provider-failure-occurrence-row"
+                        >
+                          <TableCell className="text-[10px] font-medium">
+                            {occurrence.service}
+                          </TableCell>
+                          <TableCell className="text-[10px] text-muted-foreground">
+                            {occurrence.failureReason ?? "Unspecified failure"}
+                          </TableCell>
+                          <TableCell className="text-[10px] whitespace-nowrap tabular-nums text-muted-foreground">
+                            {formatDateTime(occurrence.requestedAt)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </div>
+            </>
           )}
         </SectionCard>
 

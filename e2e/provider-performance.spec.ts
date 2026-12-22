@@ -861,6 +861,173 @@ test.describe("Provider Performance dashboard", () => {
     ).toBeVisible();
   });
 
+  test("provider health overview rows open details, sorts status and success rate, and follows the shared period", async ({
+    page,
+  }) => {
+    await openProviderPerformance(page);
+
+    const healthCard = page.getByTestId("provider-health-overview");
+    await expect(healthCard).toBeVisible();
+    await expect(page.getByTestId("provider-health-period-select")).toHaveValue(
+      "24h",
+    );
+    await expect(page.getByTestId("provider-health-pie")).toBeVisible();
+
+    // Clicking a provider row opens its matching detail drawer.
+    await page.getByTestId("provider-health-row-monnify").click();
+    let drawer = page.getByTestId("provider-detail-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("heading", { name: "MONNIFY" }),
+    ).toBeVisible();
+    await expect(drawer).toContainText("Disbursements · Last 24 hours");
+    await expect(drawer.getByTestId("provider-detail-success-rate")).toContainText("%");
+    await expect(drawer.getByTestId("provider-service-breakdown")).toContainText(
+      "Single Transfer",
+    );
+    await expect(drawer.getByTestId("provider-failure-distribution")).toBeVisible();
+    const failureCount = Number(
+      await drawer.getByTestId("provider-detail-failure-count").innerText(),
+    );
+    expect(failureCount).toBeGreaterThan(0);
+    await expect(
+      drawer.getByTestId("provider-failure-occurrences-count"),
+    ).toHaveText(String(failureCount));
+    const occurrenceRows = drawer.locator(
+      '[data-testid="provider-failure-occurrence-row"]',
+    );
+    await expect(occurrenceRows).toHaveCount(failureCount);
+    const firstOccurrenceCells = await occurrenceRows
+      .first()
+      .locator("td")
+      .allTextContents();
+    expect(firstOccurrenceCells[0]).toBeTruthy();
+    expect(firstOccurrenceCells[1]).toBeTruthy();
+    expect(firstOccurrenceCells[2]).toMatch(
+      /\d{2} \w{3} \d{4}, \d{2}:\d{2}/,
+    );
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+
+    // Status sort: Healthy, Degraded, Unavailable, No Data.
+    const statusRank: Record<string, number> = {
+      healthy: 0,
+      degraded: 1,
+      unavailable: 2,
+      "no-data": 3,
+    };
+    const healthRows = page.locator(
+      '[data-testid="provider-health-breakdown"] tbody tr[data-testid^="provider-health-row-"]',
+    );
+    const statuses = await healthRows.evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-health-status") ?? ""),
+    );
+    const ascRanks = statuses.map((status) => statusRank[status]);
+    expect(ascRanks).toEqual([...ascRanks].sort((a, b) => a - b));
+    await expect(
+      page.getByTestId("provider-health-sort-status").locator(".."),
+    ).toHaveAttribute("aria-sort", "ascending");
+
+    await page.getByTestId("provider-health-sort-status").click();
+    const descStatuses = await healthRows.evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-health-status") ?? ""),
+    );
+    const descRanks = descStatuses.map((status) => statusRank[status]);
+    expect(descRanks).toEqual([...descRanks].sort((a, b) => b - a));
+    await expect(
+      page.getByTestId("provider-health-sort-status").locator(".."),
+    ).toHaveAttribute("aria-sort", "descending");
+
+    // Success-rate sort places No Data values consistently at the bottom.
+    await page.getByTestId("provider-health-sort-success-rate").click();
+    await expect(
+      page.getByTestId("provider-health-sort-success-rate").locator(".."),
+    ).toHaveAttribute("aria-sort", "ascending");
+    const ascRates = await healthRows.evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-success-rate") ?? ""),
+    );
+    const ascNumeric = ascRates.filter((value) => value !== "").map(Number);
+    expect(ascNumeric).toEqual([...ascNumeric].sort((a, b) => a - b));
+    expect(ascRates.slice(ascNumeric.length).every((value) => value === "")).toBe(
+      true,
+    );
+
+    await page.getByTestId("provider-health-sort-success-rate").click();
+    await expect(
+      page.getByTestId("provider-health-sort-success-rate").locator(".."),
+    ).toHaveAttribute("aria-sort", "descending");
+    const descRates = await healthRows.evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-success-rate") ?? ""),
+    );
+    const descNumeric = descRates.filter((value) => value !== "").map(Number);
+    expect(descNumeric).toEqual([...descNumeric].sort((a, b) => b - a));
+    expect(
+      descRates.slice(descNumeric.length).every((value) => value === ""),
+    ).toBe(true);
+
+    const ratesBeforePeriod = await healthRows.evaluateAll((rows) =>
+      Object.fromEntries(
+        rows.map((row) => [
+          row.getAttribute("data-testid"),
+          row.getAttribute("data-success-rate"),
+        ]),
+      ),
+    );
+    const countsBefore = await Promise.all(
+      ["healthy", "degraded", "unavailable", "no-data"].map((status) =>
+        readNumber(page, `provider-health-count-${status}`),
+      ),
+    );
+
+    await page.getByTestId("provider-health-period-select").selectOption("30m");
+    await expect(page.getByTestId("provider-health-period-select")).toHaveValue(
+      "30m",
+    );
+    await expect(page.getByTestId("provider-worst-period-select")).toHaveValue(
+      "30m",
+    );
+    await expect(page.getByTestId("provider-top-period-select")).toHaveValue(
+      "30m",
+    );
+    await expect(page.getByTestId("provider-period-select")).toHaveValue("30m");
+    const ratesAfterPeriod = await healthRows.evaluateAll((rows) =>
+      Object.fromEntries(
+        rows.map((row) => [
+          row.getAttribute("data-testid"),
+          row.getAttribute("data-success-rate"),
+        ]),
+      ),
+    );
+    const countsAfter = await Promise.all(
+      ["healthy", "degraded", "unavailable", "no-data"].map((status) =>
+        readNumber(page, `provider-health-count-${status}`),
+      ),
+    );
+    expect(ratesAfterPeriod).not.toEqual(ratesBeforePeriod);
+    expect(countsAfter).not.toEqual(countsBefore);
+    await expect(
+      page.getByTestId("provider-health-sort-success-rate").locator(".."),
+    ).toHaveAttribute("aria-sort", "descending");
+
+    const filteredRates = Object.values(ratesAfterPeriod).filter(
+      (value): value is string => Boolean(value),
+    );
+    expect(filteredRates.length).toBeGreaterThan(0);
+
+    // Detail view opened from the widget uses the selected period.
+    await page.getByTestId("provider-health-row-nibss-fbn").click();
+    drawer = page.getByTestId("provider-detail-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText("Last 30 minutes");
+    const rowRate = await page
+      .getByTestId("provider-health-row-nibss-fbn")
+      .getAttribute("data-success-rate");
+    await expect(drawer.getByTestId("provider-detail-success-rate")).toHaveText(
+      `${Number(rowRate).toFixed(1)}%`,
+    );
+    await page.getByRole("button", { name: "Close details" }).click();
+  });
+
   test("shows provider detail overview, category metrics, service breakdown, failures and history", async ({
     page,
   }) => {

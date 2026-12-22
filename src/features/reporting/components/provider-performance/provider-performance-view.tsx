@@ -96,6 +96,20 @@ const HEALTH_SORT_ORDER: Record<ProviderHealthStatus, number> = {
   healthy: 3,
 };
 
+const HEALTH_STATUS_RANK: Record<ProviderHealthStatus, number> = {
+  healthy: 0,
+  degraded: 1,
+  unavailable: 2,
+  "no-data": 3,
+};
+
+type HealthSortKey = "status" | "successRate";
+
+interface HealthSortState {
+  key: HealthSortKey;
+  direction: "asc" | "desc";
+}
+
 type ProviderSortKey =
   | "provider"
   | "category"
@@ -276,6 +290,10 @@ export function ProviderPerformanceView() {
     key: "status",
     direction: "asc",
   });
+  const [healthSort, setHealthSort] = useState<HealthSortState>({
+    key: "status",
+    direction: "asc",
+  });
 
   useEffect(() => {
     let active = true;
@@ -357,6 +375,17 @@ export function ProviderPerformanceView() {
     );
   }
 
+  function toggleHealthSort(key: HealthSortKey) {
+    setHealthSort((current) =>
+      current.key === key
+        ? {
+            key,
+            direction: current.direction === "asc" ? "desc" : "asc",
+          }
+        : { key, direction: "asc" },
+    );
+  }
+
   const periodWindow = useMemo<ProviderPeriodWindow | null>(() => {
     if (!lastRefreshedAt) return null;
     return getProviderPeriodWindow({
@@ -411,15 +440,31 @@ export function ProviderPerformanceView() {
     return rows;
   }, [filteredRows, sort]);
 
-  const healthBreakdownRows = useMemo(
-    () =>
-      [...filteredRows].sort(
-        (left, right) =>
-          HEALTH_SORT_ORDER[left.health] - HEALTH_SORT_ORDER[right.health] ||
-          left.provider.name.localeCompare(right.provider.name),
-      ),
-    [filteredRows],
-  );
+  const healthBreakdownRows = useMemo(() => {
+    return [...filteredRows].sort((left, right) => {
+      if (healthSort.key === "status") {
+        const rankDiff =
+          HEALTH_STATUS_RANK[left.health] - HEALTH_STATUS_RANK[right.health];
+        if (rankDiff !== 0) {
+          return healthSort.direction === "asc" ? rankDiff : -rankDiff;
+        }
+        return left.provider.name.localeCompare(right.provider.name);
+      }
+      const leftRate = left.metrics.successRatePct;
+      const rightRate = right.metrics.successRatePct;
+      if (leftRate === null && rightRate === null) {
+        return left.provider.name.localeCompare(right.provider.name);
+      }
+      if (leftRate === null) return 1;
+      if (rightRate === null) return -1;
+      if (leftRate === rightRate) {
+        return left.provider.name.localeCompare(right.provider.name);
+      }
+      return healthSort.direction === "asc"
+        ? leftRate - rightRate
+        : rightRate - leftRate;
+    });
+  }, [filteredRows, healthSort]);
 
   const failureRows = useMemo(
     () =>
@@ -827,7 +872,17 @@ export function ProviderPerformanceView() {
 
           <Card data-testid="provider-health-overview">
             <CardHeader className="pb-3">
-              <CardTitle>Provider health overview</CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-[12px]">
+                  Provider health overview
+                </CardTitle>
+                <WidgetPeriodSelect
+                  title="Provider health overview"
+                  testId="provider-health-period-select"
+                  value={period}
+                  onChange={changePeriod}
+                />
+              </div>
             </CardHeader>
             <CardContent>
               <div className="grid gap-5 xl:grid-cols-[minmax(0,260px)_minmax(0,1fr)] xl:items-start">
@@ -885,9 +940,60 @@ export function ProviderPerformanceView() {
                       <TableHeader className="sticky top-0 z-10 bg-muted">
                         <TableRow>
                           <TableHead>Provider</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead className="text-right">
-                            Success rate
+                          <TableHead
+                            aria-sort={
+                              healthSort.key === "status"
+                                ? healthSort.direction === "asc"
+                                  ? "ascending"
+                                  : "descending"
+                                : "none"
+                            }
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleHealthSort("status")}
+                              className="inline-flex items-center gap-1 text-[10px] font-medium tracking-[0.08em] uppercase transition-colors hover:text-foreground focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none"
+                              data-testid="provider-health-sort-status"
+                            >
+                              Status
+                              {healthSort.key === "status" ? (
+                                healthSort.direction === "asc" ? (
+                                  <ArrowUp className="size-3" aria-hidden="true" />
+                                ) : (
+                                  <ArrowDown className="size-3" aria-hidden="true" />
+                                )
+                              ) : (
+                                <ArrowUpDown className="size-3" aria-hidden="true" />
+                              )}
+                            </button>
+                          </TableHead>
+                          <TableHead
+                            className="text-right"
+                            aria-sort={
+                              healthSort.key === "successRate"
+                                ? healthSort.direction === "asc"
+                                  ? "ascending"
+                                  : "descending"
+                                : "none"
+                            }
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleHealthSort("successRate")}
+                              className="inline-flex flex-row-reverse items-center gap-1 text-[10px] font-medium tracking-[0.08em] uppercase transition-colors hover:text-foreground focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none"
+                              data-testid="provider-health-sort-success-rate"
+                            >
+                              Success rate
+                              {healthSort.key === "successRate" ? (
+                                healthSort.direction === "asc" ? (
+                                  <ArrowUp className="size-3" aria-hidden="true" />
+                                ) : (
+                                  <ArrowDown className="size-3" aria-hidden="true" />
+                                )
+                              ) : (
+                                <ArrowUpDown className="size-3" aria-hidden="true" />
+                              )}
+                            </button>
                           </TableHead>
                         </TableRow>
                       </TableHeader>
@@ -904,6 +1010,27 @@ export function ProviderPerformanceView() {
                               key={row.provider.id}
                               data-testid={`provider-health-row-${row.provider.id}`}
                               data-health-status={row.health}
+                              data-success-rate={
+                                row.metrics.successRatePct === null
+                                  ? ""
+                                  : row.metrics.successRatePct.toFixed(4)
+                              }
+                              tabIndex={0}
+                              role="link"
+                              aria-label={`View provider details for ${row.provider.name}`}
+                              onClick={() =>
+                                setSelectedProviderId(row.provider.id)
+                              }
+                              onKeyDown={(event) => {
+                                if (
+                                  event.key === "Enter" ||
+                                  event.key === " "
+                                ) {
+                                  event.preventDefault();
+                                  setSelectedProviderId(row.provider.id);
+                                }
+                              }}
+                              className="cursor-pointer focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none"
                             >
                               <TableCell className="text-[11px] font-medium">
                                 {row.provider.name}
