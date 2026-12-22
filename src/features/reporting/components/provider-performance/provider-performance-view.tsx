@@ -50,7 +50,10 @@ import {
 import { createProviderPerformanceSnapshot } from "@/features/reporting/adapters/mock-provider-performance";
 import { FailureDetailDrawer } from "@/features/reporting/components/provider-performance/failure-detail-drawer";
 import { ProviderDetailDrawer } from "@/features/reporting/components/provider-performance/provider-detail-drawer";
-import { RateValue } from "@/features/reporting/components/provider-performance/rate-value";
+import {
+  RateSeverityBadge,
+  RateValue,
+} from "@/features/reporting/components/provider-performance/rate-value";
 import { ProviderHealthBadge } from "@/features/reporting/components/provider-performance/provider-health-badge";
 import { ReportingDetailSkeleton } from "@/features/reporting/components/shared/detail-skeleton";
 import { ReportsSectionTabs } from "@/features/reporting/components/shared/reports-section-tabs";
@@ -193,19 +196,54 @@ function ProviderKpiCard({
 function ProviderChartCard({
   title,
   testId,
+  action,
   children,
 }: {
   title: string;
   testId: string;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <Card data-testid={`${testId}-card`}>
       <CardHeader className="pb-2">
-        <CardTitle className="text-[12px]">{title}</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-[12px]">{title}</CardTitle>
+          {action ?? null}
+        </div>
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
+  );
+}
+
+function WidgetPeriodSelect({
+  title,
+  testId,
+  value,
+  onChange,
+}: {
+  title: string;
+  testId: string;
+  value: ProviderReportingPeriod;
+  onChange: (value: ProviderReportingPeriod) => void;
+}) {
+  return (
+    <Select
+      aria-label={`${title} reporting period`}
+      data-testid={testId}
+      value={value}
+      onChange={(event) =>
+        onChange(event.target.value as ProviderReportingPeriod)
+      }
+      className="h-8 w-[150px] text-[10px]"
+    >
+      {PROVIDER_PERIOD_OPTIONS.map((option) => (
+        <option key={option.id} value={option.id}>
+          {option.label}
+        </option>
+      ))}
+    </Select>
   );
 }
 
@@ -412,7 +450,11 @@ export function ProviderPerformanceView() {
     () =>
       [...activeChartRows]
         .filter((row) => row.metrics.failed > 0)
-        .sort((left, right) => right.metrics.failed - left.metrics.failed)
+        .sort(
+          (left, right) =>
+            right.metrics.failed - left.metrics.failed ||
+            left.provider.name.localeCompare(right.provider.name),
+        )
         .slice(0, CHART_PROVIDER_LIMIT),
     [activeChartRows],
   );
@@ -474,6 +516,11 @@ export function ProviderPerformanceView() {
 
   const hasActiveFilters =
     category !== "all" || statusFilter !== "all" || search.trim() !== "";
+
+  const maxFailedRequests = Math.max(
+    ...failedChartRows.map((row) => row.metrics.failed),
+    1,
+  );
 
   const customError =
     period === "custom" && periodWindow && !periodWindow.valid
@@ -939,46 +986,125 @@ export function ProviderPerformanceView() {
                   />
                 </ProviderChartCard>
               </div>
-              <ProviderChartCard title="Failed requests by provider" testId="provider-failed-chart">
-                <InteractiveBarChart
-                  groups={failedChartRows.map((row) => ({
-                    key: row.provider.id,
-                    label: row.provider.name,
-                    values: [
-                      {
-                        seriesId: "failed",
-                        value: row.metrics.failed,
-                        tooltipItems: [
-                          {
-                            text: `${formatProviderPercent(row.metrics.failureRatePct)} failure rate`,
-                            tone: rateTooltipTone(
-                              evaluateProviderRate(
-                                row.metrics.failureRatePct,
-                                "failure",
-                              ).tone,
-                            ),
-                          },
-                        ],
-                      },
-                    ],
-                  }))}
-                  series={[
-                    {
-                      id: "failed",
-                      label: "Failed",
-                      color: "var(--destructive)",
-                    },
-                  ]}
-                  formatValue={(value) =>
-                    `${value.toLocaleString("en-GB")} failed`
-                  }
-                  ariaLabel="Failed requests by provider"
-                  height={220}
-                  testId="provider-failed-chart"
-                  emptyMessage="No failed requests in this period."
-                />
-              </ProviderChartCard>
-              <ProviderChartCard title="Success rate by provider" testId="provider-success-rate-chart">
+              <Card data-testid="provider-worst-performing">
+                <CardHeader className="pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CardTitle className="text-[12px]">
+                      Worst Performing Providers
+                    </CardTitle>
+                    <WidgetPeriodSelect
+                      title="Worst Performing Providers"
+                      testId="provider-worst-period-select"
+                      value={period}
+                      onChange={changePeriod}
+                    />
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {failedChartRows.length === 0 ? (
+                    <div className="flex min-h-[220px] items-center justify-center rounded-lg border border-dashed border-border bg-surface-sunken px-4 text-center">
+                      <p className="text-[12px] text-muted-foreground">
+                        No failed requests in this period.
+                      </p>
+                    </div>
+                  ) : (
+                    <ol className="space-y-1.5" data-testid="provider-worst-list">
+                      {failedChartRows.map((row, index) => {
+                        const evaluation = evaluateProviderRate(
+                          row.metrics.successRatePct,
+                          "success",
+                        );
+                        const barWidth = Math.max(
+                          4,
+                          (row.metrics.failed / maxFailedRequests) * 100,
+                        );
+                        return (
+                          <li key={row.provider.id}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedProviderId(row.provider.id)
+                              }
+                              data-testid={`provider-worst-row-${row.provider.id}`}
+                              data-provider-id={row.provider.id}
+                              data-failed={row.metrics.failed}
+                              data-rate-tone={evaluation.tone}
+                              aria-label={`View provider details for ${row.provider.name}: ${row.metrics.failed} failed requests, ${formatProviderPercent(row.metrics.successRatePct)} success rate`}
+                              className={cn(
+                                "group w-full rounded-md border px-2.5 py-2 text-left transition-colors focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none",
+                                index === 0
+                                  ? "border-destructive-border bg-destructive-soft/40 hover:bg-destructive-soft/60"
+                                  : "border-transparent hover:border-border hover:bg-muted/30",
+                              )}
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <span
+                                    className={cn(
+                                      "w-4 shrink-0 text-right text-[9px] font-semibold tabular-nums",
+                                      index === 0
+                                        ? "text-destructive"
+                                        : "text-muted-foreground",
+                                    )}
+                                  >
+                                    {index + 1}
+                                  </span>
+                                  <span className="truncate text-[11px] font-medium text-foreground group-hover:underline">
+                                    {row.provider.name}
+                                  </span>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  <RateValue
+                                    value={row.metrics.successRatePct}
+                                    kind="success"
+                                    testId={`provider-worst-rate-${row.provider.id}`}
+                                  />
+                                  <RateSeverityBadge
+                                    value={row.metrics.successRatePct}
+                                    kind="success"
+                                    testId={`provider-worst-severity-${row.provider.id}`}
+                                  />
+                                </div>
+                              </div>
+                              <div className="mt-1.5 flex items-center gap-2 pl-6">
+                                <div
+                                  className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
+                                  aria-hidden="true"
+                                >
+                                  <div
+                                    className="h-full rounded-full bg-destructive"
+                                    style={{ width: `${barWidth}%` }}
+                                    data-testid={`provider-worst-bar-${row.provider.id}`}
+                                    data-width={barWidth.toFixed(1)}
+                                  />
+                                </div>
+                                <span
+                                  className="min-w-[4.5rem] text-right text-[10px] font-semibold tabular-nums text-destructive"
+                                  data-testid={`provider-worst-failed-${row.provider.id}`}
+                                >
+                                  {row.metrics.failed.toLocaleString("en-GB")} failed
+                                </span>
+                              </div>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </CardContent>
+              </Card>
+              <ProviderChartCard
+                title="Success Rate by Provider"
+                testId="provider-success-rate-chart"
+                action={
+                  <WidgetPeriodSelect
+                    title="Success Rate by Provider"
+                    testId="provider-success-period-select"
+                    value={period}
+                    onChange={changePeriod}
+                  />
+                }
+              >
                 <InteractiveBarChart
                   groups={successRateChartRows.map((row) => ({
                     key: row.provider.id,
@@ -1014,6 +1140,8 @@ export function ProviderPerformanceView() {
                   ariaLabel="Success rate by provider"
                   height={220}
                   testId="provider-success-rate-chart"
+                  onGroupLabelClick={(key) => setSelectedProviderId(key)}
+                  onGroupSelect={(key) => setSelectedProviderId(key)}
                   emptyMessage="No provider success-rate data in this period."
                 />
               </ProviderChartCard>

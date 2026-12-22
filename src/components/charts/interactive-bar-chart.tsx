@@ -46,6 +46,7 @@ export function InteractiveBarChart({
   testId,
   emptyMessage = "No data in this period.",
   onGroupSelect,
+  onGroupLabelClick,
   selectedGroupKey,
 }: {
   groups: BarGroup[];
@@ -57,6 +58,7 @@ export function InteractiveBarChart({
   testId: string;
   emptyMessage?: string;
   onGroupSelect?: (groupKey: string) => void;
+  onGroupLabelClick?: (groupKey: string) => void;
   selectedGroupKey?: string;
 }) {
   const [active, setActive] = useState<ActiveBar | null>(null);
@@ -235,7 +237,35 @@ export function InteractiveBarChart({
                     : "middle"
               }
               fontSize="9"
-              fill="var(--muted-foreground)"
+              fill={
+                onGroupLabelClick
+                  ? "var(--foreground)"
+                  : "var(--muted-foreground)"
+              }
+              role={onGroupLabelClick ? "button" : undefined}
+              tabIndex={onGroupLabelClick ? 0 : undefined}
+              aria-label={
+                onGroupLabelClick
+                  ? `View provider details for ${group.label}`
+                  : undefined
+              }
+              className={onGroupLabelClick ? "cursor-pointer" : undefined}
+              data-testid={`${testId}-label-${group.key}`}
+              onClick={
+                onGroupLabelClick
+                  ? () => onGroupLabelClick(group.key)
+                  : undefined
+              }
+              onKeyDown={
+                onGroupLabelClick
+                  ? (event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onGroupLabelClick(group.key);
+                      }
+                    }
+                  : undefined
+              }
             >
               {group.label}
             </text>

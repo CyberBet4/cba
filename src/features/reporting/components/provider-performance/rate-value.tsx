@@ -1,6 +1,7 @@
 import {
   evaluateProviderRate,
   rateBadgeClass,
+  rateSeverityLabel,
   rateTextClass,
   type ProviderRateKind,
 } from "@/features/reporting/lib/provider-rates";
@@ -58,6 +59,33 @@ export function RateValue({
       )}
     >
       {formatted}
+    </span>
+  );
+}
+
+export function RateSeverityBadge({
+  value,
+  kind = "success",
+  testId,
+}: {
+  value: number | null | undefined;
+  kind?: ProviderRateKind;
+  testId?: string;
+}) {
+  const evaluation = evaluateProviderRate(value, kind);
+  return (
+    <span
+      className={cn(
+        "inline-flex w-fit items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9px] leading-4 font-medium whitespace-nowrap",
+        rateBadgeClass(evaluation.tone),
+      )}
+      data-testid={testId}
+      data-rate-kind={kind}
+      data-rate-tone={evaluation.tone}
+      data-rate-severity={rateSeverityLabel(evaluation.tone)}
+    >
+      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+      {rateSeverityLabel(evaluation.tone)}
     </span>
   );
 }

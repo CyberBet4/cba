@@ -485,7 +485,7 @@ test.describe("Provider Performance dashboard", () => {
 
     await expect(page.getByTestId("provider-health-pie")).toBeVisible();
     await expect(page.getByTestId("provider-requests-chart")).toBeVisible();
-    await expect(page.getByTestId("provider-failed-chart")).toBeVisible();
+    await expect(page.getByTestId("provider-worst-performing")).toBeVisible();
     await expect(
       page.getByTestId("provider-success-rate-chart"),
     ).toBeVisible();
@@ -662,10 +662,10 @@ test.describe("Provider Performance dashboard", () => {
     await expect(
       page.getByTestId("provider-success-rate-chart-bar-opay-successRate"),
     ).toHaveAttribute("fill", "var(--warning)");
-    await page.getByTestId("provider-failed-chart-bar-opay-failed").focus();
+    await page.getByTestId("provider-requests-chart-bar-opay-requests").focus();
     const tooltip = page.getByRole("tooltip");
-    await expect(tooltip).toContainText("failure rate");
-    await expect(tooltip.locator(".text-warning")).toContainText("failure rate");
+    await expect(tooltip).toContainText("success rate");
+    await expect(tooltip.locator(".text-warning")).toContainText("success rate");
 
     await page.getByTestId("provider-row-opay").click();
     const drawer = page.getByTestId("provider-detail-drawer");
@@ -725,6 +725,115 @@ test.describe("Provider Performance dashboard", () => {
       "data-rate-tone",
       "good",
     );
+  });
+
+  test("ranks worst performing providers horizontally with synced period controls and clickable details", async ({
+    page,
+  }) => {
+    await openProviderPerformance(page);
+
+    const worstCard = page.getByTestId("provider-worst-performing");
+    await expect(
+      worstCard.getByRole("heading", { name: "Worst Performing Providers" }),
+    ).toBeVisible();
+    const successCard = page.getByTestId("provider-success-rate-chart-card");
+    await expect(
+      successCard.getByRole("heading", { name: "Success Rate by Provider" }),
+    ).toBeVisible();
+    await expect(page.getByTestId("provider-worst-period-select")).toHaveValue(
+      "24h",
+    );
+    await expect(page.getByTestId("provider-success-period-select")).toHaveValue(
+      "24h",
+    );
+    await expect(page.getByTestId("provider-failed-chart")).toHaveCount(0);
+
+    const worstRows = page.locator('[data-testid^="provider-worst-row-"]');
+    const failedCounts = await worstRows.evaluateAll((rows) =>
+      rows.map((row) => Number(row.getAttribute("data-failed"))),
+    );
+    expect(failedCounts.length).toBeGreaterThan(0);
+    expect(failedCounts.length).toBeLessThanOrEqual(6);
+    expect(failedCounts).toEqual([...failedCounts].sort((a, b) => b - a));
+
+    const topRow = worstRows.first();
+    const topProviderId = await topRow.getAttribute("data-provider-id");
+    const topFailed = Number(await topRow.getAttribute("data-failed"));
+    await expect(
+      page.getByTestId(`provider-worst-bar-${topProviderId}`),
+    ).toHaveAttribute("data-width", "100.0");
+    await expect(
+      page.getByTestId(`provider-worst-failed-${topProviderId}`),
+    ).toContainText(`${topFailed.toLocaleString("en-GB")} failed`);
+    await expect(
+      page.getByTestId(`provider-worst-rate-${topProviderId}`),
+    ).toContainText("%");
+    await expect(
+      page.getByTestId(`provider-worst-severity-${topProviderId}`),
+    ).toHaveAttribute("data-rate-tone");
+
+    // Severity uses success-rate thresholds, not failure-volume rank alone.
+    const thermolinks = page.getByTestId("provider-worst-row-thermolinks-2");
+    await expect(thermolinks).toBeVisible();
+    await expect(
+      page.getByTestId("provider-worst-severity-thermolinks-2"),
+    ).toHaveAttribute("data-rate-tone", "good");
+    await expect(
+      page.getByTestId("provider-worst-severity-thermolinks-2"),
+    ).toContainText("Healthy");
+
+    // Row click opens the corresponding provider detail view.
+    await thermolinks.click();
+    const drawer = page.getByTestId("provider-detail-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("heading", { name: "THERMOLINKS — 2" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+
+    // Both widget period selectors are synchronised with the dashboard period.
+    const failedOnLoad = Number(
+      await worstRows.first().getAttribute("data-failed"),
+    );
+    await page.getByTestId("provider-worst-period-select").selectOption("30m");
+    await expect(page.getByTestId("provider-worst-period-select")).toHaveValue(
+      "30m",
+    );
+    await expect(page.getByTestId("provider-success-period-select")).toHaveValue(
+      "30m",
+    );
+    await expect(page.getByTestId("provider-period-select")).toHaveValue("30m");
+    const failedAt30m = Number(
+      await page
+        .locator('[data-testid^="provider-worst-row-"]')
+        .first()
+        .getAttribute("data-failed"),
+    );
+    expect(failedAt30m).toBeLessThan(failedOnLoad);
+    await expect(page.getByTestId("provider-worst-list")).toBeVisible();
+
+    await page
+      .getByTestId("provider-success-period-select")
+      .selectOption("6h");
+    await expect(page.getByTestId("provider-worst-period-select")).toHaveValue(
+      "6h",
+    );
+    await expect(page.getByTestId("provider-success-period-select")).toHaveValue(
+      "6h",
+    );
+    await expect(page.getByTestId("provider-period-select")).toHaveValue("6h");
+
+    // Success-rate provider labels are clickable and open details.
+    await page.getByTestId("provider-period-select").selectOption("24h");
+    await page.getByTestId("provider-search").fill("OPAY");
+    await page.getByTestId("provider-success-rate-chart-label-opay").click();
+    await expect(page.getByTestId("provider-detail-drawer")).toBeVisible();
+    await expect(
+      page.getByTestId("provider-detail-drawer").getByRole("heading", {
+        name: "OPAY",
+      }),
+    ).toBeVisible();
   });
 
   test("shows provider detail overview, category metrics, service breakdown, failures and history", async ({
