@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUserManagement } from "@/features/user-management/context/user-management-context";
+import { cn } from "@/lib/utils";
 import {
   getRoleStaff,
 } from "@/features/user-management/lib/user-management";
@@ -173,7 +174,7 @@ export function RolePermissionDialog({
             </div>
 
             <div
-              className="mt-4 max-h-[52vh] space-y-2 overflow-y-auto pr-1"
+              className="@container mt-4 max-h-[52vh] space-y-2 overflow-y-auto pr-1"
               data-testid="permission-matrix"
             >
               {grouped.length === 0 ? (
@@ -197,7 +198,7 @@ export function RolePermissionDialog({
                   return (
                     <div
                       key={category.id}
-                      className="rounded-lg border border-border bg-card"
+                      className="overflow-hidden rounded-lg border border-border bg-card"
                       data-testid={`permission-category-${category.id}`}
                     >
                       <div className="flex items-center gap-2 px-3 py-2.5">
@@ -245,14 +246,22 @@ export function RolePermissionDialog({
                         </button>
                       </div>
                       {isExpanded ? (
-                        <ul className="divide-y divide-border border-t border-border">
+                        <ul className="grid grid-cols-1 gap-px border-t border-border bg-border @md:grid-cols-2 @xl:grid-cols-3">
                           {categoryPermissions.map((permission) => (
                             <li
                               key={permission.id}
-                              className="flex items-center gap-2 px-3 py-2"
+                              className={cn(
+                                "flex min-w-0 items-start gap-2 bg-card px-3 py-2 transition-colors hover:bg-muted/40",
+                                draft.has(permission.id) &&
+                                  "bg-accent hover:bg-accent",
+                              )}
+                              data-selected={
+                                draft.has(permission.id) ? "true" : "false"
+                              }
                               data-testid={`permission-row-${permission.id}`}
                             >
                               <Checkbox
+                                className="mt-0.5"
                                 checked={draft.has(permission.id)}
                                 onCheckedChange={(checked) =>
                                   togglePermission(
@@ -263,11 +272,11 @@ export function RolePermissionDialog({
                                 aria-label={permission.name}
                                 data-testid={`permission-checkbox-${permission.id}`}
                               />
-                              <div className="min-w-0">
-                                <p className="text-[10px] font-medium text-foreground">
+                              <div className="min-w-0 flex-1">
+                                <p className="text-[10px] leading-4 font-medium break-words text-foreground">
                                   {permission.name}
                                 </p>
-                                <p className="mt-0.5 font-mono text-[9px] text-muted-foreground">
+                                <p className="mt-0.5 font-mono text-[9px] leading-4 break-all text-muted-foreground">
                                   {permission.key}
                                 </p>
                               </div>

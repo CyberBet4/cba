@@ -104,7 +104,7 @@ The existing details content and actions are retained inside the right-side draw
 
 - The Roles page header includes a primary **Create Role** button that opens the creation flow in a right-side drawer over the directory.
 - **Role Information:** required Role Name and optional Description inputs. Role names are trimmed, empty names are rejected inline, duplicates are blocked case-insensitively after trimming, and Create Role stays disabled until valid.
-- **Assign Permissions:** the same category-grouped permission matrix as role configuration, with expand/collapse categories, individual permission selection, per-category select/deselect-all, search across names and technical keys, per-category selected counts and total selected count (`N of 285 selected`).
+- **Assign Permissions:** the same compact category-grouped permission grid as role configuration, with expand/collapse categories, individual permission selection, per-category select/deselect-all, search across names and technical keys, per-category selected counts and total selected count (`N of 285 selected`).
 - Category selection affects only that category's own permissions; the separate duplicate Loan Management categories remain independent.
 - **Empty selection:** roles may be created with zero permissions, showing `No permissions selected` and a permission count of zero without auto-assigning any permissions.
 - Footer actions: **Cancel** and **Create Role**. Creation trims role text, stores the role and selected permission IDs in shared User Management state, assigns a stable custom role ID and creation timestamp, closes the drawer, shows a success notification, clears directory filters and sorts newest first so the new role appears immediately.
@@ -113,10 +113,11 @@ The existing details content and actions are retained inside the right-side draw
 ### Configure role permissions
 
 - Category-based permission matrix with expandable/collapsible categories.
-- Search across permission names and technical keys.
-- Individual permission checkboxes.
-- Category-level checkbox with selected/indeterminate state; toggling a category only affects permissions belonging to that category.
-- Selected permission count updates live.
+- Search across permission names and technical keys; matching results stay grouped under their categories.
+- Expanded categories render a compact responsive permission grid using container-width breakpoints: 3 permissions per row when wide, 2 at medium widths and 1 on narrow mobile. This applies to both role configuration and Create Role.
+- Each grid cell contains the checkbox, readable permission name (wrapping naturally) and smaller muted monospace codename beneath it; selected cells use a subtle accent background and unselected cells stay on card background with light separators.
+- Individual permission checkboxes and category-level select-all/deselect-all with selected/indeterminate state; toggling a category only affects permissions belonging to that category.
+- Selected permission counts update immediately.
 - **Review changes** step shows:
   - Permissions being added.
   - Permissions being removed.
@@ -174,6 +175,7 @@ The existing details content and actions are retained inside the right-side draw
 - Multiple role assignment, duplicate prevention, role removal while keeping Active status, effective permission recalculation and cross-view staff counts.
 - Category-based permission matrix selection, category selection, search, review step, save and updates to role, staff and activity views.
 - Role edit/delete and staff assignment recalculation.
+- Compact responsive permission grid columns (3 wide / 2 medium / 1 narrow), cell structure, selected styling, category/individual selection, search grouping and immediate counts in both role configuration and Create Role.
 - Create Role drawer validation, category-aware permission selection, search, counts, duplicate/empty checking, zero-permission creation, immediate directory refresh, details/configure/edit support and staff assignment availability.
 - Roles icon-only More Options dropdowns: no permanent action labels, four icon menu items, destructive separated Delete, per-row menus, outside/Escape dismissal, viewport-safe positioning, View drawer state preservation and existing action flows.
 - Category details/edit/delete with duplicate Loan Management preservation and permission count reconciliation.

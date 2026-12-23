@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { openWorkspace } from "./helpers";
 
@@ -30,6 +30,26 @@ async function openStaffViaNav(page: Page, name: string, id: string) {
 function rowsForRole(page: Page, roleName: string) {
   return page.locator(
     `[data-testid^="role-row-"][data-role-name="${roleName}"]`,
+  );
+}
+
+function permissionGridColumns(locator: Locator) {
+  return locator.evaluate(
+    (element) =>
+      getComputedStyle(element).gridTemplateColumns
+        .split(" ")
+        .filter(Boolean).length,
+  );
+}
+
+function permissionGridRows(locator: Locator) {
+  return locator.evaluate(
+    (element) =>
+      new Set(
+        Array.from(element.children).map((child) =>
+          Math.round(child.getBoundingClientRect().top),
+        ),
+      ).size,
   );
 }
 
@@ -592,6 +612,134 @@ test.describe("User Management", () => {
       "data-permission-count",
       "0",
     );
+  });
+
+  test("permission category accordions use a compact responsive permission grid", async ({
+    page,
+  }) => {
+    await openWorkspace(page, "/user-management/roles");
+    await openRoleActionsMenu(page, "role_operations_officer");
+    await page.getByTestId("configure-role-role_operations_officer").click();
+    const dialog = page.getByTestId("role-permission-dialog");
+    await expect(dialog).toBeVisible();
+    await page
+      .getByTestId("permission-category-toggle-cat_system_configuration")
+      .click();
+    const category = page.getByTestId(
+      "permission-category-cat_system_configuration",
+    );
+    const rows = category.locator('[data-testid^="permission-row-"]');
+    await expect(rows).toHaveCount(8);
+    const list = category.locator("ul");
+    await expect(list).toHaveClass(/grid/);
+    await expect
+      .poll(() => permissionGridColumns(list))
+      .toBe(3);
+    expect(await permissionGridRows(list)).toBeLessThanOrEqual(3);
+    const firstRow = rows.first();
+    await expect(firstRow).toContainText("View system");
+    await expect(firstRow).toContainText("view_system");
+    await expect(firstRow).toHaveAttribute("data-selected", "false");
+    const structure = await firstRow.evaluate((row) => ({
+      checkboxes: row.querySelectorAll('[data-slot="checkbox"]').length,
+      paragraphs: row.querySelectorAll("p").length,
+    }));
+    expect(structure).toEqual({ checkboxes: 1, paragraphs: 2 });
+    const firstCheckbox = firstRow.locator(
+      '[data-testid^="permission-checkbox-"]',
+    );
+    await expect(firstCheckbox).toBeVisible();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "54 of 285 selected",
+    );
+
+    // Individual and category selection stay immediate and visually distinct.
+    await firstCheckbox.click();
+    await expect(firstRow).toHaveAttribute("data-selected", "true");
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "55 of 285 selected",
+    );
+    await firstCheckbox.click();
+    await expect(firstRow).toHaveAttribute("data-selected", "false");
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "54 of 285 selected",
+    );
+    const categoryCheckbox = page.getByTestId(
+      "permission-category-checkbox-cat_system_configuration",
+    );
+    await categoryCheckbox.click();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "62 of 285 selected",
+    );
+    const allSelected = await rows.evaluateAll((items) =>
+      items.every((item) => item.getAttribute("data-selected") === "true"),
+    );
+    expect(allSelected).toBe(true);
+    await categoryCheckbox.click();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "54 of 285 selected",
+    );
+
+    // Search keeps the category grouping and renders compact grid cells.
+    await page.getByTestId("permission-matrix-search").fill("view_system");
+    await expect(
+      category.getByTestId("permission-row-perm_089"),
+    ).toBeVisible();
+    await expect(category).toContainText("0 of 8 selected");
+
+    // Container-width grid: 3 on wide, 2 on medium, 1 on narrow.
+    await page.getByTestId("permission-matrix-search").fill("");
+    await page.setViewportSize({ width: 640, height: 900 });
+    await expect.poll(() => permissionGridColumns(list)).toBe(2);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => permissionGridColumns(list)).toBe(1);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(false);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+
+    // Create Role drawer uses the same responsive compact grid.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.getByTestId("create-role-button").click();
+    const drawer = page.getByTestId("create-role-drawer");
+    await expect(drawer).toBeVisible();
+    await page
+      .getByTestId("permission-category-toggle-cat_user_management")
+      .click();
+    const drawerCategory = page.getByTestId(
+      "permission-category-cat_user_management",
+    );
+    const drawerRows = drawerCategory.locator(
+      '[data-testid^="permission-row-"]',
+    );
+    await expect(drawerRows.first()).toBeVisible();
+    const drawerList = drawerCategory.locator("ul");
+    await expect
+      .poll(() => permissionGridColumns(drawerList))
+      .toBe(3);
+    expect(await permissionGridRows(drawerList)).toBeLessThanOrEqual(3);
+    await page.setViewportSize({ width: 768, height: 900 });
+    await expect
+      .poll(() => permissionGridColumns(drawerList))
+      .toBe(2);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => permissionGridColumns(drawerList))
+      .toBe(1);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(false);
+    await page.getByTestId("create-role-cancel").click();
+    await expect(drawer).toHaveCount(0);
   });
 
   test("staff directory supports search, filters, sorting and pagination", async ({
