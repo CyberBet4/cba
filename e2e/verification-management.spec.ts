@@ -47,7 +47,7 @@ async function openSystemPageAsAdmin(page: Page) {
 }
 
 test.describe("System Administrator — direct BVN reset on behalf", () => {
-  test("shows Verification Management under System with summary, recent activity, table and search", async ({
+  test("shows Verification Management under System with summary, reset activity tab, records table and search", async ({
     page,
   }) => {
     await openWorkspace(page, "/system/verification-management");
@@ -86,14 +86,38 @@ test.describe("System Administrator — direct BVN reset on behalf", () => {
       "1",
     );
 
-    // Recent administrative reset activity includes seeded records.
-    const recent = page.getByTestId("recent-admin-reset-activity");
-    await expect(recent).toContainText("Rita Nwosu");
-    await expect(recent).toContainText("222••••••812");
-    await expect(recent).toContainText("System Administrator on behalf of Demo Operator");
-    await expect(recent).toContainText("Attempts 1 → 0");
-    await expect(recent).toContainText("John Okonkwo");
-    await expect(recent).toContainText("RST-BVN-2026-0089");
+    // Administrative reset activity lives in a tab on the records card.
+    await expect(
+      page.getByRole("heading", {
+        name: "Recent Administrative Reset Activity",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    const tabs = page.getByTestId("verification-tabs");
+    await expect(tabs.getByRole("tab")).toHaveCount(2);
+    const recordsTab = page.getByTestId("verification-tab-records");
+    const activityTab = page.getByTestId("verification-tab-activity");
+    await expect(recordsTab).toHaveAttribute("aria-selected", "true");
+    await expect(recordsTab).toContainText("BVN Verification Records");
+    await expect(activityTab).toHaveAttribute("aria-selected", "false");
+    await expect(activityTab).toContainText("Administrative Reset Activity");
+    await activityTab.click();
+    await expect(activityTab).toHaveAttribute("aria-selected", "true");
+    await expect(recordsTab).toHaveAttribute("aria-selected", "false");
+    await expect(page.getByTestId("bvn-records-table")).toHaveCount(0);
+    const activityPanel = page.getByTestId("admin-reset-activity-panel");
+    await expect(activityPanel).toBeVisible();
+    await expect(activityPanel).toContainText("Rita Nwosu");
+    await expect(activityPanel).toContainText("222••••••812");
+    await expect(activityPanel).toContainText(
+      "System Administrator on behalf of Demo Operator",
+    );
+    await expect(activityPanel).toContainText("Attempts 1 → 0");
+    await expect(activityPanel).toContainText("John Okonkwo");
+    await expect(activityPanel).toContainText("RST-BVN-2026-0089");
+    await recordsTab.click();
+    await expect(recordsTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("bvn-records-table")).toBeVisible();
 
     const rows = page.locator('[data-testid^="verification-row-"]');
     await expect(rows).toHaveCount(13);
@@ -212,12 +236,14 @@ test.describe("System Administrator — direct BVN reset on behalf", () => {
     await expect(page.getByTestId("admin-reset-metric-today")).toContainText(
       "2",
     );
-    const recent = page.getByTestId("recent-admin-reset-activity");
-    await expect(recent).toContainText("Ngozi Eze");
-    await expect(recent).toContainText("System Administrator");
-    await expect(recent).toContainText("on behalf of Triumph Anazia");
-    await expect(recent).toContainText("Attempts 1 → 0");
-    await expect(recent).toContainText(
+    await page.getByTestId("verification-tab-activity").click();
+    const activityPanel = page.getByTestId("admin-reset-activity-panel");
+    await expect(activityPanel).toBeVisible();
+    await expect(activityPanel).toContainText("Ngozi Eze");
+    await expect(activityPanel).toContainText("System Administrator");
+    await expect(activityPanel).toContainText("on behalf of Triumph Anazia");
+    await expect(activityPanel).toContainText("Attempts 1 → 0");
+    await expect(activityPanel).toContainText(
       "Customer identity confirmed at branch; reset BVN attempts.",
     );
 

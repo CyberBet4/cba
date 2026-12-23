@@ -385,9 +385,10 @@ test.describe("Customer Details — KYC and additional management sections", () 
     await expect(page.getByTestId("admin-reset-metric-today")).toContainText(
       "1",
     );
-    await expect(
-      page.getByTestId("recent-admin-reset-activity"),
-    ).toContainText("Rita Nwosu");
+    await page.getByTestId("verification-tab-activity").click();
+    const activityPanel = page.getByTestId("admin-reset-activity-panel");
+    await expect(activityPanel).toContainText("Rita Nwosu");
+    await page.getByTestId("verification-tab-records").click();
     await page.getByTestId("verification-search").fill("Adaeze Okafor");
     const row = page.getByTestId("verification-row-cus_1001");
     await expect(row).toBeVisible();
@@ -435,11 +436,12 @@ test.describe("Customer Details — KYC and additional management sections", () 
     await expect(page.getByTestId("admin-reset-metric-today")).toContainText(
       "2",
     );
-    const recent = page.getByTestId("recent-admin-reset-activity");
-    await expect(recent).toContainText("Adaeze Okafor");
-    await expect(recent).toContainText("Triumph Anazia");
-    await expect(recent).toContainText("Attempts 0 → 0");
-    await expect(recent).toContainText(
+    await page.getByTestId("verification-tab-activity").click();
+    const updatedActivityPanel = page.getByTestId("admin-reset-activity-panel");
+    await expect(updatedActivityPanel).toContainText("Adaeze Okafor");
+    await expect(updatedActivityPanel).toContainText("Triumph Anazia");
+    await expect(updatedActivityPanel).toContainText("Attempts 0 → 0");
+    await expect(updatedActivityPanel).toContainText(
       "Customer identity confirmed at branch; reset BVN attempts.",
     );
 

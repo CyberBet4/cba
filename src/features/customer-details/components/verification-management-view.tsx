@@ -43,6 +43,7 @@ import {
 } from "@/features/customer-details/mock-customer-sections";
 import { CUSTOMERS } from "@/features/customer-details/mock-data";
 import { formatDateTime } from "@/features/reporting/lib/format";
+import { cn } from "@/lib/utils";
 import type { KycVerificationRecord } from "@/features/customer-details/types";
 import type { KycPolicySnapshot } from "@/features/customer-details/lib/kyc";
 
@@ -57,6 +58,11 @@ interface BvnRow {
   maxAttempts: number;
   policy: KycPolicySnapshot;
 }
+
+const VERIFICATION_TABS = [
+  { id: "records", label: "BVN Verification Records" },
+  { id: "activity", label: "Administrative Reset Activity" },
+] as const;
 
 function defaultBeneficiary(row: BvnRow) {
   const latestNormalReset = [...getKycResets(row.identifierKey)]
@@ -86,6 +92,9 @@ export function VerificationManagementView() {
   const [revision, setRevision] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState<
+    (typeof VERIFICATION_TABS)[number]["id"]
+  >("records");
   const [resetTarget, setResetTarget] = useState<BvnRow | null>(null);
 
   const rows = useMemo<BvnRow[]>(() => {
@@ -252,62 +261,61 @@ export function VerificationManagementView() {
       </div>
 
       <SectionCard
-        title="Recent Administrative Reset Activity"
-        description="Latest resets performed on behalf of an administrator."
-        testId="recent-admin-reset-activity"
-      >
-        {administrativeResets.length === 0 ? (
-          <EmptyState
-            title="No administrative resets recorded"
-            description="Administrative resets will appear here after a System Administrator resets a BVN on behalf of an administrator."
-            testId="recent-admin-reset-empty"
-          />
-        ) : (
-          <ol className="divide-y divide-border">
-            {administrativeResets.slice(0, 5).map((reset) => (
-              <li
-                key={reset.id}
-                className="py-2.5 first:pt-0 last:pb-0"
-                data-testid={`admin-reset-activity-${reset.reference}`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] font-medium text-foreground">
-                    {reset.customerName ?? "Customer"} ·{" "}
-                    <span className="tabular-nums">
-                      {reset.maskedIdentifier ?? "BVN"}
-                    </span>
-                  </p>
-                  <Badge variant="outline">Administrative</Badge>
-                </div>
-                <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
-                  {reset.reference} · {formatDateTime(reset.resetAt)} ·{" "}
-                  {reset.resetBy} on behalf of{" "}
-                  {reset.onBehalfOf ?? "administrator"} · Attempts{" "}
-                  {reset.previousAttempts} → {reset.newAttempts}
-                </p>
-                <p className="mt-0.5 text-[10px] leading-4 text-foreground">
-                  {reset.reason}
-                </p>
-              </li>
-            ))}
-          </ol>
-        )}
-      </SectionCard>
-
-      <SectionCard
         title="BVN Verification Records"
-        description="Resetting attempts affects the underlying BVN and does not change the normal reset allowance."
+        description={
+          activeTab === "records"
+            ? "Resetting attempts affects the underlying BVN and does not change the normal reset allowance."
+            : "Latest resets performed on behalf of an administrator."
+        }
         action={
           <Badge variant="outline">
-            {filteredRows.length} of {rows.length}
+            {activeTab === "records"
+              ? `${filteredRows.length} of ${rows.length}`
+              : `${administrativeResets.length} reset${
+                  administrativeResets.length === 1 ? "" : "s"
+                }`}
           </Badge>
         }
         testId="bvn-records-section"
       >
-        <div className="mb-3 max-w-md space-y-1.5">
-          <Label htmlFor="verification-search" className="text-[10px]">
-            Search
-          </Label>
+        <div
+          role="tablist"
+          aria-label="BVN verification views"
+          className="mb-4 flex gap-1 overflow-x-auto border-b border-border"
+          data-testid="verification-tabs"
+        >
+          {VERIFICATION_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              id={`verification-tab-${tab.id}`}
+              aria-selected={activeTab === tab.id}
+              aria-controls={`verification-panel-${tab.id}`}
+              onClick={() => setActiveTab(tab.id)}
+              data-testid={`verification-tab-${tab.id}`}
+              className={cn(
+                "relative -mb-px shrink-0 border-b-2 px-3 py-2.5 text-[12px] font-medium transition-colors focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none",
+                activeTab === tab.id
+                  ? "border-foreground text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === "records" ? (
+          <div
+            role="tabpanel"
+            id="verification-panel-records"
+            aria-labelledby="verification-tab-records"
+          >
+            <div className="mb-3 max-w-md space-y-1.5">
+              <Label htmlFor="verification-search" className="text-[10px]">
+                Search
+              </Label>
           <Input
             id="verification-search"
             data-testid="verification-search"
@@ -419,6 +427,55 @@ export function VerificationManagementView() {
           Prototype data only. Resets are shared with Customer Details KYC
           through session-scoped mock state.
         </p>
+          </div>
+        ) : (
+          <div
+            role="tabpanel"
+            id="verification-panel-activity"
+            aria-labelledby="verification-tab-activity"
+            data-testid="admin-reset-activity-panel"
+          >
+            {administrativeResets.length === 0 ? (
+              <EmptyState
+                title="No administrative resets recorded"
+                description="Administrative resets will appear here after a System Administrator resets a BVN on behalf of an administrator."
+                testId="admin-reset-activity-empty"
+              />
+            ) : (
+              <ol
+                className="divide-y divide-border"
+                data-testid="admin-reset-activity-list"
+              >
+                {administrativeResets.map((reset) => (
+                  <li
+                    key={reset.id}
+                    className="py-2.5 first:pt-0 last:pb-0"
+                    data-testid={`admin-reset-activity-${reset.reference}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] font-medium text-foreground">
+                        {reset.customerName ?? "Customer"} ·{" "}
+                        <span className="tabular-nums">
+                          {reset.maskedIdentifier ?? "BVN"}
+                        </span>
+                      </p>
+                      <Badge variant="outline">Administrative</Badge>
+                    </div>
+                    <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
+                      {reset.reference} · {formatDateTime(reset.resetAt)} ·{" "}
+                      {reset.resetBy} on behalf of{" "}
+                      {reset.onBehalfOf ?? "administrator"} · Attempts{" "}
+                      {reset.previousAttempts} → {reset.newAttempts}
+                    </p>
+                    <p className="mt-0.5 text-[10px] leading-4 text-foreground">
+                      {reset.reason}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
       </SectionCard>
 
       {resetTarget ? (
