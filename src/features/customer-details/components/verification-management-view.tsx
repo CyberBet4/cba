@@ -452,22 +452,50 @@ export function VerificationManagementView() {
                     className="py-2.5 first:pt-0 last:pb-0"
                     data-testid={`admin-reset-activity-${reset.reference}`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11px] font-medium text-foreground">
-                        {reset.customerName ?? "Customer"} ·{" "}
-                        <span className="tabular-nums">
-                          {reset.maskedIdentifier ?? "BVN"}
-                        </span>
-                      </p>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-[11px] leading-4 text-foreground">
+                          <span className="font-medium">Administrator:</span>{" "}
+                          {reset.resetBy}
+                        </p>
+                        <p className="text-[11px] leading-4 text-foreground">
+                          <span className="font-medium">
+                            {reset.verificationType}:
+                          </span>{" "}
+                          <span className="tabular-nums">
+                            {reset.maskedIdentifier ?? "Not available"}
+                          </span>
+                        </p>
+                      </div>
                       <Badge variant="outline">Administrative</Badge>
                     </div>
                     <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
-                      {reset.reference} · {formatDateTime(reset.resetAt)} ·{" "}
-                      {reset.resetBy} on behalf of{" "}
-                      {reset.onBehalfOf ?? "administrator"} · Attempts{" "}
-                      {reset.previousAttempts} → {reset.newAttempts}
+                      {formatDateTime(reset.resetAt)}
+                      {reset.onBehalfOf
+                        ? ` · On behalf of ${reset.onBehalfOf}`
+                        : ""}
                     </p>
-                    <p className="mt-0.5 text-[10px] leading-4 text-foreground">
+                    <dl className="mt-1 grid gap-x-4 gap-y-0.5 text-[10px] leading-4 sm:grid-cols-2">
+                      <div className="flex flex-wrap gap-x-1">
+                        <dt className="font-medium text-foreground">
+                          Attempts reset:
+                        </dt>{" "}
+                        <dd className="tabular-nums text-muted-foreground">
+                          {reset.previousAttempts} attempt
+                          {reset.previousAttempts === 1 ? "" : "s"}
+                        </dd>
+                      </div>
+                      <div className="flex flex-wrap gap-x-1">
+                        <dt className="font-medium text-foreground">
+                          Remaining attempts:
+                        </dt>{" "}
+                        <dd className="tabular-nums text-muted-foreground">
+                          {reset.newAttempts}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p className="mt-1 text-[10px] leading-4 text-foreground">
+                      <span className="font-medium">Reason:</span>{" "}
                       {reset.reason}
                     </p>
                   </li>

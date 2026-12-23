@@ -107,14 +107,27 @@ test.describe("System Administrator — direct BVN reset on behalf", () => {
     await expect(page.getByTestId("bvn-records-table")).toHaveCount(0);
     const activityPanel = page.getByTestId("admin-reset-activity-panel");
     await expect(activityPanel).toBeVisible();
-    await expect(activityPanel).toContainText("Rita Nwosu");
-    await expect(activityPanel).toContainText("222••••••812");
-    await expect(activityPanel).toContainText(
-      "System Administrator on behalf of Demo Operator",
+    await expect(activityPanel).not.toContainText("RST-BVN");
+    await expect(activityPanel).not.toContainText("→");
+    const ritaReset = page.getByTestId("admin-reset-activity-RST-BVN-2026-0106");
+    await expect(ritaReset).toContainText("Administrator: System Administrator");
+    await expect(ritaReset).toContainText("BVN: 222••••••812");
+    await expect(ritaReset).toContainText("On behalf of Demo Operator");
+    await expect(ritaReset).toContainText(/\d{2} \w{3} \d{4}/);
+    await expect(ritaReset).toContainText("Attempts reset: 1 attempt");
+    await expect(ritaReset).toContainText("Remaining attempts: 0");
+    await expect(ritaReset).toContainText(
+      "Reason: Customer identity confirmed at branch; BVN attempts reset on behalf of Banking Operations.",
     );
-    await expect(activityPanel).toContainText("Attempts 1 → 0");
-    await expect(activityPanel).toContainText("John Okonkwo");
-    await expect(activityPanel).toContainText("RST-BVN-2026-0089");
+    const johnReset = page.getByTestId("admin-reset-activity-RST-BVN-2026-0089");
+    await expect(johnReset).toContainText("Administrator: System Administrator");
+    await expect(johnReset).toContainText("BVN: 222••••••819");
+    await expect(johnReset).toContainText("On behalf of Demo Operator");
+    await expect(johnReset).toContainText("Attempts reset: 3 attempts");
+    await expect(johnReset).toContainText("Remaining attempts: 0");
+    await expect(johnReset).toContainText(
+      "Reason: Customer identity confirmed at branch; BVN attempts reset on behalf of Banking Operations.",
+    );
     await recordsTab.click();
     await expect(recordsTab).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("bvn-records-table")).toBeVisible();
@@ -239,12 +252,24 @@ test.describe("System Administrator — direct BVN reset on behalf", () => {
     await page.getByTestId("verification-tab-activity").click();
     const activityPanel = page.getByTestId("admin-reset-activity-panel");
     await expect(activityPanel).toBeVisible();
-    await expect(activityPanel).toContainText("Ngozi Eze");
-    await expect(activityPanel).toContainText("System Administrator");
-    await expect(activityPanel).toContainText("on behalf of Triumph Anazia");
-    await expect(activityPanel).toContainText("Attempts 1 → 0");
-    await expect(activityPanel).toContainText(
-      "Customer identity confirmed at branch; reset BVN attempts.",
+    await expect(activityPanel).not.toContainText("RST-BVN-2026-0109");
+    await expect(activityPanel).not.toContainText("→");
+    const latestReset = page
+      .locator('li[data-testid^="admin-reset-activity-"]')
+      .filter({
+        hasText:
+          "Reason: Customer identity confirmed at branch; reset BVN attempts.",
+      });
+    await expect(latestReset).toHaveCount(1);
+    await expect(latestReset).toContainText(
+      "Administrator: System Administrator",
+    );
+    await expect(latestReset).toContainText("BVN: 222••••••201");
+    await expect(latestReset).toContainText("On behalf of Triumph Anazia");
+    await expect(latestReset).toContainText("Attempts reset: 1 attempt");
+    await expect(latestReset).toContainText("Remaining attempts: 0");
+    await expect(latestReset).toContainText(
+      "Reason: Customer identity confirmed at branch; reset BVN attempts.",
     );
 
     // Customer Details reflects the new attempt counter and administrative history.
