@@ -17,6 +17,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,6 +61,7 @@ function EditPermissionDialog({
   const [name, setName] = useState(permission.name);
   const [categoryId, setCategoryId] = useState(permission.categoryId);
   const [error, setError] = useState<string | null>(null);
+  const dialog = useAnimatedDialogClose(onClose);
 
   function submit() {
     const result = updatePermission(permission.id, { name, categoryId });
@@ -67,11 +69,11 @@ function EditPermissionDialog({
       setError(result.error ?? "Permission could not be updated.");
       return;
     }
-    onClose();
+    dialog.requestClose();
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent data-testid="edit-permission-dialog">
         <DialogTitle>Edit permission</DialogTitle>
         <DialogDescription>
@@ -130,7 +132,11 @@ function EditPermissionDialog({
           ) : null}
         </div>
         <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => dialog.requestClose()}
+          >
             Cancel
           </Button>
           <Button
@@ -426,13 +432,9 @@ export function PermissionsView() {
           description={selected.key}
           onClose={() => setSelectedId(null)}
           testId="permission-detail-drawer"
-          footer={
+          footer={(requestClose) => (
             <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setSelectedId(null)}
-              >
+              <Button type="button" variant="secondary" onClick={requestClose}>
                 Close
               </Button>
               <Button
@@ -444,7 +446,7 @@ export function PermissionsView() {
                 Edit
               </Button>
             </div>
-          }
+          )}
         >
           <div className="space-y-4">
             <SectionCard title="Permission details" testId="permission-overview">

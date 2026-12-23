@@ -12,6 +12,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -461,6 +462,7 @@ function ResetOnBehalfDialog({
   const [beneficiary, setBeneficiary] = useState(() => defaultBeneficiary(row));
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const dialog = useAnimatedDialogClose(onCancel);
 
   function submit() {
     if (!reason.trim()) {
@@ -472,11 +474,11 @@ function ResetOnBehalfDialog({
       setError(result.error ?? "The reset could not be completed.");
       return;
     }
-    onCancel();
+    dialog.requestClose();
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent
         className="max-h-[88vh] max-w-lg overflow-y-auto"
         data-testid="reset-on-behalf-dialog"
@@ -556,7 +558,7 @@ function ResetOnBehalfDialog({
           <Button
             type="button"
             variant="secondary"
-            onClick={onCancel}
+            onClick={() => dialog.requestClose()}
             data-testid="reset-on-behalf-cancel"
           >
             Cancel

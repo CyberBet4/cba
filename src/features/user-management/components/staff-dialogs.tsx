@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,6 +38,7 @@ export function EditStaffDialog({
   const [email, setEmail] = useState(staff.email);
   const [phone, setPhone] = useState(staff.phone);
   const [error, setError] = useState<string | null>(null);
+  const dialog = useAnimatedDialogClose(onClose);
 
   function submit() {
     const result = updateStaff(staff.id, { fullName, email, phone });
@@ -45,11 +47,11 @@ export function EditStaffDialog({
       return;
     }
     onSaved?.("Staff details updated.");
-    onClose();
+    dialog.requestClose();
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent data-testid="edit-staff-dialog">
         <DialogTitle>Edit staff</DialogTitle>
         <DialogDescription>Update staff contact details.</DialogDescription>
@@ -102,7 +104,11 @@ export function EditStaffDialog({
           ) : null}
         </div>
         <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => dialog.requestClose()}
+          >
             Cancel
           </Button>
           <Button
@@ -136,6 +142,7 @@ export function ManageRolesDialog({
   const member = staff.find((entry) => entry.id === staffId);
   const [selectedRoleId, setSelectedRoleId] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const dialog = useAnimatedDialogClose(onClose);
 
   const assignedRoles = member ? getStaffAssignedRoles(roles, member) : [];
   const unassignedRoles = roles.filter(
@@ -175,7 +182,7 @@ export function ManageRolesDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent
         className="max-h-[88vh] max-w-2xl overflow-y-auto"
         data-testid="manage-roles-dialog"
@@ -322,7 +329,7 @@ export function ManageRolesDialog({
           <Button
             type="button"
             variant="secondary"
-            onClick={onClose}
+            onClick={() => dialog.requestClose()}
             data-testid="manage-roles-close"
           >
             Done
@@ -350,19 +357,24 @@ export function ConfirmStaffActionDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const dialog = useAnimatedDialogClose(onCancel);
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent data-testid={testId}>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
         <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => dialog.requestClose()}
+          >
             Cancel
           </Button>
           <Button
             type="button"
             variant={destructive ? "destructive" : undefined}
-            onClick={onConfirm}
+            onClick={() => dialog.requestClose(onConfirm)}
             data-testid={`${testId}-confirm`}
           >
             {confirmLabel}

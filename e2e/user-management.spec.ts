@@ -272,16 +272,18 @@ test.describe("User Management", () => {
       drawer.getByRole("heading", { name: firstRoleName, exact: true }),
     ).toBeVisible();
     await expect(page.getByTestId("roles-view")).toBeVisible();
-    const drawerBox = await drawer.boundingBox();
     const viewport = page.viewportSize();
+    await expect
+      .poll(async () => {
+        const box = await drawer.boundingBox();
+        return Math.abs(
+          (box?.x ?? 0) + (box?.width ?? 0) - (viewport?.width ?? 0),
+        );
+      })
+      .toBeLessThan(2);
+    const drawerBox = await drawer.boundingBox();
     expect(drawerBox).not.toBeNull();
-    expect(
-      Math.abs(
-        (drawerBox?.x ?? 0) +
-          (drawerBox?.width ?? 0) -
-          (viewport?.width ?? 0),
-      ),
-    ).toBeLessThan(2);
+    expect(drawerBox?.width ?? 0).toBeGreaterThan(300);
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
     await expect(page.getByTestId("role-search")).toHaveValue("officer");
@@ -1164,6 +1166,7 @@ test.describe("User Management", () => {
       "6 categories",
     );
     await page.getByTestId("manage-roles-close").click();
+    await expect(page.getByTestId("manage-roles-dialog")).toHaveCount(0);
 
     await expect(page.getByTestId("staff-overview")).toContainText("Active");
     await expect(page.getByTestId("staff-assigned-role-role_internal_auditor")).toBeVisible();
@@ -1774,15 +1777,16 @@ test.describe("User Management", () => {
     await expect(page.getByTestId("staff-directory")).toBeVisible();
 
     const viewport = page.viewportSize();
+    await expect
+      .poll(async () => {
+        const box = await drawer.boundingBox();
+        return Math.abs(
+          (box?.x ?? 0) + (box?.width ?? 0) - (viewport?.width ?? 0),
+        );
+      })
+      .toBeLessThan(2);
     const drawerBox = await drawer.boundingBox();
     expect(drawerBox).not.toBeNull();
-    expect(
-      Math.abs(
-        (drawerBox?.x ?? 0) +
-          (drawerBox?.width ?? 0) -
-          (viewport?.width ?? 0),
-      ),
-    ).toBeLessThan(2);
     expect(drawerBox?.width ?? 0).toBeGreaterThan(300);
 
     await page.getByRole("button", { name: "Close details" }).click();
@@ -1851,6 +1855,12 @@ test.describe("User Management", () => {
     await page.getByTestId("staff-search").fill("Amaka");
     await rows.first().getByRole("button", { name: "View" }).click();
     await expect(drawer).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await drawer.boundingBox();
+        return `${Math.round(box?.width ?? 0)}:${Math.round(box?.x ?? -1)}`;
+      })
+      .toBe("390:0");
     const mobileBox = await drawer.boundingBox();
     expect(Math.round(mobileBox?.width ?? 0)).toBe(390);
     expect(Math.round(mobileBox?.x ?? -1)).toBe(0);

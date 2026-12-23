@@ -19,6 +19,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -133,6 +134,7 @@ export function KycTab({
     policy: KycPolicy;
   } | null>(null);
   const [verifyType, setVerifyType] = useState<VerificationType | null>(null);
+  const [resetDialogClosing, setResetDialogClosing] = useState(false);
   const [reason, setReason] = useState("");
   const [resetError, setResetError] = useState<string | null>(null);
 
@@ -154,7 +156,17 @@ export function KycTab({
   ) {
     setReason("");
     setResetError(null);
+    setResetDialogClosing(false);
     setResetDialog({ verification, policy });
+  }
+
+  function closeResetDialog() {
+    setResetDialogClosing(true);
+    window.setTimeout(() => {
+      setResetDialog(null);
+      setResetError(null);
+      setResetDialogClosing(false);
+    }, 175);
   }
 
   function submitReset() {
@@ -167,9 +179,9 @@ export function KycTab({
       setResetError(result.error ?? "The verification limit could not be reset.");
       return;
     }
-    setResetDialog(null);
     setReason("");
     setResetError(null);
+    closeResetDialog();
   }
 
   return (
@@ -431,12 +443,9 @@ export function KycTab({
 
       {resetDialog ? (
         <Dialog
-          open
+          open={!resetDialogClosing}
           onOpenChange={(open) => {
-            if (!open) {
-              setResetDialog(null);
-              setResetError(null);
-            }
+            if (!open) closeResetDialog();
           }}
         >
           <DialogContent
@@ -573,10 +582,7 @@ export function KycTab({
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => {
-                  setResetDialog(null);
-                  setResetError(null);
-                }}
+                onClick={closeResetDialog}
               >
                 Cancel
               </Button>
@@ -646,6 +652,7 @@ function VerificationIdentifierDialog({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<KycLookupResult | null>(null);
+  const dialog = useAnimatedDialogClose(onCancel);
   const type = verification.type;
   const title = `${identifierPresent ? "Update" : "Add"} ${type}`;
   const canVerifyWorkflow = canUpdatePermission && canLookupPermission;
@@ -697,9 +704,10 @@ function VerificationIdentifierDialog({
 
   return (
     <Dialog
-      open
+      open={dialog.open}
       onOpenChange={(open) => {
-        if (!open && !loading) onCancel();
+        if (!open && loading) return;
+        dialog.onOpenChange(open);
       }}
     >
       <DialogContent
@@ -737,7 +745,7 @@ function VerificationIdentifierDialog({
               type="button"
               size="lg"
               className="mt-8 w-full"
-              onClick={onCancel}
+              onClick={() => dialog.requestClose()}
               data-testid="kyc-verify-done"
             >
               Done
@@ -821,7 +829,7 @@ function VerificationIdentifierDialog({
               <Button
                 type="button"
                 variant="secondary"
-                onClick={onCancel}
+                onClick={() => dialog.requestClose()}
                 data-testid="kyc-verify-cancel"
               >
                 Cancel
@@ -864,7 +872,7 @@ function VerificationIdentifierDialog({
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={onCancel}
+                    onClick={() => dialog.requestClose()}
                     data-testid="kyc-verify-close"
                   >
                     Close

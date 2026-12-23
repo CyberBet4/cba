@@ -76,6 +76,7 @@ export function ReportingRecordsTable<T extends { id: string }>({
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<T | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [sort, setSort] = useState<{
     id: string;
     direction: "asc" | "desc";
@@ -258,7 +259,10 @@ export function ReportingRecordsTable<T extends { id: string }>({
                         type="button"
                         variant="ghost"
                         size="icon-sm"
-                        onClick={() => setSelected(row)}
+                        onClick={() => {
+                          setSelected(row);
+                          setDialogOpen(true);
+                        }}
                         aria-label={`View ${detailTitle(row)}`}
                         title="View record"
                       >
@@ -316,9 +320,12 @@ export function ReportingRecordsTable<T extends { id: string }>({
       </Card>
 
       <Dialog
-        open={selected !== null}
+        open={dialogOpen}
         onOpenChange={(open) => {
-          if (!open) setSelected(null);
+          if (!open) {
+            setDialogOpen(false);
+            window.setTimeout(() => setSelected(null), 175);
+          }
         }}
       >
         {selected ? (

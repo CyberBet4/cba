@@ -45,16 +45,21 @@ export function TransactionDetailDrawer({
       description={`${transaction.reference} · ${transaction.category === "savings" ? "Savings transaction" : "Banking transaction"}`}
       onClose={onClose}
       testId="transaction-detail-drawer"
-      footer={
+      footer={(requestClose) => (
         <div className="flex items-center justify-between gap-2">
           <p className="text-[9px] text-muted-foreground">
             Illustrative transaction record · not a live ledger
           </p>
-          <Button type="button" size="sm" variant="secondary" onClick={onClose}>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={requestClose}
+          >
             Close
           </Button>
         </div>
-      }
+      )}
     >
       <div className="space-y-4">
         <div className="rounded-xl border border-border bg-surface-sunken px-4 py-3">

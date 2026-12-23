@@ -174,20 +174,20 @@ export function DocumentsTab({
           description={`${selected.documentType} · ${selected.reference}`}
           onClose={() => setSelected(null)}
           testId="document-details-drawer"
-          footer={
+          footer={(requestClose) => (
             <div className="flex items-center justify-between gap-2">
               <p className="text-[9px] text-muted-foreground">
                 Prototype document record · no file attached
               </p>
               <button
                 type="button"
-                onClick={() => setSelected(null)}
+                onClick={requestClose}
                 className="rounded-md border border-border-strong px-3 py-1.5 text-[10px] font-medium text-foreground hover:bg-secondary"
               >
                 Close
               </button>
             </div>
-          }
+          )}
         >
           <div className="space-y-4">
             <SectionCard

@@ -104,7 +104,7 @@ export function RoleCreateDrawer({
     });
   }
 
-  function submit() {
+  function submit(requestClose: () => void) {
     setNameTouched(true);
     if (nameError) {
       setError(nameError);
@@ -120,7 +120,7 @@ export function RoleCreateDrawer({
       return;
     }
     onCreated?.(`${trimmedName} created.`);
-    onClose();
+    requestClose();
   }
 
   return (
@@ -130,7 +130,7 @@ export function RoleCreateDrawer({
       onClose={onClose}
       testId="create-role-drawer"
       contentTestId="create-role-content"
-      footer={
+      footer={(requestClose) => (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[10px] text-muted-foreground">
             {draft.size.toLocaleString("en-GB")} permission
@@ -140,14 +140,14 @@ export function RoleCreateDrawer({
             <Button
               type="button"
               variant="secondary"
-              onClick={onClose}
+              onClick={requestClose}
               data-testid="create-role-cancel"
             >
               Cancel
             </Button>
             <Button
               type="button"
-              onClick={submit}
+              onClick={() => submit(requestClose)}
               disabled={!canCreate}
               data-testid="confirm-create-role"
             >
@@ -155,7 +155,7 @@ export function RoleCreateDrawer({
             </Button>
           </div>
         </div>
-      }
+      )}
     >
       <div className="space-y-4">
         <SectionCard title="Role Information" testId="create-role-information">

@@ -19,6 +19,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import { DocumentReviewCard } from "@/features/customer-management/components/document-review-card";
 import {
@@ -398,6 +399,7 @@ export function TierRequestSidebar({
   const [rejectDocument, setRejectDocument] =
     useState<TierRequestDocument | null>(null);
   const [declineOpen, setDeclineOpen] = useState(false);
+  const dialog = useAnimatedDialogClose(onClose, 235);
   const [previewDirector, setPreviewDirector] = useState<{
     director: CompanyDirector;
     index: number;
@@ -436,10 +438,11 @@ export function TierRequestSidebar({
     : null;
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent
         showCloseButton
-        className="fixed inset-y-0 right-0 left-auto top-0 h-full max-h-none w-full max-w-full translate-x-0 translate-y-0 overflow-hidden rounded-none border-y-0 border-r-0 border-l border-border p-0 sm:w-[560px] lg:w-[640px] xl:w-[700px]"
+        motion="drawer-right"
+        className="fixed inset-y-0 right-0 left-auto top-0 z-40 h-full max-h-none w-full max-w-full translate-x-0 translate-y-0 overflow-hidden rounded-none border-y-0 border-r-0 border-l border-border p-0 sm:w-[560px] lg:w-[640px] xl:w-[700px]"
         data-testid="tier-request-sidebar"
       >
         <div className="flex h-full flex-col">
@@ -735,7 +738,11 @@ export function TierRequestSidebar({
                       ? "Customer tier remains at Tier 3."
                       : "Customer tier reverted to Tier 3."}
                 </p>
-                <Button type="button" variant="secondary" onClick={onClose}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => dialog.requestClose()}
+                >
                   Close
                 </Button>
               </div>

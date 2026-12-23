@@ -354,6 +354,7 @@ test.describe("Tier upgrade request verification", () => {
     );
 
     await page.keyboard.press("Escape");
+    await expect(page.getByTestId("tier-request-sidebar")).toHaveCount(0);
     await page.getByLabel("Status").selectOption("declined");
     await expect(
       page.locator('[data-request-id="tier_req_003"]'),
@@ -429,6 +430,7 @@ test.describe("Tier upgrade request verification", () => {
     );
 
     await page.keyboard.press("Escape");
+    await expect(page.getByTestId("tier-request-sidebar")).toHaveCount(0);
     await page.getByLabel("Status").selectOption("declined");
     await openRequest(page, "tier_req_006");
     await expect(page.getByTestId("customer-tier-badge")).toContainText(

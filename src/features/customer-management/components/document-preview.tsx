@@ -95,9 +95,20 @@ export function DocumentPreviewDialog({
   submission: DocumentSubmission | null;
 }) {
   const [zoom, setZoom] = useState(1);
+  const [renderedOpen, setRenderedOpen] = useState(open);
+
+  function handleOpenChange(next: boolean) {
+    if (next) {
+      setRenderedOpen(true);
+      onOpenChange(true);
+      return;
+    }
+    setRenderedOpen(false);
+    window.setTimeout(() => onOpenChange(false), 175);
+  }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={renderedOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-3xl" data-testid="document-preview-dialog">
         <DialogTitle>{documentName}</DialogTitle>
         <DialogDescription>

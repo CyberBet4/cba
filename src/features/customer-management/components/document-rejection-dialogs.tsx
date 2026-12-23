@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -37,6 +38,7 @@ export function RejectDocumentDialog({
   const [reason, setReason] = useState("");
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const dialog = useAnimatedDialogClose(onCancel);
 
   function submit() {
     if (!reason) {
@@ -47,11 +49,11 @@ export function RejectDocumentDialog({
       setError("Provide a short explanation when selecting Other.");
       return;
     }
-    onSubmit(reason, feedback.trim());
+    dialog.requestClose(() => onSubmit(reason, feedback.trim()));
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent data-testid="reject-document-dialog">
         <DialogTitle>
           {scope === "director"
@@ -140,7 +142,11 @@ export function RejectDocumentDialog({
         </div>
 
         <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => dialog.requestClose()}
+          >
             Cancel
           </Button>
           <Button type="button" variant="destructive" onClick={submit}>
@@ -162,9 +168,10 @@ export function ApproveDocumentDialog({
   onConfirm: () => void;
 }) {
   const [confirmed, setConfirmed] = useState(false);
+  const dialog = useAnimatedDialogClose(onCancel);
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent data-testid="approve-document-dialog">
         <DialogTitle>Approve Document?</DialogTitle>
         <DialogDescription>
@@ -195,12 +202,16 @@ export function ApproveDocumentDialog({
         </label>
 
         <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => dialog.requestClose()}
+          >
             Cancel
           </Button>
           <Button
             type="button"
-            onClick={onConfirm}
+            onClick={() => dialog.requestClose(onConfirm)}
             disabled={!confirmed}
             data-testid="confirm-document-approval"
           >
@@ -224,9 +235,10 @@ export function DeclineRequestDialog({
   onSubmit: (feedback: string) => void;
 }) {
   const [feedback, setFeedback] = useState("");
+  const dialog = useAnimatedDialogClose(onCancel);
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent data-testid="decline-request-dialog">
         <DialogTitle>Decline tier upgrade request</DialogTitle>
         <DialogDescription>
@@ -249,13 +261,19 @@ export function DeclineRequestDialog({
           />
         </div>
         <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => dialog.requestClose()}
+          >
             Cancel
           </Button>
           <Button
             type="button"
             variant="destructive"
-            onClick={() => onSubmit(feedback.trim())}
+            onClick={() =>
+              dialog.requestClose(() => onSubmit(feedback.trim()))
+            }
           >
             Decline Request
           </Button>

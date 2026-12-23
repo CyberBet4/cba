@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,6 +28,7 @@ export function RoleEditDialog({
   const [name, setName] = useState(role.name);
   const [description, setDescription] = useState(role.description);
   const [error, setError] = useState<string | null>(null);
+  const dialog = useAnimatedDialogClose(onClose);
 
   function submit() {
     const result = updateRole(role.id, { name, description });
@@ -34,11 +36,11 @@ export function RoleEditDialog({
       setError(result.error ?? "Role could not be updated.");
       return;
     }
-    onClose();
+    dialog.requestClose();
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent data-testid="edit-role-dialog">
         <DialogTitle>Edit role</DialogTitle>
         <DialogDescription>Update the role name and description.</DialogDescription>
@@ -84,7 +86,11 @@ export function RoleEditDialog({
           ) : null}
         </div>
         <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => dialog.requestClose()}
+          >
             Cancel
           </Button>
           <Button type="button" onClick={submit} data-testid="confirm-edit-role">
@@ -108,19 +114,23 @@ export function DeleteRoleDialog({
   const { staff, deleteRole } = useUserManagement();
   const affectedStaff = getRoleStaff(staff, role.id);
   const [error, setError] = useState<string | null>(null);
+  const dialog = useAnimatedDialogClose(onClose);
 
   function submit() {
-    const result = deleteRole(role.id);
-    if (!result.ok) {
-      setError(result.error ?? "Role could not be deleted.");
-      return;
-    }
-    onClose();
-    onDeleted?.();
+    dialog.requestClose(() => {
+      const result = deleteRole(role.id);
+      if (!result.ok) {
+        setError(result.error ?? "Role could not be deleted.");
+        onClose();
+        return;
+      }
+      onDeleted?.();
+      onClose();
+    });
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent data-testid="delete-role-dialog">
         <DialogTitle>Delete role</DialogTitle>
         <DialogDescription>
@@ -139,7 +149,11 @@ export function DeleteRoleDialog({
           </p>
         ) : null}
         <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => dialog.requestClose()}
+          >
             Cancel
           </Button>
           <Button

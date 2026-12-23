@@ -15,6 +15,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -541,6 +542,7 @@ function EditSpendSaveRuleDialog({
       : "",
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const dialog = useAnimatedDialogClose(onCancel);
 
   function save() {
     const result = validateSpendSaveSubscription(product, {
@@ -551,15 +553,17 @@ function EditSpendSaveRuleDialog({
     });
     setErrors(result.errors);
     if (Object.keys(result.errors).length > 0) return;
-    onSave({
-      method: method as "percentage" | "fixed",
-      percentage: method === "percentage" ? Number(percentage) : undefined,
-      fixedAmount: method === "fixed" ? Number(fixedAmount) : undefined,
-    });
+    dialog.requestClose(() =>
+      onSave({
+        method: method as "percentage" | "fixed",
+        percentage: method === "percentage" ? Number(percentage) : undefined,
+        fixedAmount: method === "fixed" ? Number(fixedAmount) : undefined,
+      }),
+    );
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent data-testid="edit-rule-dialog">
         <DialogTitle>Edit savings rule</DialogTitle>
         <DialogDescription>
@@ -641,7 +645,11 @@ function EditSpendSaveRuleDialog({
           ) : null}
         </div>
         <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => dialog.requestClose()}
+          >
             Cancel
           </Button>
           <Button
@@ -770,16 +778,21 @@ export function SavingsAccountDrawer({
       description={`${customer.name} · ${subscription.accountId}`}
       onClose={onClose}
       testId="savings-detail-drawer"
-      footer={
+      footer={(requestClose) => (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[9px] text-muted-foreground">
             Prototype account detail · illustrative data only
           </p>
-          <Button type="button" size="sm" variant="secondary" onClick={onClose}>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={requestClose}
+          >
             Close
           </Button>
         </div>
-      }
+      )}
     >
       <div className="space-y-4" data-testid={`savings-detail-${subscription.productType}`}>
         <div className="flex flex-wrap items-center gap-2">

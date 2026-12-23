@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,6 +36,7 @@ export function PermissionCreateDialog({
   });
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialog = useAnimatedDialogClose(onClose);
 
   const trimmedName = name.trim();
   const trimmedCodename = codename.trim();
@@ -81,11 +83,11 @@ export function PermissionCreateDialog({
       return;
     }
     onCreated?.(`${trimmedName} created.`);
-    onClose();
+    dialog.requestClose();
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent className="max-w-lg" data-testid="create-permission-dialog">
         <DialogTitle>Create Permission</DialogTitle>
         <DialogDescription>
@@ -210,7 +212,7 @@ export function PermissionCreateDialog({
           <Button
             type="button"
             variant="secondary"
-            onClick={onClose}
+            onClick={() => dialog.requestClose()}
             data-testid="create-permission-cancel"
           >
             Cancel

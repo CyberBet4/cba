@@ -17,6 +17,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,6 +61,7 @@ function EditCategoryDialog({
   const [name, setName] = useState(category.name);
   const [description, setDescription] = useState(category.description);
   const [error, setError] = useState<string | null>(null);
+  const dialog = useAnimatedDialogClose(onClose);
 
   function submit() {
     const result = updatePermissionCategory(category.id, { name, description });
@@ -67,11 +69,11 @@ function EditCategoryDialog({
       setError(result.error ?? "Category could not be updated.");
       return;
     }
-    onClose();
+    dialog.requestClose();
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent data-testid="edit-category-dialog">
         <DialogTitle>Edit category</DialogTitle>
         <DialogDescription>Update the category name and description.</DialogDescription>
@@ -112,7 +114,11 @@ function EditCategoryDialog({
           ) : null}
         </div>
         <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => dialog.requestClose()}
+          >
             Cancel
           </Button>
           <Button
@@ -139,6 +145,7 @@ function DeleteCategoryDialog({
 }) {
   const { deletePermissionCategory } = useUserManagement();
   const [error, setError] = useState<string | null>(null);
+  const dialog = useAnimatedDialogClose(onClose);
 
   function submit() {
     const result = deletePermissionCategory(category.id);
@@ -146,11 +153,11 @@ function DeleteCategoryDialog({
       setError(result.error ?? "Category could not be deleted.");
       return;
     }
-    onClose();
+    dialog.requestClose();
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent data-testid="delete-category-dialog">
         <DialogTitle>Delete category</DialogTitle>
         <DialogDescription>
@@ -166,7 +173,11 @@ function DeleteCategoryDialog({
           </p>
         ) : null}
         <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => dialog.requestClose()}
+          >
             Cancel
           </Button>
           <Button
@@ -419,13 +430,9 @@ export function PermissionCategoriesView() {
           description={selected.description}
           onClose={() => setSelectedId(null)}
           testId="category-detail-drawer"
-          footer={
+          footer={(requestClose) => (
             <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setSelectedId(null)}
-              >
+              <Button type="button" variant="secondary" onClick={requestClose}>
                 Close
               </Button>
               <Button
@@ -445,7 +452,7 @@ export function PermissionCategoriesView() {
                 Delete
               </Button>
             </div>
-          }
+          )}
         >
           <div className="space-y-4">
             <SectionCard title="Category details" testId="category-overview">

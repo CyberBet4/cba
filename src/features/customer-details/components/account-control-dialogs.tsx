@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
@@ -36,9 +37,10 @@ export function PauseResumeDialog({
   const [reason, setReason] = useState("");
   const isPause = action === "pause";
   const typeLabel = subscriptionTypeLabel(subscription.productType);
+  const dialog = useAnimatedDialogClose(onCancel);
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent data-testid="pause-savings-dialog">
         <DialogTitle>
           {isPause ? `Pause ${typeLabel}?` : `Resume ${typeLabel}?`}
@@ -88,12 +90,18 @@ export function PauseResumeDialog({
         </div>
 
         <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => dialog.requestClose()}
+          >
             Cancel
           </Button>
           <Button
             type="button"
-            onClick={() => onSubmit(reason.trim())}
+            onClick={() =>
+              dialog.requestClose(() => onSubmit(reason.trim()))
+            }
             disabled={isPause && reason.trim().length === 0}
             data-testid="confirm-pause-action"
           >
@@ -120,9 +128,10 @@ export function DisableSavingsDialog({
 }) {
   const [reason, setReason] = useState("");
   const typeLabel = subscriptionTypeLabel(subscription.productType);
+  const dialog = useAnimatedDialogClose(onCancel);
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent
         className="max-w-xl"
         data-testid="disable-savings-dialog"
@@ -252,13 +261,19 @@ export function DisableSavingsDialog({
             history.
           </p>
           <div className="flex gap-2">
-            <Button type="button" variant="secondary" onClick={onCancel}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => dialog.requestClose()}
+            >
               Cancel
             </Button>
             <Button
               type="button"
               variant="destructive"
-              onClick={() => onConfirm(reason.trim())}
+              onClick={() =>
+                dialog.requestClose(() => onConfirm(reason.trim()))
+              }
               data-testid="confirm-disable-account"
             >
               Confirm Disable

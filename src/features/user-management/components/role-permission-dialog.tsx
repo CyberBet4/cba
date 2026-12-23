@@ -15,6 +15,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,6 +49,7 @@ export function RolePermissionDialog({
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [mode, setMode] = useState<"edit" | "review">("edit");
   const [error, setError] = useState<string | null>(null);
+  const dialog = useAnimatedDialogClose(onClose);
 
   const grouped = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -136,11 +138,11 @@ export function RolePermissionDialog({
       return;
     }
     onSaved?.(`${role!.name} permissions updated.`);
-    onClose();
+    dialog.requestClose();
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent
         className="max-h-[90vh] max-w-4xl overflow-y-auto"
         data-testid="role-permission-dialog"
@@ -397,7 +399,11 @@ export function RolePermissionDialog({
         <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
           {mode === "edit" ? (
             <>
-              <Button type="button" variant="secondary" onClick={onClose}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => dialog.requestClose()}
+              >
                 Cancel
               </Button>
               <Button

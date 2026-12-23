@@ -11,6 +11,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  useAnimatedDialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,6 +89,7 @@ export function SubscribeSavingsDialog({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [createdSubscription, setCreatedSubscription] =
     useState<SavingsSubscription | null>(null);
+  const dialog = useAnimatedDialogClose(onCancel);
 
   // Target fields
   const [targetName, setTargetName] = useState("");
@@ -273,7 +275,7 @@ export function SubscribeSavingsDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => (!open ? onCancel() : undefined)}>
+    <Dialog open={dialog.open} onOpenChange={dialog.onOpenChange}>
       <DialogContent
         className="max-h-[88vh] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto p-5 sm:p-6"
         data-testid="subscribe-dialog"
@@ -673,7 +675,7 @@ export function SubscribeSavingsDialog({
               <Button
                 type="button"
                 className="mt-4"
-                onClick={onCancel}
+                onClick={() => dialog.requestClose()}
                 data-testid="subscribe-close"
               >
                 Done
@@ -684,7 +686,11 @@ export function SubscribeSavingsDialog({
 
         {step === "type" ? (
           <div className="mt-4 flex justify-end border-t border-border pt-4">
-            <Button type="button" variant="secondary" onClick={onCancel}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => dialog.requestClose()}
+            >
               Cancel
             </Button>
           </div>

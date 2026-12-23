@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import {
   Dialog,
   DialogClose,
@@ -53,6 +55,26 @@ export function TransactionDetailsDialog({
   transaction: TransactionRecord | null;
   onOpenChange: (open: boolean) => void;
 }) {
+  const [shownTransactionId, setShownTransactionId] = useState(
+    transaction?.id ?? null,
+  );
+  const [dialogOpen, setDialogOpen] = useState(transaction !== null);
+
+  if (transaction && transaction.id !== shownTransactionId) {
+    setShownTransactionId(transaction.id);
+    setDialogOpen(true);
+  }
+
+  function handleOpenChange(open: boolean) {
+    if (open) {
+      setDialogOpen(true);
+      onOpenChange(true);
+      return;
+    }
+    setDialogOpen(false);
+    window.setTimeout(() => onOpenChange(false), 175);
+  }
+
   const financialRows: Array<[string, number]> = transaction?.financials
     ? (
         [
@@ -65,7 +87,7 @@ export function TransactionDetailsDialog({
     : [];
 
   return (
-    <Dialog open={transaction !== null} onOpenChange={onOpenChange}>
+    <Dialog open={dialogOpen} onOpenChange={handleOpenChange}>
       {transaction ? (
         <DialogContent data-testid="transaction-details">
           <DialogTitle>Transaction details</DialogTitle>

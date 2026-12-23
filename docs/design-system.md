@@ -382,3 +382,15 @@ Every component must preserve:
 - Chat: no chat control is rendered.
 - Disabled primary actions are not the only validation boundary; server validation remains required.
 - Development-only aids must never render in production builds.
+
+## Motion and modal/drawer transitions
+
+- Shared dialog primitives (`src/components/ui/dialog.tsx`) and `SideDrawer` use CSS transform/opacity motion classes defined in `src/app/globals.css`.
+- Modals fade in while scaling from `0.96` and rising 12px, finishing around 220ms ease-out; exit runs around 180ms ease-in with the reverse movement.
+- Right-side drawers slide in from the right over 280ms ease-out and exit over 240ms ease-in. The mobile navigation left drawer slides in/out from the left with matching timing.
+- Backdrop overlays fade in over 200ms ease-out and fade out over 180ms ease-in.
+- `useAnimatedDialogClose` keeps conditionally rendered dialogs/drawers mounted during the exit animation and delays parent unmount until it completes; selection/action state is not committed until the close timing resolves where needed.
+- Nested dialogs layer above parent drawers (`z-[45]` modal overlay, `z-50` modal content, `z-40` drawer content/overlay), blocking background drawer interactions during open/exit states.
+- Radix Dialog modal behavior provides focus management and background scroll locking while open.
+- `prefers-reduced-motion: reduce` removes these dialog/drawer animations and globally shortens other animations/transitions.
+
