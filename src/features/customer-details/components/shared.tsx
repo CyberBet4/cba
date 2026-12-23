@@ -171,6 +171,7 @@ export function SideDrawer({
   children,
   footer,
   testId,
+  contentTestId,
 }: {
   title: string;
   description?: ReactNode;
@@ -178,6 +179,7 @@ export function SideDrawer({
   children: ReactNode;
   footer?: ReactNode;
   testId?: string;
+  contentTestId?: string;
 }) {
   return (
     <Dialog open onOpenChange={(open) => (!open ? onClose() : undefined)}>
@@ -186,7 +188,7 @@ export function SideDrawer({
         className="fixed inset-y-0 right-0 left-auto top-0 h-full max-h-none w-full max-w-full translate-x-0 translate-y-0 overflow-hidden rounded-none border-y-0 border-r-0 border-l border-border p-0 sm:w-[620px] lg:w-[720px]"
         data-testid={testId}
       >
-        <div className="flex h-full flex-col">
+        <div className="flex h-full flex-col" data-testid={contentTestId}>
           <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
             <div className="min-w-0">
               <DialogTitle className="truncate">{title}</DialogTitle>

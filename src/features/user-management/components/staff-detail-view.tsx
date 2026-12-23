@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   KeyRound,
   Pencil,
   ShieldCheck,
@@ -11,7 +10,6 @@ import {
   UserX,
 } from "lucide-react";
 
-import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +23,7 @@ import {
 import {
   Field,
   SectionCard,
+  SideDrawer,
   StatusBadge,
 } from "@/features/customer-details/components/shared";
 import { useUserManagement } from "@/features/user-management/context/user-management-context";
@@ -47,7 +46,13 @@ function authenticatorLabel(status: string) {
   return "Not configured";
 }
 
-export function StaffDetailView({ staffId }: { staffId: string }) {
+export function StaffDetailView({
+  staffId,
+  onClose,
+}: {
+  staffId: string;
+  onClose?: () => void;
+}) {
   const {
     staff,
     roles,
@@ -104,19 +109,19 @@ export function StaffDetailView({ staffId }: { staffId: string }) {
 
   if (!member) {
     return (
-      <div className="space-y-4" data-testid="staff-detail-not-found">
-        <PageHeader
-          title="Staff member not found"
-          description="This staff record is not available in the prototype dataset."
-        />
-        <Link
-          href="/user-management/staff"
-          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Back to Staff
-        </Link>
-      </div>
+      <SideDrawer
+        title="Staff member not found"
+        description="This staff record is not available in the prototype dataset."
+        onClose={onClose ?? (() => undefined)}
+        testId="staff-detail-drawer"
+        contentTestId="staff-detail"
+      >
+        <div className="space-y-4" data-testid="staff-detail-not-found">
+          <p className="text-[11px] text-muted-foreground">
+            Close this panel to return to the Staff directory.
+          </p>
+        </div>
+      </SideDrawer>
     );
   }
 
@@ -131,20 +136,19 @@ export function StaffDetailView({ staffId }: { staffId: string }) {
   }
 
   return (
-    <div className="space-y-5" data-testid="staff-detail">
-      <Link
-        href="/user-management/staff"
-        className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" aria-hidden="true" />
-        Back to Staff
-      </Link>
-
-      <PageHeader
+    <>
+      <SideDrawer
         title={member.fullName}
         description={member.email}
-        actions={
-          <>
+        onClose={onClose ?? (() => undefined)}
+        testId="staff-detail-drawer"
+        contentTestId="staff-detail"
+      >
+        <div className="space-y-4">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            data-testid="staff-detail-actions"
+          >
             <StatusBadge tone={member.status === "active" ? "success" : "muted"}>
               {member.status === "active" ? "Active" : "Inactive"}
             </StatusBadge>
@@ -209,9 +213,7 @@ export function StaffDetailView({ staffId }: { staffId: string }) {
                 Activate staff
               </Button>
             )}
-          </>
-        }
-      />
+          </div>
 
       <SectionCard title="Overview" testId="staff-overview">
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -405,6 +407,7 @@ export function StaffDetailView({ staffId }: { staffId: string }) {
           )}
         </SectionCard>
       </div>
+        </div>
 
       {dialog === "edit" ? (
         <EditStaffDialog
@@ -481,6 +484,8 @@ export function StaffDetailView({ staffId }: { staffId: string }) {
         />
       ) : null}
 
+      </SideDrawer>
+
       {toast ? (
         <div
           role="status"
@@ -490,6 +495,6 @@ export function StaffDetailView({ staffId }: { staffId: string }) {
           {toast}
         </div>
       ) : null}
-    </div>
+    </>
   );
 }

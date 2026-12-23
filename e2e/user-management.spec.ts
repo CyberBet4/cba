@@ -185,13 +185,15 @@ test.describe("User Management", () => {
     ).toBeVisible();
   });
 
-  test("staff details support edit, password reset, authenticator setup and confirmed deactivation", async ({
+  test("staff details open in a drawer and support edit, password reset, authenticator setup and confirmed deactivation", async ({
     page,
   }) => {
     await openWorkspace(page, "/user-management/staff");
     await page.getByTestId("staff-search").fill("Amaka Nwosu");
     await page.getByTestId("staff-row-staff_006").click();
-    await expect(page).toHaveURL(/\/user-management\/staff\/staff_006$/);
+    await expect(page).toHaveURL(/\/user-management\/staff$/);
+    await expect(page.getByTestId("staff-detail-drawer")).toBeVisible();
+    await expect(page.getByTestId("staff-directory")).toBeVisible();
 
     const detail = page.getByTestId("staff-detail");
     await expect(detail.getByRole("heading", { name: "Amaka Nwosu" })).toBeVisible();
@@ -257,6 +259,12 @@ test.describe("User Management", () => {
     await expect(page.getByTestId("staff-activity")).toContainText(
       "Password reset initiated",
     );
+
+    // Closing returns to the unchanged directory state.
+    await expect(page.getByTestId("staff-search")).toHaveValue("Amaka Nwosu");
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(page.getByTestId("staff-detail-drawer")).toHaveCount(0);
+    await expect(page.getByTestId("staff-search")).toHaveValue("Amaka Nwosu");
 
     await navigateUserManagement(page, "Staff");
     await expect(page.getByTestId("staff-metric-active")).toContainText("32");
@@ -350,6 +358,8 @@ test.describe("User Management", () => {
     await expect(page.getByTestId("staff-assigned-role-role_internal_auditor")).toBeVisible();
     await expect(page.getByTestId("staff-assigned-role-role_operations_officer")).toHaveCount(0);
     await expect(page.getByTestId("staff-effective-count")).toContainText("31");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("staff-detail-drawer")).toHaveCount(0);
 
     await navigateUserManagement(page, "Roles");
     await expect(page.getByTestId("roles-view")).toBeVisible();
@@ -453,6 +463,8 @@ test.describe("User Management", () => {
     await expect(page.getByTestId("staff-effective-permissions")).not.toContainText(
       "View teller operations",
     );
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("staff-detail-drawer")).toHaveCount(0);
 
     await navigateUserManagement(page, "Access Activity");
     const firstRow = page.locator('[data-testid^="activity-row-"]').first();
@@ -697,6 +709,123 @@ test.describe("User Management", () => {
       ),
     );
     expect(searchFiltered).toBe(true);
+  });
+
+  test("staff details open in a right-side drawer and preserve directory state", async ({
+    page,
+  }) => {
+    await openStaffList(page);
+    const rows = page.locator('[data-testid^="staff-row-"]');
+
+    // Preserve search, filters, sorting and pagination across open/close.
+    await page.getByTestId("staff-2fa-filter").selectOption("not-enabled");
+    await expect(page.getByTestId("staff-count")).toHaveText("11 staff");
+    await page.getByRole("button", { name: "Staff", exact: true }).click();
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(page.getByText("Page 2 of 2")).toBeVisible();
+    const page2First = await rows.first().getAttribute("data-staff-name");
+    const page2Second = await rows.nth(1).getAttribute("data-staff-name");
+    expect(page2First).toBeTruthy();
+    expect(page2Second).toBeTruthy();
+
+    await rows.first().getByRole("button", { name: "View" }).click();
+    await expect(page).toHaveURL(/\/user-management\/staff$/);
+    const drawer = page.getByTestId("staff-detail-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("heading", { name: page2First ?? "", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId("staff-directory")).toBeVisible();
+
+    const viewport = page.viewportSize();
+    const drawerBox = await drawer.boundingBox();
+    expect(drawerBox).not.toBeNull();
+    expect(
+      Math.abs(
+        (drawerBox?.x ?? 0) +
+          (drawerBox?.width ?? 0) -
+          (viewport?.width ?? 0),
+      ),
+    ).toBeLessThan(2);
+    expect(drawerBox?.width ?? 0).toBeGreaterThan(300);
+
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByTestId("staff-2fa-filter")).toHaveValue(
+      "not-enabled",
+    );
+    await expect(page.getByText("Page 2 of 2")).toBeVisible();
+    await expect(rows.first()).toHaveAttribute(
+      "data-staff-name",
+      page2First ?? "",
+    );
+
+    // Another staff member's View action updates the drawer content.
+    await rows.nth(1).getByRole("button", { name: "View" }).click();
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("heading", { name: page2Second ?? "", exact: true }),
+    ).toBeVisible();
+    await expect(drawer.getByTestId("staff-overview")).toContainText(
+      page2Second ?? "",
+    );
+    await expect(drawer.getByTestId("staff-roles-access")).toBeVisible();
+    await expect(drawer.getByTestId("staff-security")).toBeVisible();
+    await expect(drawer.getByTestId("staff-activity")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(rows.first()).toHaveAttribute(
+      "data-staff-name",
+      page2First ?? "",
+    );
+
+    // Search state is also preserved when the drawer closes.
+    await page.getByTestId("staff-clear-filters").click();
+    await page.getByTestId("staff-search").fill("Grace");
+    await expect(rows).toHaveCount(1);
+    await rows.first().getByRole("button", { name: "View" }).click();
+    await expect(
+      drawer.getByRole("heading", { name: "Grace Ominyi", exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByTestId("staff-search")).toHaveValue("Grace");
+    await expect(rows).toHaveCount(1);
+
+    // Switching between staff members refreshes the drawer details and state.
+    await page.getByTestId("staff-search").fill("Amaka");
+    await rows.first().getByRole("button", { name: "View" }).click();
+    await expect(
+      drawer.getByRole("heading", { name: "Amaka Nwosu", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByTestId("staff-search").fill("Chinedu");
+    await rows.first().getByRole("button", { name: "View" }).click();
+    await expect(
+      drawer.getByRole("heading", { name: "Chinedu Okafor", exact: true }),
+    ).toBeVisible();
+    await expect(drawer.getByTestId("staff-effective-count")).toContainText(
+      "54",
+    );
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+
+    // Mobile drawer uses the full available width without overflow.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId("staff-search").fill("Amaka");
+    await rows.first().getByRole("button", { name: "View" }).click();
+    await expect(drawer).toBeVisible();
+    const mobileBox = await drawer.boundingBox();
+    expect(Math.round(mobileBox?.width ?? 0)).toBe(390);
+    expect(Math.round(mobileBox?.x ?? -1)).toBe(0);
+    const mobileOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    expect(mobileOverflow).toBe(false);
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
   });
 
   test("stays inside narrow viewports across User Management pages", async ({

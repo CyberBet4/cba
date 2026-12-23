@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Eye, Search } from "lucide-react";
 
 import { PageHeader } from "@/components/shell/page-header";
@@ -34,6 +33,7 @@ import {
   TablePagination,
   type SortState,
 } from "@/features/user-management/components/table-controls";
+import { StaffDetailView } from "@/features/user-management/components/staff-detail-view";
 import {
   MetricCard,
   StatusBadge,
@@ -53,9 +53,15 @@ function staffSortValue(member: StaffRecord, key: string, roleCount: number) {
   return member.fullName.toLowerCase();
 }
 
-export function StaffListView() {
-  const router = useRouter();
+export function StaffListView({
+  initialStaffId = null,
+}: {
+  initialStaffId?: string | null;
+}) {
   const { staff, roles } = useUserManagement();
+  const [selectedStaffId, setSelectedStaffId] = useState<string | null>(
+    initialStaffId,
+  );
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -372,13 +378,11 @@ export function StaffListView() {
                         tabIndex={0}
                         role="link"
                         aria-label={`View staff details for ${member.fullName}`}
-                        onClick={() =>
-                          router.push(`/user-management/staff/${member.id}`)
-                        }
+                        onClick={() => setSelectedStaffId(member.id)}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
-                            router.push(`/user-management/staff/${member.id}`);
+                            setSelectedStaffId(member.id);
                           }
                         }}
                         className="cursor-pointer focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none"
@@ -449,9 +453,7 @@ export function StaffListView() {
                             variant="outline"
                             onClick={(event) => {
                               event.stopPropagation();
-                              router.push(
-                                `/user-management/staff/${member.id}`,
-                              );
+                              setSelectedStaffId(member.id);
                             }}
                             data-testid={`view-staff-${member.id}`}
                           >
@@ -477,6 +479,14 @@ export function StaffListView() {
           />
         </CardContent>
       </Card>
+
+      {selectedStaffId ? (
+        <StaffDetailView
+          key={selectedStaffId}
+          staffId={selectedStaffId}
+          onClose={() => setSelectedStaffId(null)}
+        />
+      ) : null}
     </div>
   );
 }

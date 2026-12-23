@@ -8,7 +8,7 @@
 | --- | --- |
 | `/user-management` | Redirects to Staff |
 | `/user-management/staff` | Staff directory and summary metrics |
-| `/user-management/staff/[staffId]` | Staff overview, roles, effective permissions, security and activity |
+| `/user-management/staff/[staffId]` | Direct link to the Staff directory with that staff member's drawer open |
 | `/user-management/roles` | Role listing and configuration actions |
 | `/user-management/roles/[roleId]` | Role details, permissions grouped by category and assigned staff |
 | `/user-management/permission-categories` | 39 permission category records with details, edit and delete |
@@ -59,15 +59,20 @@ Permissions span all 39 categories and include the required examples `view_trans
 - Sortable columns: Staff, Phone, Assigned Roles, 2FA, Status, Last Login.
 - Pagination (8 staff per page).
 - Role display shows up to two role names plus `+N`, or `No roles assigned`.
-- Row click or View opens the staff detail page.
+- Row click or View opens a right-side staff details drawer over the directory without changing the URL or navigating to a separate page.
+- The directory remains visible behind the drawer, its search, filters, sorting and pagination state are preserved on close, and background interaction is blocked while the drawer is open.
+- The drawer has a subtle backdrop, desktop width in the existing shared SideDrawer style, full width on narrow screens, a close icon and Escape-key closing.
 
-### Staff details
+### Staff details drawer
+
+The existing details content and actions are retained inside the right-side drawer:
 
 - **Overview:** full name, email, phone, account status, date created, last login.
 - **Roles & Access:** assigned roles with permission counts and descriptions, Manage roles action, effective permission summary (`N permissions` / `M categories`), and an inherited-permission table with role attribution.
 - **Security:** 2FA status, authenticator setup status, password reset requirement and last password reset timestamp.
 - **Activity:** access activity records affecting the staff member.
 - Actions: Edit staff, Manage roles, Reset password, Set up authenticator, Deactivate staff / Activate staff.
+- Opening another staff member's View action refreshes the drawer with that member's details. Direct staff URLs render the Staff directory with the matching drawer open instead of a separate detail page.
 
 ### Role assignment rules
 
@@ -147,7 +152,8 @@ Permissions span all 39 categories and include the required examples `view_trans
 
 - Navigation and initial counts (34 staff / 33 active / 1 inactive, 10 roles, 39 categories, 285 permissions).
 - Staff search, status/role/2FA filters, sorting, pagination and empty state.
-- Staff details plus edit, password reset, authenticator setup, confirmed deactivation and activity updates.
+- Staff details right-side drawer plus edit, password reset, authenticator setup, confirmed deactivation and activity updates.
+- Drawer close icon/Escape, background blocking, preserved search/filter/sort/pagination state, switching staff records, unchanged URL and mobile full-width layout.
 - Multiple role assignment, duplicate prevention, role removal while keeping Active status, effective permission recalculation and cross-view staff counts.
 - Category-based permission matrix selection, category selection, search, review step, save and updates to role, staff and activity views.
 - Role edit/delete and staff assignment recalculation.
