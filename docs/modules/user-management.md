@@ -54,6 +54,7 @@ Permissions span all 39 categories and include the required examples `view_trans
 ### Directory
 
 - Summary metrics derived from staff records: Total Staff, Active Staff, Inactive Staff.
+- Each Staff cell displays a circular initials avatar immediately before the full name and email. Initials use the first and last name (for example Abdulrahman Sani → AS); single names use the first two letters, and missing names fall back to ST. Avatar colours come from a deterministic staff-ID hash using subtle light/dark-safe design tokens, so each member keeps the same colour across renders.
 - Search by name, email or phone.
 - Filters: account status, assigned role (including `No roles assigned`) and 2FA status.
 - Sortable columns: Staff, Phone, Assigned Roles, 2FA, Status, Last Login.
@@ -151,7 +152,7 @@ The existing details content and actions are retained inside the right-side draw
 `e2e/user-management.spec.ts` covers:
 
 - Navigation and initial counts (34 staff / 33 active / 1 inactive, 10 roles, 39 categories, 285 permissions).
-- Staff search, status/role/2FA filters, sorting, pagination and empty state.
+- Staff search, status/role/2FA filters, sorting, pagination, empty state and deterministic circular initials avatars beside names/emails.
 - Staff details right-side drawer plus edit, password reset, authenticator setup, confirmed deactivation and activity updates.
 - Drawer close icon/Escape, background blocking, preserved search/filter/sort/pagination state, switching staff records, unchanged URL and mobile full-width layout.
 - Multiple role assignment, duplicate prevention, role removal while keeping Active status, effective permission recalculation and cross-view staff counts.

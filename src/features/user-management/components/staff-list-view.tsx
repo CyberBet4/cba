@@ -33,6 +33,7 @@ import {
   TablePagination,
   type SortState,
 } from "@/features/user-management/components/table-controls";
+import { StaffAvatar } from "@/features/user-management/components/staff-avatar";
 import { StaffDetailView } from "@/features/user-management/components/staff-detail-view";
 import {
   MetricCard,
@@ -388,12 +389,20 @@ export function StaffListView({
                         className="cursor-pointer focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none"
                       >
                         <TableCell>
-                          <p className="text-[11px] font-medium text-foreground">
-                            {member.fullName}
-                          </p>
-                          <p className="mt-0.5 text-[9px] text-muted-foreground">
-                            {member.email}
-                          </p>
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <StaffAvatar
+                              staffId={member.id}
+                              fullName={member.fullName}
+                            />
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-medium text-foreground">
+                                {member.fullName}
+                              </p>
+                              <p className="mt-0.5 text-[9px] break-words text-muted-foreground">
+                                {member.email}
+                              </p>
+                            </div>
+                          </div>
                         </TableCell>
                         <TableCell className="text-[10px] whitespace-nowrap text-muted-foreground">
                           {member.phone}

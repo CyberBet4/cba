@@ -185,6 +185,82 @@ test.describe("User Management", () => {
     ).toBeVisible();
   });
 
+  test("staff directory shows deterministic initials avatars beside staff names", async ({
+    page,
+  }) => {
+    await openStaffList(page);
+    const rows = page.locator('[data-testid^="staff-row-"]');
+
+    for (const [name, initials] of [
+      ["Abdulrahman Sani", "AS"],
+      ["Adaeze Obi", "AO"],
+      ["Aisha Mohammed", "AM"],
+      ["Amaka Nwosu", "AN"],
+    ] as const) {
+      await page.getByTestId("staff-search").fill(name);
+      await expect(rows).toHaveCount(1);
+      const row = rows.first();
+      const avatar = row.locator('[data-testid^="staff-avatar-"]');
+      await expect(avatar).toBeVisible();
+      await expect(avatar).toHaveText(initials);
+      await expect(avatar).toHaveAttribute("data-avatar-initials", initials);
+      await expect(avatar).toHaveClass(/size-7/);
+      await expect(avatar).toHaveClass(/rounded-full/);
+      await expect(avatar).toHaveClass(/uppercase/);
+      const box = await avatar.boundingBox();
+      expect(box).not.toBeNull();
+      expect(Math.round(box?.width ?? 0)).toBe(28);
+      expect(Math.round(box?.height ?? 0)).toBe(28);
+      await expect(row.locator("td").first()).toContainText(name);
+      await expect(row.locator("td").first()).toContainText("@payrep.ng");
+    }
+
+    // Avatar colour is deterministic for the same staff record across reloads.
+    await page.getByTestId("staff-search").fill("");
+    await expect(rows).toHaveCount(8);
+    const tonesBeforeReload = await page
+      .locator('[data-testid^="staff-avatar-"]')
+      .evaluateAll((avatars) =>
+        Object.fromEntries(
+          avatars.map((avatar) => [
+            avatar.getAttribute("data-testid"),
+            avatar.getAttribute("data-avatar-tone"),
+          ]),
+        ),
+      );
+    expect(Object.keys(tonesBeforeReload).length).toBe(8);
+    await page.reload();
+    await expect(page.getByTestId("staff-directory")).toBeVisible();
+    await expect(rows).toHaveCount(8);
+    const tonesAfterReload = await page
+      .locator('[data-testid^="staff-avatar-"]')
+      .evaluateAll((avatars) =>
+        Object.fromEntries(
+          avatars.map((avatar) => [
+            avatar.getAttribute("data-testid"),
+            avatar.getAttribute("data-avatar-tone"),
+          ]),
+        ),
+      );
+    expect(tonesAfterReload).toEqual(tonesBeforeReload);
+
+    // Single-word names degrade to two-letter initials and keep the staff tone.
+    await page.getByTestId("staff-search").fill("Amaka Nwosu");
+    const toneBeforeEdit = await page
+      .getByTestId("staff-avatar-staff_006")
+      .getAttribute("data-avatar-tone");
+    await rows.first().getByRole("button", { name: "View" }).click();
+    await page.getByTestId("staff-action-edit").click();
+    await page.getByTestId("edit-staff-name").fill("Amaka");
+    await page.getByTestId("confirm-edit-staff").click();
+    await page.getByRole("button", { name: "Close details" }).click();
+    await page.getByTestId("staff-search").fill("Amaka");
+    await expect(rows).toHaveCount(1);
+    const editedAvatar = page.getByTestId("staff-avatar-staff_006");
+    await expect(editedAvatar).toHaveText("AM");
+    await expect(editedAvatar).toHaveAttribute("data-avatar-tone", toneBeforeEdit ?? "");
+  });
+
   test("staff details open in a drawer and support edit, password reset, authenticator setup and confirmed deactivation", async ({
     page,
   }) => {
