@@ -24,6 +24,15 @@ async function openCategoryActionsMenu(page: Page, categoryId: string) {
   await expect(page.getByRole("menu")).toBeVisible();
 }
 
+async function openStaffDetailsFromRow(page: Page, row: Locator) {
+  const rowTestId = await row.getAttribute("data-testid");
+  const staffId = rowTestId?.replace("staff-row-", "") ?? "";
+  await row.getByTestId(`staff-actions-${staffId}`).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.getByTestId(`view-staff-${staffId}`).click();
+  await expect(page.getByTestId("staff-detail-drawer")).toBeVisible();
+}
+
 async function openStaffViaNav(page: Page, name: string, id: string) {
   await navigateUserManagement(page, "Staff");
   await expect(page.getByTestId("staff-directory")).toBeVisible();
@@ -1064,6 +1073,200 @@ test.describe("User Management", () => {
     ).toBeVisible();
   });
 
+  test("staff Actions use an icon-only More Options dropdown and open existing workflows", async ({
+    page,
+  }) => {
+    await openStaffList(page);
+    const table = page.getByTestId("staff-table");
+    const rows = page.locator('[data-testid^="staff-row-"]');
+    await expect(rows).toHaveCount(8);
+
+    for (const label of ["View", "View details", "Edit staff", "Manage roles"]) {
+      await expect(
+        table.getByRole("button", { name: label, exact: true }),
+      ).toHaveCount(0);
+    }
+    const triggers = page.locator('[data-testid^="staff-actions-"]');
+    await expect(triggers).toHaveCount(8);
+    for (let index = 0; index < 8; index += 1) {
+      const trigger = triggers.nth(index);
+      await expect(trigger).toBeVisible();
+      await expect(trigger).toHaveAttribute(
+        "aria-label",
+        /^Actions for staff member /,
+      );
+      await expect(trigger).toHaveText("");
+      await expect(trigger.locator("svg")).toHaveCount(1);
+      const box = await trigger.boundingBox();
+      expect(Math.round(box?.width ?? 0)).toBe(32);
+      expect(Math.round(box?.height ?? 0)).toBe(32);
+    }
+
+    const firstRowId =
+      (await rows.first().getAttribute("data-testid"))?.replace(
+        "staff-row-",
+        "",
+      ) ?? "";
+    await triggers.first().click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitem")).toHaveCount(6);
+    const itemLabels = await menu
+      .getByRole("menuitem")
+      .evaluateAll((items) =>
+        items.map((item) => (item.textContent ?? "").trim()),
+      );
+    expect(itemLabels).toEqual([
+      "View details",
+      "Edit staff",
+      "Manage roles",
+      "Reset password",
+      "Set up authenticator",
+      "Deactivate staff",
+    ]);
+    const iconCounts = await menu
+      .getByRole("menuitem")
+      .evaluateAll((items) =>
+        items.map((item) => item.querySelectorAll("svg").length),
+      );
+    expect(iconCounts).toEqual([1, 1, 1, 1, 1, 1]);
+    await expect(
+      menu.locator('[data-slot="dropdown-menu-separator"]'),
+    ).toHaveCount(2);
+    const deactivateItem = menu.getByRole("menuitem", {
+      name: "Deactivate staff",
+    });
+    await expect(deactivateItem).toHaveClass(/text-destructive/);
+    await expect(deactivateItem).not.toHaveClass(/text-muted-foreground/);
+    await expect(page.getByTestId(`view-staff-${firstRowId}`)).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    await triggers.nth(1).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    // Menus are independent per staff row.
+    await triggers.first().click();
+    await expect(triggers.first()).toHaveAttribute("data-state", "open");
+    await expect(triggers.nth(1)).toHaveAttribute("data-state", "closed");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    // Each menu action opens the existing staff drawer workflow.
+    await page.getByTestId("staff-search").fill("Amaka Nwosu");
+    await expect(rows).toHaveCount(1);
+    const staffTrigger = page.getByTestId("staff-actions-staff_006");
+    const drawer = page.getByTestId("staff-detail-drawer");
+
+    const openDrawerAction = async (actionTestId: string) => {
+      await staffTrigger.click();
+      await expect(page.getByRole("menu")).toBeVisible();
+      await page.getByTestId(actionTestId).click();
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await expect(drawer).toBeVisible();
+      await expect(drawer).toContainText("Amaka Nwosu");
+    };
+
+    await openDrawerAction("edit-staff-staff_006");
+    await expect(page.getByTestId("edit-staff-dialog")).toBeVisible();
+    await page
+      .getByTestId("edit-staff-dialog")
+      .getByRole("button", { name: "Cancel" })
+      .click();
+    await expect(page.getByTestId("edit-staff-dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+
+    await openDrawerAction("manage-roles-staff-staff_006");
+    await expect(page.getByTestId("manage-roles-dialog")).toBeVisible();
+    await page.getByTestId("manage-roles-close").click();
+    await expect(page.getByTestId("manage-roles-dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+
+    await openDrawerAction("reset-password-staff-staff_006");
+    await expect(page.getByTestId("reset-password-dialog")).toBeVisible();
+    await page
+      .getByTestId("reset-password-dialog")
+      .getByRole("button", { name: "Cancel" })
+      .click();
+    await expect(page.getByTestId("reset-password-dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+
+    await openDrawerAction("setup-authenticator-staff-staff_006");
+    await expect(page.getByTestId("authenticator-dialog")).toBeVisible();
+    await page
+      .getByTestId("authenticator-dialog")
+      .getByRole("button", { name: "Cancel" })
+      .click();
+    await expect(page.getByTestId("authenticator-dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+
+    await openDrawerAction("deactivate-staff-staff_006");
+    await expect(page.getByTestId("deactivate-staff-dialog")).toBeVisible();
+    await page
+      .getByTestId("deactivate-staff-dialog")
+      .getByRole("button", { name: "Cancel" })
+      .click();
+    await expect(page.getByTestId("deactivate-staff-dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+
+    // Inactive staff show Activate staff instead of Deactivate staff.
+    await page.getByTestId("staff-search").fill("Grace Ominyi");
+    await expect(rows).toHaveCount(1);
+    const inactiveId =
+      (await rows.first().getAttribute("data-testid"))?.replace(
+        "staff-row-",
+        "",
+      ) ?? "";
+    await page.getByTestId(`staff-actions-${inactiveId}`).click();
+    await expect(menu.getByRole("menuitem")).toHaveCount(6);
+    await expect(
+      menu.getByRole("menuitem", { name: "Activate staff" }),
+    ).toBeVisible();
+    await expect(
+      menu.getByRole("menuitem", { name: "Deactivate staff" }),
+    ).toHaveCount(0);
+    await page.getByTestId(`activate-staff-${inactiveId}`).click();
+    await expect(drawer).toBeVisible();
+    await expect(page.getByTestId("activate-staff-dialog")).toBeVisible();
+    await page.getByTestId("activate-staff-dialog-confirm").click();
+    await expect(page.getByTestId("activate-staff-dialog")).toHaveCount(0);
+    await expect(page.getByTestId("staff-overview")).toContainText("Active");
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByTestId(`staff-row-${inactiveId}`)).toHaveAttribute(
+      "data-staff-status",
+      "active",
+    );
+
+    // Narrow viewports keep the menu inside the viewport.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId("staff-search").fill("");
+    await page.locator('[data-testid^="staff-actions-"]').first().click();
+    await expect(menu).toBeVisible();
+    const menuBox = await menu.boundingBox();
+    expect(menuBox).not.toBeNull();
+    expect(menuBox?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect(menuBox?.y ?? -1).toBeGreaterThanOrEqual(0);
+    expect((menuBox?.x ?? 0) + (menuBox?.width ?? 0)).toBeLessThanOrEqual(391);
+    expect((menuBox?.y ?? 0) + (menuBox?.height ?? 0)).toBeLessThanOrEqual(845);
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(false);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  });
+
   test("staff directory shows deterministic initials avatars beside staff names", async ({
     page,
   }) => {
@@ -1128,7 +1331,7 @@ test.describe("User Management", () => {
     const toneBeforeEdit = await page
       .getByTestId("staff-avatar-staff_006")
       .getAttribute("data-avatar-tone");
-    await rows.first().getByRole("button", { name: "View" }).click();
+    await openStaffDetailsFromRow(page, rows.first());
     await page.getByTestId("staff-action-edit").click();
     await page.getByTestId("edit-staff-name").fill("Amaka");
     await page.getByTestId("confirm-edit-staff").click();
@@ -2069,7 +2272,7 @@ test.describe("User Management", () => {
     expect(page2First).toBeTruthy();
     expect(page2Second).toBeTruthy();
 
-    await rows.first().getByRole("button", { name: "View" }).click();
+    await openStaffDetailsFromRow(page, rows.first());
     await expect(page).toHaveURL(/\/user-management\/staff$/);
     const drawer = page.getByTestId("staff-detail-drawer");
     await expect(drawer).toBeVisible();
@@ -2103,7 +2306,7 @@ test.describe("User Management", () => {
     );
 
     // Another staff member's View action updates the drawer content.
-    await rows.nth(1).getByRole("button", { name: "View" }).click();
+    await openStaffDetailsFromRow(page, rows.nth(1));
     await expect(drawer).toBeVisible();
     await expect(
       drawer.getByRole("heading", { name: page2Second ?? "", exact: true }),
@@ -2125,7 +2328,7 @@ test.describe("User Management", () => {
     await page.getByTestId("staff-clear-filters").click();
     await page.getByTestId("staff-search").fill("Grace");
     await expect(rows).toHaveCount(1);
-    await rows.first().getByRole("button", { name: "View" }).click();
+    await openStaffDetailsFromRow(page, rows.first());
     await expect(
       drawer.getByRole("heading", { name: "Grace Ominyi", exact: true }),
     ).toBeVisible();
@@ -2136,13 +2339,13 @@ test.describe("User Management", () => {
 
     // Switching between staff members refreshes the drawer details and state.
     await page.getByTestId("staff-search").fill("Amaka");
-    await rows.first().getByRole("button", { name: "View" }).click();
+    await openStaffDetailsFromRow(page, rows.first());
     await expect(
       drawer.getByRole("heading", { name: "Amaka Nwosu", exact: true }),
     ).toBeVisible();
     await page.keyboard.press("Escape");
     await page.getByTestId("staff-search").fill("Chinedu");
-    await rows.first().getByRole("button", { name: "View" }).click();
+    await openStaffDetailsFromRow(page, rows.first());
     await expect(
       drawer.getByRole("heading", { name: "Chinedu Okafor", exact: true }),
     ).toBeVisible();
@@ -2155,7 +2358,7 @@ test.describe("User Management", () => {
     // Mobile drawer uses the full available width without overflow.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByTestId("staff-search").fill("Amaka");
-    await rows.first().getByRole("button", { name: "View" }).click();
+    await openStaffDetailsFromRow(page, rows.first());
     await expect(drawer).toBeVisible();
     await expect
       .poll(async () => {

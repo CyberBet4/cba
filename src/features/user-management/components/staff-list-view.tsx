@@ -1,7 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Eye, Search } from "lucide-react";
+import {
+  Eye,
+  KeyRound,
+  MoreVertical,
+  Pencil,
+  Search,
+  ShieldCheck,
+  UserCheck,
+  UserCog,
+  UserX,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +22,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -34,7 +51,10 @@ import {
   type SortState,
 } from "@/features/user-management/components/table-controls";
 import { StaffAvatar } from "@/features/user-management/components/staff-avatar";
-import { StaffDetailView } from "@/features/user-management/components/staff-detail-view";
+import {
+  StaffDetailView,
+  type StaffDetailAction,
+} from "@/features/user-management/components/staff-detail-view";
 import {
   MetricCard,
   StatusBadge,
@@ -63,6 +83,7 @@ export function StaffListView({
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(
     initialStaffId,
   );
+  const [staffAction, setStaffAction] = useState<StaffDetailAction>("view");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -162,6 +183,11 @@ export function StaffListView({
                 : "asc",
           },
     );
+  }
+
+  function openStaff(staffId: string, action: StaffDetailAction = "view") {
+    setStaffAction(action);
+    setSelectedStaffId(staffId);
   }
 
   function resetFilters() {
@@ -379,11 +405,12 @@ export function StaffListView({
                         tabIndex={0}
                         role="link"
                         aria-label={`View staff details for ${member.fullName}`}
-                        onClick={() => setSelectedStaffId(member.id)}
+                        onClick={() => openStaff(member.id)}
                         onKeyDown={(event) => {
+                          if (event.target !== event.currentTarget) return;
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
-                            setSelectedStaffId(member.id);
+                            openStaff(member.id);
                           }
                         }}
                         className="cursor-pointer focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none"
@@ -456,19 +483,99 @@ export function StaffListView({
                             : "Never"}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setSelectedStaffId(member.id);
-                            }}
-                            data-testid={`view-staff-${member.id}`}
-                          >
-                            <Eye className="size-3" aria-hidden="true" />
-                            View
-                          </Button>
+                          <div className="flex justify-end">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  type="button"
+                                  size="icon-sm"
+                                  variant="ghost"
+                                  aria-label={`Actions for staff member ${member.fullName}`}
+                                  data-testid={`staff-actions-${member.id}`}
+                                  onClick={(event) => event.stopPropagation()}
+                                  onKeyDown={(event) => event.stopPropagation()}
+                                  className="text-muted-foreground hover:bg-secondary hover:text-foreground data-[state=open]:bg-secondary data-[state=open]:text-foreground"
+                                >
+                                  <MoreVertical
+                                    className="size-4"
+                                    aria-hidden="true"
+                                  />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="end"
+                                sideOffset={4}
+                                collisionPadding={8}
+                                className="w-56"
+                                onClick={(event) => event.stopPropagation()}
+                                onKeyDown={(event) => event.stopPropagation()}
+                              >
+                                <DropdownMenuItem
+                                  onSelect={() => openStaff(member.id, "view")}
+                                  data-testid={`view-staff-${member.id}`}
+                                >
+                                  <Eye aria-hidden="true" />
+                                  View details
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onSelect={() => openStaff(member.id, "edit")}
+                                  data-testid={`edit-staff-${member.id}`}
+                                >
+                                  <Pencil aria-hidden="true" />
+                                  Edit staff
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onSelect={() => openStaff(member.id, "roles")}
+                                  data-testid={`manage-roles-staff-${member.id}`}
+                                >
+                                  <UserCog aria-hidden="true" />
+                                  Manage roles
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  onSelect={() =>
+                                    openStaff(member.id, "reset-password")
+                                  }
+                                  data-testid={`reset-password-staff-${member.id}`}
+                                >
+                                  <KeyRound aria-hidden="true" />
+                                  Reset password
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onSelect={() =>
+                                    openStaff(member.id, "authenticator")
+                                  }
+                                  data-testid={`setup-authenticator-staff-${member.id}`}
+                                >
+                                  <ShieldCheck aria-hidden="true" />
+                                  Set up authenticator
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                {member.status === "active" ? (
+                                  <DropdownMenuItem
+                                    onSelect={() =>
+                                      openStaff(member.id, "deactivate")
+                                    }
+                                    data-testid={`deactivate-staff-${member.id}`}
+                                    className="text-destructive data-[highlighted]:bg-destructive-soft data-[highlighted]:text-destructive [&_svg]:text-destructive"
+                                  >
+                                    <UserX aria-hidden="true" />
+                                    Deactivate staff
+                                  </DropdownMenuItem>
+                                ) : (
+                                  <DropdownMenuItem
+                                    onSelect={() =>
+                                      openStaff(member.id, "activate")
+                                    }
+                                    data-testid={`activate-staff-${member.id}`}
+                                  >
+                                    <UserCheck aria-hidden="true" />
+                                    Activate staff
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
@@ -491,9 +598,13 @@ export function StaffListView({
 
       {selectedStaffId ? (
         <StaffDetailView
-          key={selectedStaffId}
+          key={`${selectedStaffId}-${staffAction}`}
           staffId={selectedStaffId}
-          onClose={() => setSelectedStaffId(null)}
+          initialAction={staffAction}
+          onClose={() => {
+            setSelectedStaffId(null);
+            setStaffAction("view");
+          }}
         />
       ) : null}
     </div>

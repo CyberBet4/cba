@@ -60,7 +60,10 @@ Permissions span all 39 categories and include the required examples `view_trans
 - Sortable columns: Staff, Phone, Assigned Roles, 2FA, Status, Last Login.
 - Pagination (8 staff per page).
 - Role display shows up to two role names plus `+N`, or `No roles assigned`.
-- Row click or View opens a right-side staff details drawer over the directory without changing the URL or navigating to a separate page.
+- Row click opens the right-side staff details drawer over the directory without changing the URL or navigating to a separate page.
+- The row Actions column uses one icon-only vertical three-dot More Options trigger matching Roles/Categories, with the accessible label `Actions for staff member <name>` and a compact portal dropdown that stays inside the viewport.
+- Row menu actions: **View details** opens the staff drawer; **Edit staff**, **Manage roles**, **Reset password**, **Set up authenticator** and **Deactivate staff** open the staff drawer with the existing corresponding action dialog active. Inactive staff show **Activate staff** instead of Deactivate. Deactivate is separated with dividers and destructive red styling.
+- Menus are keyboard accessible, row-specific, and close on action selection, outside click or Escape before the existing drawer/dialog workflow opens. Existing confirmation, validation, toasts and directory/detail state updates are preserved.
 - The directory remains visible behind the drawer, its search, filters, sorting and pagination state are preserved on close, and background interaction is blocked while the drawer is open.
 - The drawer has a subtle backdrop, desktop width in the existing shared SideDrawer style, full width on narrow screens, a close icon and Escape-key closing.
 
@@ -177,6 +180,7 @@ The existing details content and actions are retained inside the right-side draw
 
 - Navigation and initial counts (34 staff / 33 active / 1 inactive, 10 roles, 39 categories, 285 permissions).
 - Staff search, status/role/2FA filters, sorting, pagination, empty state and deterministic circular initials avatars beside names/emails.
+- Staff icon-only More Options dropdowns: no inline View labels, six actions with icons/separators and destructive Deactivate styling, inactive Activate variant, per-row independent menus, Escape/outside dismissal, viewport-safe positioning, existing drawer/dialog workflows, and preserved directory state.
 - Staff details right-side drawer plus edit, password reset, authenticator setup, confirmed deactivation and activity updates.
 - Drawer close icon/Escape, background blocking, preserved search/filter/sort/pagination state, switching staff records, unchanged URL and mobile full-width layout.
 - Multiple role assignment, duplicate prevention, role removal while keeping Active status, effective permission recalculation and cross-view staff counts.

@@ -46,12 +46,23 @@ function authenticatorLabel(status: string) {
   return "Not configured";
 }
 
+export type StaffDetailAction =
+  | "view"
+  | "edit"
+  | "roles"
+  | "reset-password"
+  | "authenticator"
+  | "deactivate"
+  | "activate";
+
 export function StaffDetailView({
   staffId,
   onClose,
+  initialAction = "view",
 }: {
   staffId: string;
   onClose?: () => void;
+  initialAction?: StaffDetailAction;
 }) {
   const {
     staff,
@@ -73,7 +84,15 @@ export function StaffDetailView({
     | "deactivate"
     | "activate"
     | null
-  >(null);
+  >(() => {
+    if (initialAction === "edit") return "edit";
+    if (initialAction === "roles") return "roles";
+    if (initialAction === "reset-password") return "reset-password";
+    if (initialAction === "authenticator") return "authenticator";
+    if (initialAction === "deactivate") return "deactivate";
+    if (initialAction === "activate") return "activate";
+    return null;
+  });
   const [toast, setToast] = useState<string | null>(null);
 
   const assignedRoles = useMemo(
