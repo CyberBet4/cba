@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Eye, Pencil, Search } from "lucide-react";
+import { Eye, Pencil, Plus, Search } from "lucide-react";
 
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +34,7 @@ import {
   SideDrawer,
 } from "@/features/customer-details/components/shared";
 import { useUserManagement } from "@/features/user-management/context/user-management-context";
+import { PermissionCreateDialog } from "@/features/user-management/components/permission-create-dialog";
 import {
   getRolesUsingPermission,
 } from "@/features/user-management/lib/user-management";
@@ -155,9 +156,11 @@ export function PermissionsView() {
     direction: "asc",
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
   const [editPermission, setEditPermission] = useState<PermissionRecord | null>(
     null,
   );
+  const [toast, setToast] = useState<string | null>(null);
 
   const categoryById = useMemo(
     () => new Map(permissionCategories.map((category) => [category.id, category])),
@@ -198,6 +201,9 @@ export function PermissionsView() {
         rightValue = (
           categoryById.get(right.categoryId)?.name ?? ""
         ).toLowerCase();
+      } else if (sort.key === "created") {
+        leftValue = new Date(left.createdAt).getTime();
+        rightValue = new Date(right.createdAt).getTime();
       } else {
         leftValue = getRolesUsingPermission(roles, left.id).length;
         rightValue = getRolesUsingPermission(roles, right.id).length;
@@ -238,7 +244,19 @@ export function PermissionsView() {
       <PageHeader
         title="Permissions"
         description="Permission catalogue and role usage."
-        actions={<Badge variant="warning">Illustrative data</Badge>}
+        actions={
+          <>
+            <Badge variant="warning">Illustrative data</Badge>
+            <Button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              data-testid="create-permission-button"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              Create Permission
+            </Button>
+          </>
+        }
       />
 
       <Card data-testid="permissions-card">
@@ -443,7 +461,7 @@ export function PermissionsView() {
                   <span className="tabular-nums">{selectedRoles.length}</span>
                 </Field>
                 <Field label="Description" className="sm:col-span-2">
-                  {selected.description}
+                  {selected.description || "—"}
                 </Field>
                 <Field label="Created">{formatDate(selected.createdAt)}</Field>
               </dl>
@@ -480,12 +498,36 @@ export function PermissionsView() {
         </SideDrawer>
       ) : null}
 
+      {createOpen ? (
+        <PermissionCreateDialog
+          onClose={() => setCreateOpen(false)}
+          onCreated={(message) => {
+            setSearch("");
+            setCategoryFilter("all");
+            setPage(1);
+            setSort({ key: "created", direction: "desc" });
+            setToast(message);
+            window.setTimeout(() => setToast(null), 3000);
+          }}
+        />
+      ) : null}
+
       {editPermission ? (
         <EditPermissionDialog
           key={editPermission.id}
           permission={editPermission}
           onClose={() => setEditPermission(null)}
         />
+      ) : null}
+
+      {toast ? (
+        <div
+          role="status"
+          data-testid="user-management-toast"
+          className="fixed right-4 bottom-4 z-[70] max-w-sm rounded-lg border border-border bg-card px-4 py-3 text-[11px] text-foreground shadow-lg"
+        >
+          {toast}
+        </div>
       ) : null}
     </div>
   );

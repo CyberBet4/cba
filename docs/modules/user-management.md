@@ -12,7 +12,7 @@
 | `/user-management/roles` | Role listing, Create Role drawer and configuration actions |
 | `/user-management/roles/[roleId]` | Direct link to the Roles directory with that role's details drawer open |
 | `/user-management/permission-categories` | 39 permission category records with details, edit and delete |
-| `/user-management/permissions` | 285 permission catalogue records with filters and edit |
+| `/user-management/permissions` | 285 seeded permission records with filters, Create Permission modal, details and edit |
 | `/user-management/access-activity` | Illustrative access event history |
 
 ## 1. Data architecture
@@ -135,7 +135,11 @@ The existing details content and actions are retained inside the right-side draw
 
 ## 5. Permissions
 
-- 285 mock permission records.
+- 285 seeded mock permission records.
+- Primary **Create Permission** button in the page header opens a creation modal with fields in order: **Name** (`e.g. Approve Loans`), **Codename** (`e.g. approve_loans`) and **Category** (populated from existing permission categories).
+- Validation requires all three fields and shows inline errors for missing name, missing codename, missing category, invalid codenames (lowercase letters and underscore-separated segments only) and duplicate codenames (case-insensitive after trimming). Existing codenames are never modified.
+- Submission saves the new permission to shared User Management state with a stable custom ID and timestamp, associates the selected category, closes the modal, shows a success toast, clears filters and displays the newest permission first in the directory.
+- Created permissions are searchable/sortable, open in the details drawer with zero role usage, retain a fixed codename while name/category remain editable, increment category permission counts, and appear as selectable entries in role permission configuration and Create Role matrices.
 - Table columns: Permission, Permission Key, Category, Roles Using It, Actions (View, Edit).
 - Search by permission name or technical key, category filter, sorting and pagination.
 - Details drawer shows permission fields, role usage count and roles using the permission.
@@ -174,5 +178,6 @@ The existing details content and actions are retained inside the right-side draw
 - Roles icon-only More Options dropdowns: no permanent action labels, four icon menu items, destructive separated Delete, per-row menus, outside/Escape dismissal, viewport-safe positioning, View drawer state preservation and existing action flows.
 - Category details/edit/delete with duplicate Loan Management preservation and permission count reconciliation.
 - Permission search, category filtering, pagination, details and edit with fixed technical key.
+- Create Permission modal field order/placeholders, required/format/duplicate validation, trimmed save and toast, newest-first directory refresh, fixed codename edit, category count reconciliation and selectability in role configuration and Create Role matrices.
 - Access Activity disclosure, filters, date range and failure outcome.
 - Responsive layout containment at narrow viewports.

@@ -1199,6 +1199,224 @@ test.describe("User Management", () => {
     ).toContainText("View account details");
   });
 
+  test("creates permissions with validation and updates directory, categories and role matrices", async ({
+    page,
+  }) => {
+    await openWorkspace(page, "/user-management/permission-categories");
+    await page.getByTestId("category-search").fill("Approval Workflow");
+    const categoryRow = page.getByTestId("category-row-cat_approval_workflow");
+    await expect(categoryRow).toBeVisible();
+    const categoryCountBefore = Number(
+      await categoryRow.locator("td").nth(2).innerText(),
+    );
+    expect(categoryCountBefore).toBeGreaterThan(0);
+
+    await navigateUserManagement(page, "Permissions");
+    await expect(page.getByTestId("permissions-view")).toBeVisible();
+    await expect(page.getByTestId("permissions-count")).toHaveText(
+      "285 permissions",
+    );
+    const createButton = page.getByTestId("create-permission-button");
+    await expect(createButton).toBeVisible();
+    await expect(createButton).toHaveText("Create Permission");
+    await createButton.click();
+
+    const dialog = page.getByTestId("create-permission-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole("heading", { name: "Create Permission", exact: true }),
+    ).toBeVisible();
+    await expect(dialog.locator("label")).toHaveText([
+      "Name",
+      "Codename",
+      "Category",
+    ]);
+    await expect(page.getByTestId("create-permission-name")).toHaveAttribute(
+      "placeholder",
+      "e.g. Approve Loans",
+    );
+    await expect(
+      page.getByTestId("create-permission-codename"),
+    ).toHaveAttribute("placeholder", "e.g. approve_loans");
+    const categorySelect = page.getByTestId("create-permission-category");
+    await expect(categorySelect.locator("option")).toHaveCount(40);
+    await expect(
+      categorySelect.locator('option[value="cat_approval_workflow"]'),
+    ).toHaveText("Approval Workflow");
+
+    // All fields are required.
+    await page.getByTestId("confirm-create-permission").click();
+    await expect(dialog).toBeVisible();
+    await expect(
+      page.getByTestId("create-permission-name-error"),
+    ).toHaveText("Enter a permission name.");
+    await expect(
+      page.getByTestId("create-permission-codename-error"),
+    ).toHaveText("Enter a permission codename.");
+    await expect(
+      page.getByTestId("create-permission-category-error"),
+    ).toHaveText("Select a permission category.");
+
+    await page.getByTestId("create-permission-name").fill("   ");
+    await page.getByTestId("create-permission-codename").fill("   ");
+    await expect(
+      page.getByTestId("create-permission-name-error"),
+    ).toHaveText("Enter a permission name.");
+    await expect(
+      page.getByTestId("create-permission-codename-error"),
+    ).toHaveText("Enter a permission codename.");
+
+    // Codename format accepts lowercase letters and underscores only.
+    for (const invalid of [
+      "Approve_Loans",
+      "approve-loans",
+      "approve loans",
+      "approve_loan_requests2",
+      "approve__loans",
+      "_approve_loan_requests",
+    ]) {
+      await page.getByTestId("create-permission-codename").fill(invalid);
+      await expect(
+        page.getByTestId("create-permission-codename-error"),
+      ).toHaveText("Use lowercase letters and underscores only.");
+    }
+
+    await page.getByTestId("create-permission-name").fill("Approve Loans");
+    await page.getByTestId("create-permission-codename").fill("view_transactions");
+    await expect(
+      page.getByTestId("create-permission-codename-error"),
+    ).toHaveText("A permission with this codename already exists.");
+    await categorySelect.selectOption("cat_approval_workflow");
+    await expect(
+      page.getByTestId("create-permission-category-error"),
+    ).toHaveCount(0);
+    await page.getByTestId("confirm-create-permission").click();
+    await expect(dialog).toBeVisible();
+
+    await page.getByTestId("create-permission-name").fill("  Approve Loans  ");
+    await page
+      .getByTestId("create-permission-codename")
+      .fill("approve_loan_requests");
+    await expect(
+      page.getByTestId("create-permission-codename-error"),
+    ).toHaveCount(0);
+    await expect(page.getByTestId("create-permission-codename")).toHaveValue(
+      "approve_loan_requests",
+    );
+    await page.getByTestId("confirm-create-permission").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("user-management-toast")).toContainText(
+      "Approve Loans created.",
+    );
+    await expect(page.getByTestId("permissions-count")).toHaveText(
+      "286 permissions",
+    );
+
+    const newRow = page.locator(
+      '[data-testid^="permission-table-row-"][data-permission-key="approve_loan_requests"]',
+    );
+    await expect(newRow).toBeVisible();
+    await expect(newRow).toContainText("Approve Loans");
+    await expect(newRow).toContainText("approve_loan_requests");
+    await expect(newRow).toContainText("Approval Workflow");
+    await expect(newRow.locator("td").nth(3)).toHaveText("0");
+    const rowTestId = await newRow.getAttribute("data-testid");
+    const permissionId = rowTestId?.replace("permission-table-row-", "") ?? "";
+
+    // Search and sort include the newly created permission.
+    await page.getByTestId("permissions-search").fill("approve_loan_requests");
+    await expect(
+      page.locator('[data-testid^="permission-table-row-"]'),
+    ).toHaveCount(1);
+    await page
+      .getByRole("columnheader", { name: /Permission key/i })
+      .getByRole("button")
+      .click();
+    await expect(newRow).toBeVisible();
+
+    // New permission opens its details drawer and retains its fixed codename.
+    await page.getByTestId(`view-permission-${permissionId}`).click();
+    const drawer = page.getByTestId("permission-detail-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText("Approve Loans");
+    await expect(drawer).toContainText("approve_loan_requests");
+    await expect(drawer).toContainText("Approval Workflow");
+    await expect(drawer).toContainText("No roles use this permission");
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+    await page.getByTestId(`edit-permission-${permissionId}`).click();
+    const editDialog = page.getByTestId("edit-permission-dialog");
+    await expect(editDialog).toBeVisible();
+    await expect(page.getByTestId("edit-permission-key")).toHaveValue(
+      "approve_loan_requests",
+    );
+    await expect(page.getByTestId("edit-permission-key")).toBeDisabled();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(editDialog).toHaveCount(0);
+
+    // Duplicate codenames remain blocked after creation.
+    await createButton.click();
+    await page.getByTestId("create-permission-name").fill("Another Loan Permission");
+    await page
+      .getByTestId("create-permission-codename")
+      .fill("approve_loan_requests");
+    await expect(
+      page.getByTestId("create-permission-codename-error"),
+    ).toHaveText("A permission with this codename already exists.");
+    await page.getByTestId("create-permission-cancel").click();
+    await expect(dialog).toHaveCount(0);
+
+    // Category permission count updates consistently.
+    await navigateUserManagement(page, "Permission Categories");
+    await page.getByTestId("category-search").fill("Approval Workflow");
+    const updatedCategoryRow = page.getByTestId(
+      "category-row-cat_approval_workflow",
+    );
+    await expect(updatedCategoryRow.locator("td").nth(2)).toHaveText(
+      String(categoryCountBefore + 1),
+    );
+
+    // New permission is selectable in existing-role configuration.
+    await navigateUserManagement(page, "Roles");
+    await openRoleActionsMenu(page, "role_operations_officer");
+    await page.getByTestId("configure-role-role_operations_officer").click();
+    const permissionDialog = page.getByTestId("role-permission-dialog");
+    await expect(permissionDialog).toBeVisible();
+    await expect(page.getByTestId("permission-matrix")).toBeVisible();
+    await page.getByTestId("permission-matrix-search").fill("approve_loan_requests");
+    await expect(page.getByTestId(`permission-row-${permissionId}`)).toContainText(
+      "Approve Loans",
+    );
+    await expect(
+      page.getByTestId(`permission-checkbox-${permissionId}`),
+    ).toBeVisible();
+    await page.getByTestId(`permission-checkbox-${permissionId}`).click();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "55 of 286 selected",
+    );
+    await permissionDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(permissionDialog).toHaveCount(0);
+
+    // New permission is selectable when creating a role.
+    await page.getByTestId("create-role-button").click();
+    const createRoleDrawer = page.getByTestId("create-role-drawer");
+    await expect(createRoleDrawer).toBeVisible();
+    await page
+      .getByTestId("create-role-permission-search")
+      .fill("approve_loan_requests");
+    await expect(
+      createRoleDrawer.getByTestId(`permission-row-${permissionId}`),
+    ).toContainText("Approve Loans");
+    await createRoleDrawer
+      .getByTestId(`permission-checkbox-${permissionId}`)
+      .click();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "1 of 286 selected",
+    );
+    await page.getByTestId("create-role-cancel").click();
+    await expect(createRoleDrawer).toHaveCount(0);
+  });
+
   test("access activity supports filters and simulated audit disclosure", async ({
     page,
   }) => {

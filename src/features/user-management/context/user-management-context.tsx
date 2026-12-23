@@ -21,6 +21,7 @@ const UserManagementContext =
 
 let liveActivitySequence = 0;
 let createdRoleSequence = 0;
+let createdPermissionSequence = 0;
 
 function appendActivity(
   state: UserManagementState,
@@ -449,6 +450,58 @@ export function UserManagementProvider({ children }: { children: ReactNode }) {
     return { ok: true };
   }
 
+  function createPermission(input: {
+    name: string;
+    key: string;
+    categoryId: string;
+  }): ActionResult {
+    const name = input.name.trim();
+    const key = input.key.trim();
+    if (!name) return { ok: false, error: "Enter a permission name." };
+    if (!key) return { ok: false, error: "Enter a permission codename." };
+    if (!/^[a-z]+(?:_[a-z]+)*$/.test(key)) {
+      return {
+        ok: false,
+        error: "Use lowercase letters and underscores only.",
+      };
+    }
+    if (
+      state.permissions.some(
+        (permission) => permission.key.toLowerCase() === key.toLowerCase(),
+      )
+    ) {
+      return {
+        ok: false,
+        error: "A permission with this codename already exists.",
+      };
+    }
+    if (
+      !state.permissionCategories.some(
+        (category) => category.id === input.categoryId,
+      )
+    ) {
+      return { ok: false, error: "Select a permission category." };
+    }
+    let id = "";
+    do {
+      createdPermissionSequence += 1;
+      id = `perm_custom_${String(createdPermissionSequence).padStart(3, "0")}`;
+    } while (state.permissions.some((permission) => permission.id === id));
+    const permission: UserManagementState["permissions"][number] = {
+      id,
+      name,
+      key,
+      categoryId: input.categoryId,
+      description: "",
+      createdAt: new Date().toISOString(),
+    };
+    setState((current) => ({
+      ...current,
+      permissions: [permission, ...current.permissions],
+    }));
+    return { ok: true };
+  }
+
   function updatePermission(
     permissionId: string,
     input: { name: string; categoryId: string },
@@ -492,6 +545,7 @@ export function UserManagementProvider({ children }: { children: ReactNode }) {
         deleteRole,
         updatePermissionCategory,
         deletePermissionCategory,
+        createPermission,
         updatePermission,
       }}
     >
