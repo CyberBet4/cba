@@ -38,8 +38,10 @@ import type { KycLookupResult } from "@/features/customer-details/lib/kyc-verifi
 import {
   appendKycReset,
   buildCustomerManagementData,
+  consumeKycLookupOpportunity,
   createKycSeedActivity,
   createKycVerifications,
+  getKycLookupOpportunities,
   getKycResets,
   nextKycResetReference,
   setKycAttemptCounter,
@@ -1032,7 +1034,13 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
         existingIdentifierPreserved: false,
       };
     }
-    if (verification.attemptsUsed >= verification.maxAttempts) {
+    const lookupOpportunities = getKycLookupOpportunities(
+      verification.identifierKey,
+    );
+    if (
+      verification.attemptsUsed >= verification.maxAttempts &&
+      lookupOpportunities <= 0
+    ) {
       return {
         outcome: "blocked",
         failureReason: "Verification limit reached. Contact a System Administrator.",
@@ -1044,6 +1052,22 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
     }
 
     const identifier = validation.normalized;
+    const usedExtraLookup = consumeKycLookupOpportunity(
+      verification.identifierKey,
+    );
+    if (
+      verification.attemptsUsed >= verification.maxAttempts &&
+      !usedExtraLookup
+    ) {
+      return {
+        outcome: "blocked",
+        failureReason: "Verification limit reached. Contact a System Administrator.",
+        verification,
+        attemptsRemaining: 0,
+        identifierChanged: false,
+        existingIdentifierPreserved: false,
+      };
+    }
     const simulation = await simulateVerificationLookup({
       type: verificationType,
       identifier,
@@ -1065,6 +1089,9 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
       : identifierKeyFor(verificationType, identifier);
     const identifierChanged = hadIdentifier && !sameExistingIdentifier;
     const nextAttemptNumber = verification.attemptsUsed + 1;
+    const nextAttemptsUsed = usedExtraLookup
+      ? verification.attemptsUsed
+      : verification.attemptsUsed + 1;
     const existingHistory = verification.lookupHistory.map((entry) => ({
       ...entry,
       maskedIdentifier:
@@ -1083,6 +1110,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
         outcome: "successful",
         maskedIdentifier: masked,
         identifierKey: attemptedKey,
+        usedExtraLookup: usedExtraLookup || undefined,
       };
       const previousIdentifiers = [...(verification.previousIdentifiers ?? [])];
       if (identifierChanged) {
@@ -1100,7 +1128,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
         identifierKey: attemptedKey,
         identifierMissing: false,
         status: "verified",
-        attemptsUsed: nextAttemptNumber,
+        attemptsUsed: nextAttemptsUsed,
         lookupHistory: [...existingHistory, lookupRecord],
         previousIdentifiers:
           previousIdentifiers.length > 0 ? previousIdentifiers : undefined,
@@ -1122,7 +1150,9 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
         verificationType,
         verificationReference: `${verificationType} ${masked}`,
         previousValue: `${verification.attemptsUsed} attempts used`,
-        newValue: `${nextAttemptNumber} attempts used`,
+        newValue: usedExtraLookup
+          ? `${nextAttemptsUsed} attempts used · additional lookup consumed`
+          : `${nextAttemptsUsed} attempts used`,
         note: `Simulated ${verificationType} verification succeeded. ${
           verification.identifierMissing
             ? "Identifier added"
@@ -1130,12 +1160,16 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
               ? "Identifier updated"
               : "Identifier verified"
         } and status set to Verified. Lookup attempt ${nextAttemptNumber} by ${administrator} (${administratorAccount}).${
+          usedExtraLookup
+            ? " Additional verification lookup opportunity consumed; the verification attempt counter is unchanged."
+            : ""
+        }${
           identifierChanged
             ? ` Previous identifier ${oldMasked} retained in history and excluded from the current identifier's reset allowance.`
             : ""
         }`,
       });
-      setKycAttemptCounter(attemptedKey, nextAttemptNumber);
+      setKycAttemptCounter(attemptedKey, nextAttemptsUsed);
       setKycRevision((current) => current + 1);
       notify(`${verificationType} verified successfully.`);
       return {
@@ -1165,10 +1199,11 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
       maskedIdentifier: masked,
       identifierKey: attemptedKey,
       failureReason,
+      usedExtraLookup: usedExtraLookup || undefined,
     };
     const updated: KycVerificationRecord = {
       ...verification,
-      attemptsUsed: nextAttemptNumber,
+      attemptsUsed: nextAttemptsUsed,
       lookupHistory: [...existingHistory, lookupRecord],
     };
     setManagement((current) =>
@@ -1188,12 +1223,18 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
       verificationType,
       verificationReference: `${verificationType} ${masked}`,
       previousValue: `${verification.attemptsUsed} attempts used`,
-      newValue: `${nextAttemptNumber} attempts used`,
+      newValue: usedExtraLookup
+        ? `${nextAttemptsUsed} attempts used · additional lookup consumed`
+        : `${nextAttemptsUsed} attempts used`,
       reason: failureReason,
       note: `Simulated ${verificationType} verification lookup attempt ${nextAttemptNumber} by ${administrator} (${administratorAccount}) failed: ${failureReason} ${
         hadIdentifier
           ? `Existing identifier ${oldMasked} was preserved and remains ${verification.status}.`
           : "No identifier was saved."
+      }${
+        usedExtraLookup
+          ? " Additional verification lookup opportunity consumed; the verification attempt counter is unchanged."
+          : ""
       }`,
     });
     const attemptsRemaining = Math.max(
@@ -1201,7 +1242,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
       updated.maxAttempts - updated.attemptsUsed,
     );
     if (verification.identifierKey) {
-      setKycAttemptCounter(verification.identifierKey, nextAttemptNumber);
+      setKycAttemptCounter(verification.identifierKey, nextAttemptsUsed);
     }
     setKycRevision((current) => current + 1);
     notify(

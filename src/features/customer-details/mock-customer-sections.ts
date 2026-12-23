@@ -25,7 +25,7 @@ import {
  * same BVN observe the same reset history/count. No backend exists.
  */
 
-const REGISTRY_STORAGE_KEY = "cba.prototype.kyc.registry.v3";
+const REGISTRY_STORAGE_KEY = "cba.prototype.kyc.registry.v4";
 
 export const SHARED_BVN_IDENTIFIER_KEY = "bvn_shared_222901";
 export const SHARED_BVN_MASKED = "222••••••901";
@@ -35,6 +35,8 @@ interface KycRegistry {
   resets: KycResetRecord[];
   /** Latest attempt counter per underlying identifier key. */
   attemptCounters: Record<string, number>;
+  /** Additional verification lookup opportunities per underlying identifier key. */
+  lookupOpportunities: Record<string, number>;
 }
 
 let memoryRegistry: KycRegistry | null = null;
@@ -174,14 +176,13 @@ function createSeedRegistry(): KycRegistry {
       verificationType: "BVN",
       identifierKey: "bvn_1011_819",
       previousAttempts: 3,
-      newAttempts: 0,
+      newAttempts: 3,
+      lookupOpportunityGranted: 1,
       reason: "Customer identity confirmed at branch; BVN attempts reset on behalf of Banking Operations.",
       resetBy: "System Administrator",
       resetByAccountId: "ADM-2000",
       resetAt: hoursAgoIso(30, now),
       resetType: "administrative",
-      onBehalfOf: "Demo Operator",
-      onBehalfOfAccountId: "ADM-1001",
       customerId: "cus_1011",
       customerName: "John Okonkwo",
       maskedIdentifier: "222••••••819",
@@ -272,14 +273,13 @@ function createSeedRegistry(): KycRegistry {
       verificationType: "BVN",
       identifierKey: "bvn_1009_812",
       previousAttempts: 1,
-      newAttempts: 0,
+      newAttempts: 1,
+      lookupOpportunityGranted: 1,
       reason: "Customer identity confirmed at branch; BVN attempts reset on behalf of Banking Operations.",
       resetBy: "System Administrator",
       resetByAccountId: "ADM-2000",
       resetAt: hoursAgoIso(2, now),
       resetType: "administrative",
-      onBehalfOf: "Demo Operator",
-      onBehalfOfAccountId: "ADM-1001",
       customerId: "cus_1009",
       customerName: "Rita Nwosu",
       maskedIdentifier: "222••••••812",
@@ -288,10 +288,15 @@ function createSeedRegistry(): KycRegistry {
 
   return {
     resets,
-    // Customers with a seeded administrative reset start with 0 attempts.
+    // Administrative lookup resets preserve the verification attempt counter.
     attemptCounters: {
-      bvn_1011_819: 0,
-      bvn_1009_812: 0,
+      bvn_1011_819: 3,
+      bvn_1009_812: 1,
+    },
+    // Seeded administrative lookup resets granted one additional lookup each.
+    lookupOpportunities: {
+      bvn_1011_819: 1,
+      bvn_1009_812: 1,
     },
   };
 }
@@ -322,6 +327,12 @@ function loadRegistry(): KycRegistry {
           parsed.attemptCounters &&
           typeof parsed.attemptCounters === "object"
         ) {
+          if (
+            !parsed.lookupOpportunities ||
+            typeof parsed.lookupOpportunities !== "object"
+          ) {
+            parsed.lookupOpportunities = {};
+          }
           memoryRegistry = parsed;
           return parsed;
         }
@@ -358,10 +369,27 @@ export function setKycAttemptCounter(identifierKey: string, attemptsUsed: number
   persistRegistry(registry);
 }
 
+export function getKycLookupOpportunities(identifierKey: string) {
+  if (!identifierKey) return 0;
+  return loadRegistry().lookupOpportunities[identifierKey] ?? 0;
+}
+
+export function consumeKycLookupOpportunity(identifierKey: string) {
+  if (!identifierKey) return false;
+  const registry = loadRegistry();
+  const current = registry.lookupOpportunities[identifierKey] ?? 0;
+  if (current <= 0) return false;
+  registry.lookupOpportunities[identifierKey] = current - 1;
+  persistRegistry(registry);
+  return true;
+}
+
 export function appendKycReset(record: KycResetRecord) {
   const registry = loadRegistry();
   registry.resets.push(record);
-  registry.attemptCounters[record.identifierKey] = record.newAttempts;
+  if (record.resetType === "normal") {
+    registry.attemptCounters[record.identifierKey] = record.newAttempts;
+  }
   persistRegistry(registry);
 }
 
@@ -389,15 +417,10 @@ export function performAdministrativeBvnReset(input: {
   reason: string;
   performedBy: string;
   performedByAccountId: string;
-  onBehalfOf: string;
-  onBehalfOfAccountId: string;
   resetAt?: string;
 }): { ok: boolean; reset?: KycResetRecord; error?: string } {
   if (!input.identifierKey || !input.maskedIdentifier) {
-    return { ok: false, error: "A valid BVN is required before resetting attempts." };
-  }
-  if (!input.onBehalfOf.trim()) {
-    return { ok: false, error: "Select the beneficiary administrator." };
+    return { ok: false, error: "A valid BVN is required before resetting lookup access." };
   }
   if (!input.reason.trim()) {
     return { ok: false, error: "Enter a reason for this reset." };
@@ -411,20 +434,20 @@ export function performAdministrativeBvnReset(input: {
     verificationType: "BVN",
     identifierKey: input.identifierKey,
     previousAttempts: input.previousAttempts,
-    newAttempts: 0,
+    newAttempts: input.previousAttempts,
+    lookupOpportunityGranted: 1,
     reason: input.reason.trim(),
     resetBy: input.performedBy,
     resetByAccountId: input.performedByAccountId,
     resetAt,
     resetType: "administrative",
-    onBehalfOf: input.onBehalfOf,
-    onBehalfOfAccountId: input.onBehalfOfAccountId,
     customerId: input.customerId,
     customerName: input.customerName,
     maskedIdentifier: input.maskedIdentifier,
   };
   registry.resets.push(record);
-  registry.attemptCounters[input.identifierKey] = 0;
+  registry.lookupOpportunities[input.identifierKey] =
+    (registry.lookupOpportunities[input.identifierKey] ?? 0) + 1;
   persistRegistry(registry);
   return { ok: true, reset: record };
 }
@@ -671,7 +694,7 @@ export function createKycSeedActivity(
       add({
         administrator: reset.resetBy,
         action: isAdministrative
-          ? "Administrative verification reset"
+          ? "Administrative lookup reset"
           : "Verification limit reset",
         outcome: "success",
         at: reset.resetAt,
@@ -681,7 +704,7 @@ export function createKycSeedActivity(
         newValue: `${reset.newAttempts} attempts used`,
         reason: reset.reason,
         note: isAdministrative
-          ? `Administrative reset ${reset.reference} performed by ${reset.resetBy} (${reset.resetByAccountId}) on behalf of ${reset.onBehalfOf ?? "Banking Operations"} (${reset.onBehalfOfAccountId ?? "—"}).`
+          ? `Administrative lookup reset ${reset.reference} performed by ${reset.resetBy} (${reset.resetByAccountId}); granted ${reset.lookupOpportunityGranted ?? 1} additional verification lookup opportunity. Attempt counter remained ${reset.newAttempts}.`
           : `Normal reset ${reset.reference}.`,
       });
     }

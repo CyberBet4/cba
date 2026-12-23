@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
 import {
   EmptyState,
   Field,
@@ -30,7 +29,6 @@ import {
 import { usePrototypeSession } from "@/features/auth/hooks/use-prototype-session";
 import {
   administratorAccountId,
-  BENEFICIARY_ADMINISTRATORS,
   countAdministrativeResetsLast24Hours,
   getKycPolicySnapshot,
   hasPerformAdministrativeResetPermission,
@@ -66,23 +64,6 @@ const VERIFICATION_TABS = [
   { id: "records", label: "BVN Verification Records" },
   { id: "activity", label: "Administrative Reset Activity" },
 ] as const;
-
-function defaultBeneficiary(row: BvnRow) {
-  const latestNormalReset = [...getKycResets(row.identifierKey)]
-    .filter((reset) => reset.resetType === "normal")
-    .sort(
-      (left, right) =>
-        new Date(right.resetAt).getTime() - new Date(left.resetAt).getTime(),
-    )[0];
-  const previous = latestNormalReset?.resetBy;
-  if (
-    previous &&
-    (BENEFICIARY_ADMINISTRATORS as readonly string[]).includes(previous)
-  ) {
-    return previous;
-  }
-  return BENEFICIARY_ADMINISTRATORS[0];
-}
 
 export function VerificationManagementView() {
   const session = usePrototypeSession();
@@ -157,15 +138,11 @@ export function VerificationManagementView() {
     window.setTimeout(() => setToast(null), 4500);
   }
 
-  function handleResetOnBehalf(
-    row: BvnRow,
-    beneficiary: string,
-    reason: string,
-  ) {
+  function handleResetOnBehalf(row: BvnRow, reason: string) {
     if (!canPerform) {
       return {
         ok: false,
-        error: "Only a System Administrator can reset verification limits.",
+        error: "Only a System Administrator can restore verification lookup access.",
       };
     }
     const result = performAdministrativeBvnReset({
@@ -177,13 +154,11 @@ export function VerificationManagementView() {
       reason,
       performedBy: administrator,
       performedByAccountId: administratorAccount,
-      onBehalfOf: beneficiary,
-      onBehalfOfAccountId: administratorAccountId(beneficiary),
     });
     if (!result.ok || !result.reset) return result;
     setRevision((current) => current + 1);
     notify(
-      `BVN attempts reset for ${row.customerName} on behalf of ${beneficiary}. ${result.reset.reference} recorded.`,
+      `Verification lookup opportunity restored for ${row.customerName}. ${result.reset.reference} recorded.`,
     );
     return result;
   }
@@ -193,7 +168,7 @@ export function VerificationManagementView() {
       <div className="space-y-5" data-testid="verification-management">
         <PageHeader
           title="Verification Management"
-          description="Reset BVN verification attempts on behalf of an administrator."
+          description="Restore BVN verification lookup access on behalf of an administrator."
           actions={<Badge variant="outline">Prototype</Badge>}
         />
         <div className="rounded-xl border border-border bg-card p-5">
@@ -221,7 +196,7 @@ export function VerificationManagementView() {
     <div className="space-y-5" data-testid="verification-management">
       <PageHeader
         title="Verification Management"
-        description="Reset BVN verification attempts on behalf of an administrator."
+        description="Restore BVN verification lookup access on behalf of an administrator."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">{administrator}</Badge>
@@ -243,22 +218,22 @@ export function VerificationManagementView() {
         <span className="ml-auto">
           Current role: {role ?? "Unassigned"} ·{" "}
           {canPerform
-            ? "Reset on behalf enabled"
-            : "View only — reset requires System Administrator"}
+            ? "Lookup reset enabled"
+            : "View only — lookup reset requires System Administrator"}
         </span>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <MetricCard
-          label="Administrative Resets Performed"
+          label="Administrative Lookup Resets"
           value={administrativeResets.length}
           hint="Recorded by System Administrators"
           testId="admin-reset-metric-total"
         />
         <MetricCard
-          label="Resets Today"
+          label="Lookup Resets Today"
           value={resetsToday}
-          hint="Administrative resets in the last 24 hours"
+          hint="Administrative lookup resets in the last 24 hours"
           testId="admin-reset-metric-today"
         />
       </div>
@@ -267,14 +242,14 @@ export function VerificationManagementView() {
         title="BVN Verification Records"
         description={
           activeTab === "records"
-            ? "Resetting attempts affects the underlying BVN and does not change the normal reset allowance."
-            : "Latest resets performed on behalf of an administrator."
+            ? "Restoring lookup access grants one additional BVN verification lookup without changing the attempt counter or normal reset allowance."
+            : "Administrative lookup resets granting one additional BVN verification lookup opportunity."
         }
         action={
           <Badge variant="outline">
             {activeTab === "records"
               ? `${filteredRows.length} of ${rows.length}`
-              : `${administrativeResets.length} reset${
+              : `${administrativeResets.length} lookup reset${
                   administrativeResets.length === 1 ? "" : "s"
                 }`}
           </Badge>
@@ -444,8 +419,8 @@ export function VerificationManagementView() {
           >
             {administrativeResets.length === 0 ? (
               <EmptyState
-                title="No administrative resets recorded"
-                description="Administrative resets will appear here after a System Administrator resets a BVN on behalf of an administrator."
+                title="No administrative lookup resets recorded"
+                description="Administrative lookup resets will appear here after a System Administrator restores a BVN lookup opportunity."
                 testId="admin-reset-activity-empty"
               />
             ) : (
@@ -474,30 +449,26 @@ export function VerificationManagementView() {
                           </span>
                         </p>
                       </div>
-                      <Badge variant="outline">Administrative</Badge>
+                      <Badge variant="outline">Administrative lookup reset</Badge>
                     </div>
                     <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
                       {formatDateTime(reset.resetAt)}
-                      {reset.onBehalfOf
-                        ? ` · On behalf of ${reset.onBehalfOf}`
-                        : ""}
                     </p>
                     <dl className="mt-1 grid gap-x-4 gap-y-0.5 text-[10px] leading-4 sm:grid-cols-2">
                       <div className="flex flex-wrap gap-x-1">
                         <dt className="font-medium text-foreground">
-                          Attempts reset:
+                          Lookup opportunity restored:
                         </dt>{" "}
                         <dd className="tabular-nums text-muted-foreground">
-                          {reset.previousAttempts} attempt
-                          {reset.previousAttempts === 1 ? "" : "s"}
+                          {reset.lookupOpportunityGranted ?? 1}
                         </dd>
                       </div>
                       <div className="flex flex-wrap gap-x-1">
                         <dt className="font-medium text-foreground">
-                          Remaining attempts:
+                          Attempts used:
                         </dt>{" "}
                         <dd className="tabular-nums text-muted-foreground">
-                          {reset.newAttempts}
+                          {reset.newAttempts} (unchanged)
                         </dd>
                       </div>
                     </dl>
@@ -518,9 +489,7 @@ export function VerificationManagementView() {
           row={resetTarget}
           canPerform={canPerform}
           onCancel={() => setResetTarget(null)}
-          onSubmit={(beneficiary, reason) =>
-            handleResetOnBehalf(resetTarget, beneficiary, reason)
-          }
+          onSubmit={(reason) => handleResetOnBehalf(resetTarget, reason)}
         />
       ) : null}
 
@@ -546,12 +515,8 @@ function ResetOnBehalfDialog({
   row: BvnRow;
   canPerform: boolean;
   onCancel: () => void;
-  onSubmit: (
-    beneficiary: string,
-    reason: string,
-  ) => { ok: boolean; error?: string };
+  onSubmit: (reason: string) => { ok: boolean; error?: string };
 }) {
-  const [beneficiary, setBeneficiary] = useState(() => defaultBeneficiary(row));
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const dialog = useAnimatedDialogClose(onCancel);
@@ -561,7 +526,7 @@ function ResetOnBehalfDialog({
       setError("Enter the reason for this reset.");
       return;
     }
-    const result = onSubmit(beneficiary, reason.trim());
+    const result = onSubmit(reason.trim());
     if (!result.ok) {
       setError(result.error ?? "The reset could not be completed.");
       return;
@@ -577,14 +542,14 @@ function ResetOnBehalfDialog({
       >
         <DialogTitle>Reset on Behalf</DialogTitle>
         <DialogDescription>
-          Reset this BVN&apos;s verification attempt counter to 0.
+          Restore one BVN/NIN verification lookup opportunity for this customer.
         </DialogDescription>
 
         <div className="mt-3 rounded-lg border border-border bg-surface-sunken px-3 py-2.5">
           <dl className="grid gap-2.5 sm:grid-cols-2">
             <Field label="Customer name">{row.customerName}</Field>
             <Field label="Customer ID">{row.customerId}</Field>
-            <Field label="Masked BVN">
+            <Field label="Masked BVN/NIN">
               <span className="tabular-nums">{row.maskedIdentifier}</span>
             </Field>
             <Field label="Current attempts">
@@ -592,31 +557,13 @@ function ResetOnBehalfDialog({
                 {row.attemptsUsed} of {row.maxAttempts} attempts used
               </span>
             </Field>
-            <Field label="Beneficiary administrator" className="sm:col-span-2">
-              <Select
-                id="reset-on-behalf-beneficiary"
-                data-testid="reset-on-behalf-beneficiary"
-                value={beneficiary}
-                onChange={(event) => {
-                  setBeneficiary(event.target.value);
-                  setError(null);
-                }}
-                disabled={!canPerform}
-              >
-                {BENEFICIARY_ADMINISTRATORS.map((name) => (
-                  <option key={name} value={name}>
-                    {name} ({administratorAccountId(name)})
-                  </option>
-                ))}
-              </Select>
-            </Field>
           </dl>
         </div>
 
         {!canPerform ? (
           <div className="mt-3">
             <InlineNotice tone="destructive">
-              Only a System Administrator can reset verification limits.
+              Only a System Administrator can restore verification lookup access.
             </InlineNotice>
           </div>
         ) : null}
@@ -661,7 +608,7 @@ function ResetOnBehalfDialog({
             disabled={!canPerform || reason.trim().length === 0}
             data-testid="confirm-reset-on-behalf"
           >
-            Confirm Reset
+            Restore Lookup
           </Button>
         </div>
       </DialogContent>

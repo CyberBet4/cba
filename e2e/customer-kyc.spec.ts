@@ -388,11 +388,13 @@ test.describe("Customer Details — KYC and additional management sections", () 
     await page.getByTestId("verification-tab-activity").click();
     const activityPanel = page.getByTestId("admin-reset-activity-panel");
     const seededReset = page.getByTestId("admin-reset-activity-RST-BVN-2026-0106");
+    await expect(seededReset).toContainText("Administrative lookup reset");
     await expect(seededReset).toContainText("Administrator: System Administrator");
     await expect(seededReset).toContainText("BVN: 222••••••812");
-    await expect(seededReset).toContainText("On behalf of Demo Operator");
-    await expect(seededReset).toContainText("Attempts reset: 1 attempt");
-    await expect(seededReset).toContainText("Remaining attempts: 0");
+    await expect(seededReset).toContainText("Lookup opportunity restored: 1");
+    await expect(seededReset).toContainText("Attempts used: 1 (unchanged)");
+    await expect(seededReset).not.toContainText("Attempts reset");
+    await expect(seededReset).not.toContainText("On behalf of");
     await expect(seededReset).toContainText(/\d{2} \w{3} \d{4}/);
     await expect(activityPanel).not.toContainText("RST-BVN");
     await expect(activityPanel).not.toContainText("→");
@@ -425,22 +427,29 @@ test.describe("Customer Details — KYC and additional management sections", () 
     await expect(resetDialog).toContainText("Adaeze Okafor");
     await expect(resetDialog).toContainText("cus_1001");
     await expect(resetDialog).toContainText("222••••••901");
+    await expect(resetDialog).toContainText(
+      "Restore one BVN/NIN verification lookup opportunity for this customer.",
+    );
+    await expect(resetDialog).toContainText("Masked BVN/NIN");
     await expect(resetDialog).toContainText("0 of 3 attempts used");
-    const beneficiary = page.getByTestId("reset-on-behalf-beneficiary");
-    await expect(beneficiary).toBeVisible();
-    await beneficiary.selectOption("Triumph Anazia");
+    await expect(
+      page.getByTestId("reset-on-behalf-beneficiary"),
+    ).toHaveCount(0);
+    await expect(page.getByLabel("Beneficiary administrator")).toHaveCount(0);
     await expect(page.getByLabel("Reason")).toBeVisible();
     const confirmReset = page.getByTestId("confirm-reset-on-behalf");
     await expect(confirmReset).toBeDisabled();
     await page
       .getByTestId("reset-on-behalf-reason")
-      .fill("Customer identity confirmed at branch; reset BVN attempts.");
+      .fill("Customer identity confirmed at branch; restore lookup access.");
     await expect(confirmReset).toBeEnabled();
     await confirmReset.click();
     await expect(resetDialog).toHaveCount(0);
     await expect(
       page.getByTestId("verification-management-toast"),
-    ).toContainText("on behalf of Triumph Anazia");
+    ).toContainText(
+      "Verification lookup opportunity restored for Adaeze Okafor.",
+    );
     await expect(page.getByTestId("verification-attempts-cus_1001")).toHaveText(
       "0 / 3",
     );
@@ -465,16 +474,19 @@ test.describe("Customer Details — KYC and additional management sections", () 
       .locator('li[data-testid^="admin-reset-activity-"]')
       .filter({
         hasText:
-          "Reason: Customer identity confirmed at branch; reset BVN attempts.",
+          "Reason: Customer identity confirmed at branch; restore lookup access.",
       });
     await expect(newReset).toHaveCount(1);
+    await expect(newReset).toContainText("Administrative lookup reset");
     await expect(newReset).toContainText(
       "Administrator: System Administrator",
     );
     await expect(newReset).toContainText("BVN: 222••••••901");
-    await expect(newReset).toContainText("On behalf of Triumph Anazia");
-    await expect(newReset).toContainText("Attempts reset: 0 attempts");
-    await expect(newReset).toContainText("Remaining attempts: 0");
+    await expect(newReset).toContainText("Lookup opportunity restored: 1");
+    await expect(newReset).toContainText("Attempts used: 0 (unchanged)");
+    await expect(newReset).not.toContainText("On behalf of");
+    await expect(newReset).not.toContainText("Attempts reset");
+    await expect(newReset).not.toContainText("Remaining attempts");
     await expect(newReset).not.toContainText("RST-BVN");
     await expect(updatedActivityPanel).not.toContainText("→");
 
@@ -488,7 +500,10 @@ test.describe("Customer Details — KYC and additional management sections", () 
       "This BVN has reached its maximum of 2 resets within 24 hours. Contact a System Administrator.",
     );
     await expect(bvnRecord).toContainText(
-      "Administrative resets on this BVN: 1",
+      "Administrative lookup resets on this BVN: 1",
+    );
+    await expect(page.getByTestId("kyc-lookup-opportunities-bvn")).toContainText(
+      "1",
     );
     await openActions(page, "bvn");
     await page.getByRole("menuitem", { name: "View Reset History" }).click();
@@ -501,11 +516,11 @@ test.describe("Customer Details — KYC and additional management sections", () 
       "administrative",
     );
     await expect(rows.nth(0)).toContainText("System Administrator");
-    await expect(rows.nth(0)).toContainText("Triumph Anazia");
     await expect(rows.nth(0)).toContainText(
-      "Customer identity confirmed at branch; reset BVN attempts.",
+      "Customer identity confirmed at branch; restore lookup access.",
     );
-    await expect(rows.nth(0)).toContainText("Administrative");
+    await expect(rows.nth(0)).toContainText("Administrative lookup reset");
+    await expect(rows.nth(0)).not.toContainText("Triumph Anazia");
     await expect(rows.nth(1)).toHaveAttribute("data-reset-type", "normal");
     await expect(rows.nth(1)).toContainText(
       "Second reset requested after repeated verification failures.",
@@ -539,12 +554,12 @@ test.describe("Customer Details — KYC and additional management sections", () 
     await expect(log).toContainText("Verification lookup performed");
     await expect(log).toContainText("Verification lookup failed");
     await expect(log).toContainText("Verification limit reset");
-    await expect(log).toContainText("Administrative verification reset");
-    await expect(log).toContainText("Triumph Anazia");
+    await expect(log).toContainText("Administrative lookup reset");
+    await expect(log).toContainText("restore lookup access.");
     await expect(log).toContainText("Reset limit reached");
     await expect(log).toContainText("BVN Verification");
 
-    // The underlying shared BVN attempt counter is reset for another customer record.
+    // Shared underlying BVN records keep the same attempt counter and lookup reset history.
     await openCustomerViaSidebar(page, "cus_1002");
     await page.getByTestId("customer-tab-kyc").click();
     await expect(page.getByTestId("kyc-record-bvn")).toContainText(

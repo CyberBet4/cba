@@ -312,6 +312,8 @@ export interface KycLookupRecord {
   maskedIdentifier?: string;
   identifierKey?: string;
   failureReason?: string;
+  /** True when this lookup consumed a granted additional lookup opportunity. */
+  usedExtraLookup?: boolean;
 }
 
 export interface KycPreviousIdentifier {
@@ -337,9 +339,8 @@ export interface KycResetRecord {
   resetByAccountId: string;
   resetAt: string;
   resetType: KycResetType;
-  /** Beneficiary administrator for an administrative reset. */
-  onBehalfOf?: string;
-  onBehalfOfAccountId?: string;
+  /** Extra lookup opportunities granted by an administrative lookup reset. */
+  lookupOpportunityGranted?: number;
   /** Customer context for administrative reset activity. */
   customerId?: string;
   customerName?: string;

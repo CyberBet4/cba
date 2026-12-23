@@ -41,7 +41,10 @@ import {
 import { textareaClass } from "@/features/customer-details/components/shared";
 import { formatDateTime } from "@/features/reporting/lib/format";
 import { cn } from "@/lib/utils";
-import { getKycResets } from "@/features/customer-details/mock-customer-sections";
+import {
+  getKycLookupOpportunities,
+  getKycResets,
+} from "@/features/customer-details/mock-customer-sections";
 import {
   KYC_MAX_NORMAL_RESETS,
   KYC_RESET_WINDOW_HOURS,
@@ -146,6 +149,16 @@ export function KycTab({
         getKycPolicySnapshot({
           resets: getKycResets(verification.identifierKey),
         }),
+      ]),
+    );
+  }, [verifications, revision]);
+
+  const lookupOpportunities = useMemo(() => {
+    void revision;
+    return new Map(
+      verifications.map((verification) => [
+        verification.type,
+        getKycLookupOpportunities(verification.identifierKey),
       ]),
     );
   }, [verifications, revision]);
@@ -346,6 +359,16 @@ export function KycTab({
                   </Field>
                 </dl>
 
+                <p
+                  className="mt-2 text-[9px] leading-4 text-muted-foreground"
+                  data-testid={`kyc-lookup-opportunities-${verification.type.toLowerCase()}`}
+                >
+                  Verification lookup opportunities:{" "}
+                  <span className="font-medium tabular-nums text-foreground">
+                    {lookupOpportunities.get(verification.type) ?? 0}
+                  </span>
+                </p>
+
                 {policy.normalLimitReached ? (
                   <div
                     className="mt-3 rounded-md border border-warning-border bg-warning-soft px-3 py-2.5 text-warning"
@@ -372,13 +395,13 @@ export function KycTab({
                             · {formatDateTime(policy.lastReset.resetAt)} ·{" "}
                             {policy.lastReset.resetBy}
                             {policy.lastReset.resetType === "administrative"
-                              ? ` on behalf of ${policy.lastReset.onBehalfOf ?? "administrator"}`
-                              : ""}
+                              ? " · administrative lookup reset"
+                              : " · normal attempt reset"}
                           </p>
                         ) : null}
                         {policy.administrativeResetsTotal > 0 ? (
                           <p className="mt-0.5 text-[9px] leading-4">
-                            Administrative resets on this{" "}
+                            Administrative lookup resets on this{" "}
                             {verification.type}:{" "}
                             {policy.administrativeResetsTotal}
                           </p>
@@ -614,6 +637,9 @@ export function KycTab({
                 verification={verification}
                 canUpdatePermission={canUpdatePermission}
                 canLookupPermission={canLookupPermission}
+                lookupOpportunities={
+                  lookupOpportunities.get(verification.type) ?? 0
+                }
                 onCancel={() => setVerifyType(null)}
                 onVerify={onVerifyIdentifier}
               />
@@ -630,6 +656,7 @@ function VerificationIdentifierDialog({
   verification,
   canUpdatePermission,
   canLookupPermission,
+  lookupOpportunities,
   onCancel,
   onVerify,
 }: {
@@ -637,6 +664,7 @@ function VerificationIdentifierDialog({
   verification: KycVerificationRecord;
   canUpdatePermission: boolean;
   canLookupPermission: boolean;
+  lookupOpportunities: number;
   onCancel: () => void;
   onVerify: (
     verificationType: VerificationType,
@@ -660,7 +688,7 @@ function VerificationIdentifierDialog({
     0,
     verification.maxAttempts - verification.attemptsUsed,
   );
-  const limitReached = remainingBefore <= 0;
+  const limitReached = remainingBefore <= 0 && lookupOpportunities <= 0;
 
   async function handleVerify() {
     if (loading) return;
@@ -816,6 +844,16 @@ function VerificationIdentifierDialog({
               {verification.attemptsUsed} of {verification.maxAttempts}{" "}
               attempts used · {remainingBefore} remaining
             </p>
+
+            {lookupOpportunities > 0 ? (
+              <p
+                className="mt-1 text-[10px] font-medium text-foreground"
+                data-testid="kyc-verify-lookup-opportunities"
+              >
+                Additional verification lookup opportunities:{" "}
+                {lookupOpportunities}
+              </p>
+            ) : null}
 
             {limitReached ? (
               <div className="mt-3" data-testid="kyc-verify-limit-blocked">
@@ -980,6 +1018,9 @@ function KycDetailsDrawer({
 }) {
   const policy = usePolicyFor(verification, revision);
   const lookup = lastLookup(verification);
+  const lookupOpportunities = getKycLookupOpportunities(
+    verification.identifierKey,
+  );
   return (
     <SideDrawer
       title={`${verificationTitle(verification.type)} Details`}
@@ -1031,6 +1072,14 @@ function KycDetailsDrawer({
             <Field label="Remaining attempts">
               {remainingAttempts(verification)}
             </Field>
+            <Field label="Verification lookup opportunities">
+              <span
+                className="tabular-nums"
+                data-testid="kyc-details-lookup-opportunities"
+              >
+                {lookupOpportunities}
+              </span>
+            </Field>
             <Field label="Last lookup date">
               {lookup ? formatDateTime(lookup.lookupAt) : "No lookups recorded"}
             </Field>
@@ -1070,7 +1119,7 @@ function KycDetailsDrawer({
             <Field label="Normal resets remaining">
               {policy.normalResetsRemaining} of {KYC_MAX_NORMAL_RESETS}
             </Field>
-            <Field label="Administrative resets">
+            <Field label="Administrative lookup resets">
               {policy.administrativeResetsTotal} total ·{" "}
               {policy.administrativeResetsLast24h} in last 24 hours
             </Field>
@@ -1086,11 +1135,7 @@ function KycDetailsDrawer({
             </Field>
             <Field label="Last reset administrator">
               {policy.lastReset
-                ? `${policy.lastReset.resetBy} (${policy.lastReset.resetByAccountId})${
-                    policy.lastReset.resetType === "administrative"
-                      ? ` on behalf of ${policy.lastReset.onBehalfOf ?? "administrator"}`
-                      : ""
-                  }`
+                ? `${policy.lastReset.resetBy} (${policy.lastReset.resetByAccountId})`
                 : "—"}
             </Field>
           </dl>
@@ -1176,6 +1221,14 @@ function KycLookupHistoryDrawer({
                     </td>
                     <td className="py-2 pr-2 text-right align-top tabular-nums text-foreground">
                       {row.attemptNumber}
+                      {row.usedExtraLookup ? (
+                        <p
+                          className="mt-0.5 text-[9px] font-medium whitespace-nowrap text-muted-foreground"
+                          data-testid="kyc-lookup-extra-opportunity"
+                        >
+                          Extra lookup
+                        </p>
+                      ) : null}
                     </td>
                     <td className="py-2 align-top">
                       <StatusBadge
@@ -1286,7 +1339,7 @@ function KycResetHistoryDrawer({
         ) : null}
         <SectionCard
           title="Reset history"
-          description="Previous reset records remain accessible. Administrative resets show who performed the reset and who it was performed on behalf of."
+          description="Previous reset records remain accessible. Normal attempt resets restore the verification attempt counter; administrative lookup resets grant one additional verification lookup opportunity without changing attempts."
         >
           {resets.length === 0 ? (
             <div
@@ -1299,7 +1352,7 @@ function KycResetHistoryDrawer({
           ) : (
             <div className="overflow-x-auto">
               <table
-                className="w-full min-w-[820px] text-left text-[10px]"
+                className="w-full min-w-[760px] text-left text-[10px]"
                 data-testid="kyc-reset-history-table"
               >
                 <thead>
@@ -1314,7 +1367,6 @@ function KycResetHistoryDrawer({
                     </th>
                     <th className="py-2 pr-2 font-medium">Reset reason</th>
                     <th className="py-2 pr-2 font-medium">Performed by</th>
-                    <th className="py-2 pr-2 font-medium">On behalf of</th>
                     <th className="py-2 pr-2 font-medium">Reset date</th>
                     <th className="py-2 font-medium">Reset type</th>
                   </tr>
@@ -1352,11 +1404,6 @@ function KycResetHistoryDrawer({
                           {reset.resetByAccountId}
                         </p>
                       </td>
-                      <td className="py-2 pr-2 align-top text-muted-foreground">
-                        {reset.resetType === "administrative"
-                          ? `${reset.onBehalfOf ?? "—"}${reset.onBehalfOfAccountId ? ` (${reset.onBehalfOfAccountId})` : ""}`
-                          : "—"}
-                      </td>
                       <td className="py-2 pr-2 align-top whitespace-nowrap text-muted-foreground">
                         {formatDateTime(reset.resetAt)}
                       </td>
@@ -1367,8 +1414,8 @@ function KycResetHistoryDrawer({
                           }
                         >
                           {reset.resetType === "normal"
-                            ? "Normal"
-                            : "Administrative"}
+                            ? "Normal attempt reset"
+                            : "Administrative lookup reset"}
                         </StatusBadge>
                       </td>
                     </tr>

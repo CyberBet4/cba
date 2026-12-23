@@ -22,13 +22,6 @@ export const ADMINISTRATOR_ACCOUNTS: Record<string, string> = {
   "System Administrator": "ADM-2000",
 };
 
-/** Administrators a System Administrator can reset a BVN on behalf of. */
-export const BENEFICIARY_ADMINISTRATORS = [
-  "Demo Operator",
-  "Triumph Anazia",
-  "Amina Bello",
-] as const;
-
 /** Mock role → permission map for the prototype. */
 export const MOCK_ROLE_PERMISSIONS: Record<string, string[]> = {
   "Banking Operations": [
