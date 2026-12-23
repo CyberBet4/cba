@@ -20,6 +20,7 @@ const UserManagementContext =
   createContext<UserManagementContextValue | null>(null);
 
 let liveActivitySequence = 0;
+let createdRoleSequence = 0;
 
 function appendActivity(
   state: UserManagementState,
@@ -272,6 +273,46 @@ export function UserManagementProvider({ children }: { children: ReactNode }) {
     return { ok: true };
   }
 
+  function createRole(input: {
+    name: string;
+    description?: string;
+    permissionIds: string[];
+  }): ActionResult {
+    const name = input.name.trim();
+    const description = (input.description ?? "").trim();
+    if (!name) return { ok: false, error: "Enter a role name." };
+    if (
+      state.roles.some(
+        (entry) => entry.name.trim().toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      return { ok: false, error: "A role with this name already exists." };
+    }
+    const validPermissionIds = new Set(
+      state.permissions.map((permission) => permission.id),
+    );
+    const permissionIds = [...new Set(input.permissionIds)].filter((id) =>
+      validPermissionIds.has(id),
+    );
+    let id = "";
+    do {
+      createdRoleSequence += 1;
+      id = `role_custom_${String(createdRoleSequence).padStart(3, "0")}`;
+    } while (state.roles.some((entry) => entry.id === id));
+    const role: UserManagementState["roles"][number] = {
+      id,
+      name,
+      description,
+      createdAt: new Date().toISOString(),
+      permissionIds,
+    };
+    setState((current) => ({
+      ...current,
+      roles: [role, ...current.roles],
+    }));
+    return { ok: true };
+  }
+
   function updateRole(
     roleId: string,
     input: { name: string; description: string },
@@ -280,14 +321,14 @@ export function UserManagementProvider({ children }: { children: ReactNode }) {
     if (!role) return { ok: false, error: "Role was not found." };
     const name = input.name.trim();
     const description = input.description.trim();
-    if (!name || !description) {
-      return { ok: false, error: "Enter a role name and description." };
+    if (!name) {
+      return { ok: false, error: "Enter a role name." };
     }
     if (
       state.roles.some(
         (entry) =>
           entry.id !== roleId &&
-          entry.name.toLowerCase() === name.toLowerCase(),
+          entry.name.trim().toLowerCase() === name.toLowerCase(),
       )
     ) {
       return { ok: false, error: "A role with this name already exists." };
@@ -445,6 +486,7 @@ export function UserManagementProvider({ children }: { children: ReactNode }) {
         activateStaff,
         resetStaffPassword,
         setupStaffAuthenticator,
+        createRole,
         updateRole,
         updateRolePermissions,
         deleteRole,

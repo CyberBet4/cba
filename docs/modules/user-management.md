@@ -9,7 +9,7 @@
 | `/user-management` | Redirects to Staff |
 | `/user-management/staff` | Staff directory and summary metrics |
 | `/user-management/staff/[staffId]` | Direct link to the Staff directory with that staff member's drawer open |
-| `/user-management/roles` | Role listing and configuration actions |
+| `/user-management/roles` | Role listing, Create Role drawer and configuration actions |
 | `/user-management/roles/[roleId]` | Direct link to the Roles directory with that role's details drawer open |
 | `/user-management/permission-categories` | 39 permission category records with details, edit and delete |
 | `/user-management/permissions` | 285 permission catalogue records with filters and edit |
@@ -100,6 +100,16 @@ The existing details content and actions are retained inside the right-side draw
 - Edit updates role name and description with duplicate-name validation.
 - Delete requires confirmation, removes the role, removes it from staff assignments, preserves staff records/account status and recalculates effective permissions.
 
+### Create Role
+
+- The Roles page header includes a primary **Create Role** button that opens the creation flow in a right-side drawer over the directory.
+- **Role Information:** required Role Name and optional Description inputs. Role names are trimmed, empty names are rejected inline, duplicates are blocked case-insensitively after trimming, and Create Role stays disabled until valid.
+- **Assign Permissions:** the same category-grouped permission matrix as role configuration, with expand/collapse categories, individual permission selection, per-category select/deselect-all, search across names and technical keys, per-category selected counts and total selected count (`N of 285 selected`).
+- Category selection affects only that category's own permissions; the separate duplicate Loan Management categories remain independent.
+- **Empty selection:** roles may be created with zero permissions, showing `No permissions selected` and a permission count of zero without auto-assigning any permissions.
+- Footer actions: **Cancel** and **Create Role**. Creation trims role text, stores the role and selected permission IDs in shared User Management state, assigns a stable custom role ID and creation timestamp, closes the drawer, shows a success notification, clears directory filters and sorts newest first so the new role appears immediately.
+- Created roles are searchable/sortable, open in the role details drawer, can be assigned to staff via Manage roles, and support subsequent Configure permissions and Edit actions. Optional blank descriptions remain editable.
+
 ### Configure role permissions
 
 - Category-based permission matrix with expandable/collapsible categories.
@@ -160,6 +170,7 @@ The existing details content and actions are retained inside the right-side draw
 - Multiple role assignment, duplicate prevention, role removal while keeping Active status, effective permission recalculation and cross-view staff counts.
 - Category-based permission matrix selection, category selection, search, review step, save and updates to role, staff and activity views.
 - Role edit/delete and staff assignment recalculation.
+- Create Role drawer validation, category-aware permission selection, search, counts, duplicate/empty checking, zero-permission creation, immediate directory refresh, details/configure/edit support and staff assignment availability.
 - Roles icon-only More Options dropdowns: no permanent action labels, four icon menu items, destructive separated Delete, per-row menus, outside/Escape dismissal, viewport-safe positioning, View drawer state preservation and existing action flows.
 - Category details/edit/delete with duplicate Loan Management preservation and permission count reconciliation.
 - Permission search, category filtering, pagination, details and edit with fixed technical key.

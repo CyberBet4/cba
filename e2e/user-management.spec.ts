@@ -27,6 +27,12 @@ async function openStaffViaNav(page: Page, name: string, id: string) {
   await expect(page.getByTestId("staff-detail")).toBeVisible();
 }
 
+function rowsForRole(page: Page, roleName: string) {
+  return page.locator(
+    `[data-testid^="role-row-"][data-role-name="${roleName}"]`,
+  );
+}
+
 test.describe("User Management", () => {
   test("implements navigation and initial module counts", async ({ page }) => {
     const errors: string[] = [];
@@ -283,6 +289,309 @@ test.describe("User Management", () => {
     expect(narrowOverflow).toBe(false);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
+  });
+
+  test("creates a role with category permissions and updates directory, details and staff assignment", async ({
+    page,
+  }) => {
+    await openWorkspace(page, "/user-management/roles");
+    await expect(page.getByTestId("roles-count")).toHaveText("10 roles");
+    const createButton = page.getByTestId("create-role-button");
+    await expect(createButton).toBeVisible();
+    await expect(createButton).toHaveText("Create Role");
+    await createButton.click();
+    await expect(page).toHaveURL(/\/user-management\/roles$/);
+
+    const drawer = page.getByTestId("create-role-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("heading", { name: "Create Role", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId("create-role-information")).toBeVisible();
+    await expect(page.getByTestId("create-role-permissions")).toBeVisible();
+    const nameInput = page.getByTestId("create-role-name");
+    const descriptionInput = page.getByTestId("create-role-description");
+    const submit = page.getByTestId("confirm-create-role");
+    await expect(submit).toBeDisabled();
+
+    // Empty and whitespace-only names are rejected inline.
+    await nameInput.focus();
+    await page.getByTestId("create-role-permission-search").focus();
+    await expect(page.getByTestId("create-role-name-error")).toHaveText(
+      "Enter a role name.",
+    );
+    await nameInput.fill("   ");
+    await expect(page.getByTestId("create-role-name-error")).toHaveText(
+      "Enter a role name.",
+    );
+    await expect(submit).toBeDisabled();
+
+    // Existing role names are rejected case-insensitively after trimming.
+    await nameInput.fill("  banking operations manager  ");
+    await expect(page.getByTestId("create-role-name-error")).toHaveText(
+      "A role with this name already exists.",
+    );
+    await expect(submit).toBeDisabled();
+
+    await nameInput.fill("  Branch Operations Lead  ");
+    await descriptionInput.fill("  Oversees branch operations and approvals.  ");
+    await expect(page.getByTestId("create-role-name-error")).toHaveCount(0);
+    await expect(submit).toBeEnabled();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "0 of 285 selected",
+    );
+    await expect(page.getByTestId("create-role-selected-count")).toHaveAttribute(
+      "data-selected-count",
+      "0",
+    );
+    await expect(page.getByTestId("create-role-no-permissions")).toBeVisible();
+
+    // Categories expand/collapse and individual or category selection update counts.
+    const txToggle = page.getByTestId(
+      "permission-category-toggle-cat_transaction_management",
+    );
+    await expect(txToggle).toHaveAttribute("aria-expanded", "false");
+    await txToggle.click();
+    await expect(txToggle).toHaveAttribute("aria-expanded", "true");
+    await txToggle.click();
+    await expect(txToggle).toHaveAttribute("aria-expanded", "false");
+    await txToggle.click();
+    const txCategory = page.getByTestId(
+      "permission-category-cat_transaction_management",
+    );
+    const txPermissions = txCategory.locator(
+      '[data-testid^="permission-checkbox-"]',
+    );
+    const txCount = await txPermissions.count();
+    expect(txCount).toBeGreaterThan(2);
+    await txPermissions.nth(0).click();
+    await txPermissions.nth(1).click();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      `2 of 285 selected`,
+    );
+    await page
+      .getByTestId("permission-category-checkbox-cat_transaction_management")
+      .click();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      `${txCount} of 285 selected`,
+    );
+    await page
+      .getByTestId("permission-category-checkbox-cat_transaction_management")
+      .click();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "0 of 285 selected",
+    );
+
+    // Search finds permissions across categories.
+    const search = page.getByTestId("create-role-permission-search");
+    await search.fill("view_transactions");
+    await expect(page.getByTestId("permission-row-perm_001")).toBeVisible();
+    await page.getByTestId("permission-checkbox-perm_001").click();
+    await search.fill("view_account_details");
+    await expect(page.getByTestId("permission-row-perm_009")).toBeVisible();
+    await page.getByTestId("permission-checkbox-perm_009").click();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "2 of 285 selected",
+    );
+    await search.fill("");
+
+    // Loan Management category selection does not touch its duplicate category.
+    await page
+      .getByTestId("permission-category-checkbox-cat_loan_management")
+      .click();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "10 of 285 selected",
+    );
+    await expect(
+      page.getByTestId(
+        "permission-category-checkbox-cat_loan_management_duplicate",
+      ),
+    ).toHaveAttribute("data-state", "unchecked");
+    await page
+      .getByTestId("permission-category-checkbox-cat_loan_management")
+      .click();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "2 of 285 selected",
+    );
+
+    await submit.click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByTestId("user-management-toast")).toContainText(
+      "Branch Operations Lead created.",
+    );
+    await expect(page.getByTestId("roles-count")).toHaveText("11 roles");
+
+    const newRow = page.locator(
+      '[data-testid^="role-row-"][data-role-name="Branch Operations Lead"]',
+    );
+    await expect(newRow).toBeVisible();
+    await expect(newRow).toHaveAttribute("data-permission-count", "2");
+    await expect(newRow).toHaveAttribute("data-staff-count", "0");
+    await expect(newRow).toContainText(
+      "Oversees branch operations and approvals.",
+    );
+    const newRowTestId = await newRow.getAttribute("data-testid");
+    const newRoleId = newRowTestId?.replace("role-row-", "") ?? "";
+
+    // New role is searchable and opens its details drawer.
+    await page.getByTestId("role-search").fill("Branch Operations Lead");
+    await expect(rowsForRole(page, "Branch Operations Lead")).toHaveCount(1);
+    await page.getByTestId("role-search").fill("");
+    await openRoleActionsMenu(page, newRoleId);
+    await page.getByTestId(`view-role-${newRoleId}`).click();
+    const detailDrawer = page.getByTestId("role-detail-drawer");
+    await expect(detailDrawer).toBeVisible();
+    await expect(
+      detailDrawer.getByRole("heading", {
+        name: "Branch Operations Lead",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(page.getByTestId("role-permission-total")).toHaveText("2");
+    await expect(page.getByTestId("role-detail-overview")).toContainText(
+      "Oversees branch operations and approvals.",
+    );
+    await expect(page.getByTestId("role-detail-permissions")).toContainText(
+      "View transactions",
+    );
+    await expect(page.getByTestId("role-detail-permissions")).toContainText(
+      "View account details",
+    );
+    await page.keyboard.press("Escape");
+    await expect(detailDrawer).toHaveCount(0);
+
+    // Subsequent permission configuration works with the new role.
+    await openRoleActionsMenu(page, newRoleId);
+    await page.getByTestId(`configure-role-${newRoleId}`).click();
+    const permissionDialog = page.getByTestId("role-permission-dialog");
+    await expect(permissionDialog).toBeVisible();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "2 of 285 selected",
+    );
+    await page
+      .getByTestId("permission-category-toggle-cat_system_configuration")
+      .click();
+    await page.getByTestId("permission-checkbox-perm_089").click();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "3 of 285 selected",
+    );
+    await page.getByTestId("review-role-permissions").click();
+    await page.getByTestId("save-role-permissions").click();
+    await expect(permissionDialog).toHaveCount(0);
+    await expect(page.getByTestId(newRowTestId ?? "")).toHaveAttribute(
+      "data-permission-count",
+      "3",
+    );
+
+    // Subsequent editing works and preserves the created role id.
+    const createdRow = page.getByTestId(newRowTestId ?? "");
+    await openRoleActionsMenu(page, newRoleId);
+    await page.getByTestId(`edit-role-${newRoleId}`).click();
+    const editDialog = page.getByTestId("edit-role-dialog");
+    await expect(editDialog).toBeVisible();
+    await page
+      .getByTestId("edit-role-name")
+      .fill("Branch Operations Supervisor");
+    await page.getByTestId("confirm-edit-role").click();
+    await expect(editDialog).toHaveCount(0);
+    await expect(createdRow).toHaveAttribute(
+      "data-role-name",
+      "Branch Operations Supervisor",
+    );
+
+    // New role is available in staff role assignment.
+    await navigateUserManagement(page, "Staff");
+    await expect(page.getByTestId("staff-directory")).toBeVisible();
+    await page.getByTestId("staff-search").fill("Amaka Nwosu");
+    await page.getByTestId("staff-row-staff_006").click();
+    await page.getByTestId("staff-action-roles").click();
+    const manageRoles = page.getByTestId("manage-roles-dialog");
+    await expect(manageRoles).toBeVisible();
+    const assignSelect = page.getByTestId("assign-role-select");
+    const optionLabels = await assignSelect.locator("option").allTextContents();
+    expect(optionLabels).toContain("Branch Operations Supervisor (3)");
+    await assignSelect.selectOption({
+      label: "Branch Operations Supervisor (3)",
+    });
+    await page.getByTestId("assign-role-button").click();
+    await expect(
+      manageRoles.getByTestId(`assigned-role-row-${newRoleId}`),
+    ).toContainText("Branch Operations Supervisor");
+    await page.getByTestId("manage-roles-close").click();
+    await expect(manageRoles).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("staff-detail-drawer")).toHaveCount(0);
+  });
+
+  test("creates a role with zero permissions and rejects duplicates", async ({
+    page,
+  }) => {
+    await openWorkspace(page, "/user-management/roles");
+    await page.getByTestId("create-role-button").click();
+    const drawer = page.getByTestId("create-role-drawer");
+    await expect(drawer).toBeVisible();
+    await page.getByTestId("create-role-name").fill("Audit Liaison");
+    await expect(page.getByTestId("confirm-create-role")).toBeEnabled();
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "0 of 285 selected",
+    );
+    await expect(page.getByTestId("create-role-no-permissions")).toBeVisible();
+    await page.getByTestId("confirm-create-role").click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByTestId("user-management-toast")).toContainText(
+      "Audit Liaison created.",
+    );
+    await expect(page.getByTestId("roles-count")).toHaveText("11 roles");
+
+    const row = page.locator(
+      '[data-testid^="role-row-"][data-role-name="Audit Liaison"]',
+    );
+    await expect(row).toBeVisible();
+    await expect(row).toHaveAttribute("data-permission-count", "0");
+    await expect(row).toHaveAttribute("data-staff-count", "0");
+    const rowTestId = await row.getAttribute("data-testid");
+    const roleId = rowTestId?.replace("role-row-", "") ?? "";
+
+    await openRoleActionsMenu(page, roleId);
+    await page.getByTestId(`view-role-${roleId}`).click();
+    const detailDrawer = page.getByTestId("role-detail-drawer");
+    await expect(detailDrawer).toBeVisible();
+    await expect(
+      detailDrawer.getByRole("heading", { name: "Audit Liaison", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId("role-permission-total")).toHaveText("0");
+    await expect(page.getByTestId("role-detail-permissions")).toContainText(
+      "No permissions assigned",
+    );
+    await page.keyboard.press("Escape");
+    await expect(detailDrawer).toHaveCount(0);
+
+    // Duplicate role names remain blocked after creation.
+    await page.getByTestId("create-role-button").click();
+    await page.getByTestId("create-role-name").fill("  audit liaison  ");
+    await expect(page.getByTestId("create-role-name-error")).toHaveText(
+      "A role with this name already exists.",
+    );
+    await expect(page.getByTestId("confirm-create-role")).toBeDisabled();
+    await page.getByTestId("create-role-cancel").click();
+    await expect(drawer).toHaveCount(0);
+
+    // Created roles with optional blank descriptions remain editable.
+    await openRoleActionsMenu(page, roleId);
+    await page.getByTestId(`edit-role-${roleId}`).click();
+    const editDialog = page.getByTestId("edit-role-dialog");
+    await expect(editDialog).toBeVisible();
+    await page.getByTestId("edit-role-name").fill("Audit Liaison Officer");
+    await page.getByTestId("confirm-edit-role").click();
+    await expect(editDialog).toHaveCount(0);
+    await expect(page.getByTestId(rowTestId ?? "")).toHaveAttribute(
+      "data-role-name",
+      "Audit Liaison Officer",
+    );
+    await expect(page.getByTestId(rowTestId ?? "")).toHaveAttribute(
+      "data-permission-count",
+      "0",
+    );
   });
 
   test("staff directory supports search, filters, sorting and pagination", async ({

@@ -56,7 +56,12 @@ export function RoleEditDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="edit-role-description">Description</Label>
+            <Label htmlFor="edit-role-description">
+              Description{" "}
+              <span className="font-normal text-muted-foreground">
+                (optional)
+              </span>
+            </Label>
             <textarea
               id="edit-role-description"
               data-testid="edit-role-description"

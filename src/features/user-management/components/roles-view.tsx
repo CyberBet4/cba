@@ -5,6 +5,7 @@ import {
   Eye,
   MoreVertical,
   Pencil,
+  Plus,
   Search,
   Settings2,
   Trash2,
@@ -41,6 +42,7 @@ import {
   DeleteRoleDialog,
   RoleEditDialog,
 } from "@/features/user-management/components/role-dialogs";
+import { RoleCreateDrawer } from "@/features/user-management/components/role-create-drawer";
 import { RoleDetailView } from "@/features/user-management/components/role-detail-view";
 import { RolePermissionDialog } from "@/features/user-management/components/role-permission-dialog";
 import {
@@ -79,6 +81,7 @@ export function RolesView({
     key: "role",
     direction: "asc",
   });
+  const [createOpen, setCreateOpen] = useState(false);
   const [permissionRole, setPermissionRole] = useState<RoleRecord | null>(null);
   const [editRole, setEditRole] = useState<RoleRecord | null>(null);
   const [deleteRole, setDeleteRole] = useState<RoleRecord | null>(null);
@@ -187,7 +190,19 @@ export function RolesView({
       <PageHeader
         title="Roles"
         description="Role definitions, permission counts and staff assignments."
-        actions={<Badge variant="warning">Illustrative data</Badge>}
+        actions={
+          <>
+            <Badge variant="warning">Illustrative data</Badge>
+            <Button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              data-testid="create-role-button"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              Create Role
+            </Button>
+          </>
+        }
       />
 
       <Card data-testid="roles-table-card">
@@ -425,6 +440,20 @@ export function RolesView({
           />
         </CardContent>
       </Card>
+
+      {createOpen ? (
+        <RoleCreateDrawer
+          onClose={() => setCreateOpen(false)}
+          onCreated={(message) => {
+            setSearch("");
+            setCategoryFilter("all");
+            setAssignmentFilter("all");
+            setPage(1);
+            setSort({ key: "created", direction: "desc" });
+            notify(message);
+          }}
+        />
+      ) : null}
 
       {selectedRoleId ? (
         <RoleDetailView

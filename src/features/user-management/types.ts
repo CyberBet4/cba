@@ -86,6 +86,11 @@ export interface UserManagementContextValue extends UserManagementState {
   activateStaff: (staffId: string) => ActionResult;
   resetStaffPassword: (staffId: string) => ActionResult;
   setupStaffAuthenticator: (staffId: string) => ActionResult;
+  createRole: (input: {
+    name: string;
+    description?: string;
+    permissionIds: string[];
+  }) => ActionResult;
   updateRole: (
     roleId: string,
     input: { name: string; description: string },
