@@ -46,7 +46,7 @@ async function openSystemPageAsAdmin(page: Page) {
   await expect(page.getByTestId("bvn-records-table")).toBeVisible();
 }
 
-test.describe("System Administrator — direct BVN reset on behalf", () => {
+test.describe("System Administrator — direct BVN reset", () => {
   test("shows Verification Management under System with summary, reset activity tab, records table and search", async ({
     page,
   }) => {
@@ -119,7 +119,7 @@ test.describe("System Administrator — direct BVN reset on behalf", () => {
     await expect(ritaReset).not.toContainText("Attempts reset");
     await expect(ritaReset).not.toContainText("On behalf of");
     await expect(ritaReset).toContainText(
-      "Reason: Customer identity confirmed at branch; BVN attempts reset on behalf of Banking Operations.",
+      "Reason: Customer identity confirmed at branch; BVN lookup opportunity restored.",
     );
     const johnReset = page.getByTestId("admin-reset-activity-RST-BVN-2026-0089");
     await expect(johnReset).toContainText("Administrative lookup reset");
@@ -130,7 +130,7 @@ test.describe("System Administrator — direct BVN reset on behalf", () => {
     await expect(johnReset).not.toContainText("Attempts reset");
     await expect(johnReset).not.toContainText("On behalf of");
     await expect(johnReset).toContainText(
-      "Reason: Customer identity confirmed at branch; BVN attempts reset on behalf of Banking Operations.",
+      "Reason: Customer identity confirmed at branch; BVN lookup opportunity restored.",
     );
     await recordsTab.click();
     await expect(recordsTab).toHaveAttribute("aria-selected", "true");
@@ -221,19 +221,19 @@ test.describe("System Administrator — direct BVN reset on behalf", () => {
     await expect(rows).toHaveCount(13);
   });
 
-  test("restores one BVN lookup opportunity on behalf with a mandatory reason and preserves attempts, history and Activity Log", async ({
+  test("restores one BVN lookup opportunity with a mandatory reason and preserves attempts, history and Activity Log", async ({
     page,
   }) => {
     await openSystemPageAsAdmin(page);
     await page.getByTestId("verification-search").fill("Ngozi Eze");
     const row = page.getByTestId("verification-row-cus_1005");
     await expect(row).toBeVisible();
-    await row.getByRole("button", { name: "Reset on Behalf" }).click();
+    await row.getByRole("button", { name: "Reset", exact: true }).click();
 
     const dialog = page.getByTestId("reset-on-behalf-dialog");
     await expect(dialog).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "Reset on Behalf" }),
+      dialog.getByRole("heading", { name: "Reset", exact: true }),
     ).toBeVisible();
     await expect(dialog).toContainText(
       "Restore one BVN/NIN verification lookup opportunity for this customer.",
@@ -266,7 +266,7 @@ test.describe("System Administrator — direct BVN reset on behalf", () => {
       "2",
     );
 
-    await row.getByRole("button", { name: "Reset on Behalf" }).click();
+    await row.getByRole("button", { name: "Reset", exact: true }).click();
     await page
       .getByTestId("reset-on-behalf-reason")
       .fill("Customer identity confirmed at branch; restore lookup access.");
@@ -453,7 +453,7 @@ test.describe("System Administrator — direct BVN reset on behalf", () => {
     await expect(page.getByTestId("verification-attempts-cus_1005")).toHaveText(
       "3 / 3",
     );
-    await row.getByRole("button", { name: "Reset on Behalf" }).click();
+    await row.getByRole("button", { name: "Reset", exact: true }).click();
     const resetDialog = page.getByTestId("reset-on-behalf-dialog");
     await expect(resetDialog).toContainText(
       "Restore one BVN/NIN verification lookup opportunity for this customer.",
@@ -527,7 +527,7 @@ test.describe("System Administrator — direct BVN reset on behalf", () => {
   }) => {
     await openSystemPageAsAdmin(page);
 
-    // System Administrator can reset on behalf through the page but does not
+    // System Administrator can reset through the page but does not
     // receive the normal Reset Verification Limit permission in Customer Details.
     await openCustomerViaSidebar(page, "cus_1001");
     await page.getByTestId("customer-tab-kyc").click();

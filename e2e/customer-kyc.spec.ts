@@ -376,7 +376,7 @@ test.describe("Customer Details — KYC and additional management sections", () 
     ).toHaveAttribute("aria-disabled", "true");
     await page.keyboard.press("Escape");
 
-    // System Administrator performs a direct administrative reset on behalf.
+    // System Administrator performs a direct administrative lookup reset.
     await switchRole(page, "system-administrator");
     await openVerificationManagementViaSidebar(page);
     await expect(page.getByTestId("admin-reset-metric-total")).toContainText(
@@ -419,10 +419,10 @@ test.describe("Customer Details — KYC and additional management sections", () 
     await expect(initialLastReset).toContainText(
       /\d{2} \w{3} \d{4}, \d{2}:\d{2}/,
     );
-    await row.getByRole("button", { name: "Reset on Behalf" }).click();
+    await row.getByRole("button", { name: "Reset", exact: true }).click();
     const resetDialog = page.getByTestId("reset-on-behalf-dialog");
     await expect(
-      resetDialog.getByRole("heading", { name: "Reset on Behalf" }),
+      resetDialog.getByRole("heading", { name: "Reset", exact: true }),
     ).toBeVisible();
     await expect(resetDialog).toContainText("Adaeze Okafor");
     await expect(resetDialog).toContainText("cus_1001");

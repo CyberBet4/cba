@@ -168,7 +168,7 @@ export function VerificationManagementView() {
       <div className="space-y-5" data-testid="verification-management">
         <PageHeader
           title="Verification Management"
-          description="Restore BVN verification lookup access on behalf of an administrator."
+          description="Restore BVN verification lookup access for an administrator."
           actions={<Badge variant="outline">Prototype</Badge>}
         />
         <div className="rounded-xl border border-border bg-card p-5">
@@ -196,7 +196,7 @@ export function VerificationManagementView() {
     <div className="space-y-5" data-testid="verification-management">
       <PageHeader
         title="Verification Management"
-        description="Restore BVN verification lookup access on behalf of an administrator."
+        description="Restore BVN verification lookup access for an administrator."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">{administrator}</Badge>
@@ -396,7 +396,7 @@ export function VerificationManagementView() {
                         disabled={!canPerform}
                         data-testid={`reset-on-behalf-${row.customerId}`}
                       >
-                        Reset on Behalf
+                        Reset
                       </Button>
                     </td>
                   </tr>
@@ -540,7 +540,7 @@ function ResetOnBehalfDialog({
         className="max-h-[88vh] max-w-lg overflow-y-auto"
         data-testid="reset-on-behalf-dialog"
       >
-        <DialogTitle>Reset on Behalf</DialogTitle>
+        <DialogTitle>Reset</DialogTitle>
         <DialogDescription>
           Restore one BVN/NIN verification lookup opportunity for this customer.
         </DialogDescription>

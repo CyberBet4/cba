@@ -509,7 +509,7 @@ export const routeMeta: Record<string, RouteMeta> = {
   "/system/verification-management": {
     title: "Verification Management",
     description:
-      "Restore BVN verification lookup access on behalf of an administrator.",
+      "Restore BVN verification lookup access for an administrator.",
     section: "Configuration",
     parent: "System",
     icon: Settings,

@@ -5,7 +5,7 @@ import { VerificationManagementView } from "@/features/customer-details/componen
 export const metadata: Metadata = {
   title: "Verification Management",
   description:
-    "System Administrator reset of BVN verification attempts on behalf of an administrator.",
+    "System Administrator lookup reset for BVN verification.",
 };
 
 export default function VerificationManagementPage() {
