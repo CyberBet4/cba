@@ -14,6 +14,11 @@ async function navigateUserManagement(page: Page, label: string) {
     .click();
 }
 
+async function openRoleActionsMenu(page: Page, roleId: string) {
+  await page.getByTestId(`role-actions-${roleId}`).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+}
+
 async function openStaffViaNav(page: Page, name: string, id: string) {
   await navigateUserManagement(page, "Staff");
   await expect(page.getByTestId("staff-directory")).toBeVisible();
@@ -120,6 +125,164 @@ test.describe("User Management", () => {
     );
 
     expect(errors).toEqual([]);
+  });
+
+  test("roles Actions use an icon-only More Options dropdown menu", async ({
+    page,
+  }) => {
+    await openWorkspace(page, "/user-management/roles");
+    await expect(page.getByTestId("roles-view")).toBeVisible();
+    const table = page.getByTestId("roles-table");
+    const rows = page.locator('[data-testid^="role-row-"]');
+    await expect(rows).toHaveCount(6);
+
+    for (const label of [
+      "View",
+      "Configure",
+      "Configure permissions",
+      "Edit",
+      "Delete",
+    ]) {
+      await expect(
+        table.getByRole("button", { name: label, exact: true }),
+      ).toHaveCount(0);
+    }
+
+    const triggers = page.locator('[data-testid^="role-actions-"]');
+    await expect(triggers).toHaveCount(6);
+    for (let index = 0; index < 6; index += 1) {
+      const trigger = triggers.nth(index);
+      await expect(trigger).toBeVisible();
+      await expect(trigger).toHaveAttribute(
+        "aria-label",
+        /^Actions for role /,
+      );
+      await expect(trigger).toHaveText("");
+      await expect(trigger.locator("svg")).toHaveCount(1);
+      const box = await trigger.boundingBox();
+      expect(Math.round(box?.width ?? 0)).toBe(32);
+      expect(Math.round(box?.height ?? 0)).toBe(32);
+    }
+
+    const firstTrigger = triggers.first();
+    await firstTrigger.click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitem")).toHaveCount(4);
+    const itemLabels = await menu
+      .getByRole("menuitem")
+      .evaluateAll((items) =>
+        items.map((item) => (item.textContent ?? "").trim()),
+      );
+    expect(itemLabels).toEqual([
+      "View",
+      "Configure permissions",
+      "Edit",
+      "Delete",
+    ]);
+    const iconCounts = await menu
+      .getByRole("menuitem")
+      .evaluateAll((items) =>
+        items.map((item) => item.querySelectorAll("svg").length),
+      );
+    expect(iconCounts).toEqual([1, 1, 1, 1]);
+    await expect(
+      menu.locator('[data-slot="dropdown-menu-separator"]'),
+    ).toHaveCount(1);
+    const deleteItem = menu.getByRole("menuitem", { name: "Delete" });
+    await expect(deleteItem).toHaveClass(/text-destructive/);
+    await expect(deleteItem).not.toHaveClass(/text-muted-foreground/);
+
+    // Escape dismisses the menu.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    // Outside click dismisses the menu.
+    await triggers.nth(1).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    // Each row's menu operates independently.
+    await triggers.nth(0).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(triggers.nth(0)).toHaveAttribute("data-state", "open");
+    await expect(triggers.nth(1)).toHaveAttribute("data-state", "closed");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    const secondRoleTestId = await rows
+      .nth(1)
+      .getAttribute("data-testid");
+    const secondRoleId =
+      secondRoleTestId?.replace("role-row-", "") ?? "";
+    await triggers.nth(1).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(triggers.nth(1)).toHaveAttribute("data-state", "open");
+    await expect(triggers.nth(0)).toHaveAttribute("data-state", "closed");
+    await expect(
+      page.getByTestId(`configure-role-${secondRoleId}`),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    // View opens role details in a right-side drawer without leaving the directory.
+    await page.getByTestId("role-search").fill("officer");
+    const filteredRows = page.locator('[data-testid^="role-row-"]');
+    const namesBefore = await filteredRows.evaluateAll((filtered) =>
+      filtered.map((row) => row.getAttribute("data-role-name")),
+    );
+    expect(namesBefore.length).toBeGreaterThan(0);
+    const firstFilteredTestId = await filteredRows
+      .first()
+      .getAttribute("data-testid");
+    const firstRoleId = firstFilteredTestId?.replace("role-row-", "") ?? "";
+    const firstRoleName = namesBefore[0] ?? "";
+    await page.getByTestId(`role-actions-${firstRoleId}`).click();
+    await page.getByTestId(`view-role-${firstRoleId}`).click();
+    await expect(page).toHaveURL(/\/user-management\/roles$/);
+    const drawer = page.getByTestId("role-detail-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("heading", { name: firstRoleName, exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId("roles-view")).toBeVisible();
+    const drawerBox = await drawer.boundingBox();
+    const viewport = page.viewportSize();
+    expect(drawerBox).not.toBeNull();
+    expect(
+      Math.abs(
+        (drawerBox?.x ?? 0) +
+          (drawerBox?.width ?? 0) -
+          (viewport?.width ?? 0),
+      ),
+    ).toBeLessThan(2);
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByTestId("role-search")).toHaveValue("officer");
+    const namesAfter = await filteredRows.evaluateAll((filtered) =>
+      filtered.map((row) => row.getAttribute("data-role-name")),
+    );
+    expect(namesAfter).toEqual(namesBefore);
+
+    // Narrow viewports keep the menu inside the viewport.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId("role-search").fill("");
+    await triggers.first().click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    const menuBox = await page.getByRole("menu").boundingBox();
+    expect(menuBox).not.toBeNull();
+    expect(menuBox?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect(menuBox?.y ?? -1).toBeGreaterThanOrEqual(0);
+    expect((menuBox?.x ?? 0) + (menuBox?.width ?? 0)).toBeLessThanOrEqual(391);
+    expect((menuBox?.y ?? 0) + (menuBox?.height ?? 0)).toBeLessThanOrEqual(845);
+    const narrowOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    expect(narrowOverflow).toBe(false);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
   });
 
   test("staff directory supports search, filters, sorting and pagination", async ({
@@ -456,6 +619,7 @@ test.describe("User Management", () => {
     const row = page.getByTestId("role-row-role_operations_officer");
     await expect(row).toHaveAttribute("data-permission-count", "54");
     await expect(row).toHaveAttribute("data-staff-count", "9");
+    await openRoleActionsMenu(page, "role_operations_officer");
     await page.getByTestId("configure-role-role_operations_officer").click();
 
     const dialog = page.getByTestId("role-permission-dialog");
@@ -557,6 +721,7 @@ test.describe("User Management", () => {
     await page.getByTestId("role-search").fill("Customer Service Officer");
     const row = page.getByTestId("role-row-role_customer_service");
     await expect(row).toHaveAttribute("data-staff-count", "8");
+    await openRoleActionsMenu(page, "role_customer_service");
     await page.getByTestId("edit-role-role_customer_service").click();
     const editDialog = page.getByTestId("edit-role-dialog");
     await page.getByTestId("edit-role-name").fill("Customer Support Officer");
@@ -569,7 +734,10 @@ test.describe("User Management", () => {
     await expect(page.getByTestId("role-row-role_customer_service")).toContainText(
       "Customer Support Officer",
     );
+    await openRoleActionsMenu(page, "role_customer_service");
     await page.getByTestId("view-role-role_customer_service").click();
+    await expect(page).toHaveURL(/\/user-management\/roles$/);
+    await expect(page.getByTestId("role-detail-drawer")).toBeVisible();
     await expect(page.getByTestId("role-detail")).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Customer Support Officer" }),
@@ -588,6 +756,8 @@ test.describe("User Management", () => {
     await expect(deleteDialog).toContainText("8 staff members");
     await page.getByTestId("confirm-delete-role").click();
     await expect(page).toHaveURL(/\/user-management\/roles$/);
+    await expect(page.getByTestId("roles-view")).toBeVisible();
+    await page.getByTestId("role-search").fill("");
     await expect(page.getByTestId("roles-count")).toHaveText("9 roles");
 
     await openStaffViaNav(page, "Amaka Nwosu", "staff_006");

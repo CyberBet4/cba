@@ -10,7 +10,7 @@
 | `/user-management/staff` | Staff directory and summary metrics |
 | `/user-management/staff/[staffId]` | Direct link to the Staff directory with that staff member's drawer open |
 | `/user-management/roles` | Role listing and configuration actions |
-| `/user-management/roles/[roleId]` | Role details, permissions grouped by category and assigned staff |
+| `/user-management/roles/[roleId]` | Direct link to the Roles directory with that role's details drawer open |
 | `/user-management/permission-categories` | 39 permission category records with details, edit and delete |
 | `/user-management/permissions` | 285 permission catalogue records with filters and edit |
 | `/user-management/access-activity` | Illustrative access event history |
@@ -92,9 +92,11 @@ The existing details content and actions are retained inside the right-side draw
 
 ## 3. Roles
 
-- Table columns: Role, Description, Permissions, Staff Assigned, Created, Actions (View, Configure, Edit, Delete).
-- Search, permission-category filter, staff-assignment filter, sorting and pagination.
-- Role details show role information, permissions grouped by category with permission keys, and assigned staff linked to staff details.
+- Table columns: Role, Description, Permissions, Staff Assigned, Created, Actions.
+- Each row has one icon-only vertical three-dot More Options trigger (`aria-label="Actions for role <name>"`, subtle hover/open background) opening a compact dropdown aligned without viewport overflow.
+- Dropdown actions: **View** opens the role details drawer, **Configure permissions** opens the permission matrix, **Edit** opens the role edit dialog, and **Delete** opens the delete confirmation. Delete is separated by a divider and uses destructive styling and icon colour.
+- Menus operate per row and dismiss on action selection, outside click or Escape. Search, permission-category filter, staff-assignment filter, sorting and pagination are preserved.
+- Role details open in a right-side drawer over the Roles directory with the existing role information, permissions grouped by category with permission keys, assigned staff linked to staff details, and Configure/Edit/Delete actions. Closing returns to the unchanged directory; direct role URLs render the directory with the matching drawer open.
 - Edit updates role name and description with duplicate-name validation.
 - Delete requires confirmation, removes the role, removes it from staff assignments, preserves staff records/account status and recalculates effective permissions.
 
@@ -158,6 +160,7 @@ The existing details content and actions are retained inside the right-side draw
 - Multiple role assignment, duplicate prevention, role removal while keeping Active status, effective permission recalculation and cross-view staff counts.
 - Category-based permission matrix selection, category selection, search, review step, save and updates to role, staff and activity views.
 - Role edit/delete and staff assignment recalculation.
+- Roles icon-only More Options dropdowns: no permanent action labels, four icon menu items, destructive separated Delete, per-row menus, outside/Escape dismissal, viewport-safe positioning, View drawer state preservation and existing action flows.
 - Category details/edit/delete with duplicate Loan Management preservation and permission count reconciliation.
 - Permission search, category filtering, pagination, details and edit with fixed technical key.
 - Access Activity disclosure, filters, date range and failure outcome.

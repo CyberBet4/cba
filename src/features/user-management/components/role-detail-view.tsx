@@ -3,9 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 
-import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +18,7 @@ import {
 import {
   Field,
   SectionCard,
+  SideDrawer,
   StatusBadge,
 } from "@/features/customer-details/components/shared";
 import { useUserManagement } from "@/features/user-management/context/user-management-context";
@@ -35,7 +35,15 @@ import {
 } from "@/features/user-management/lib/user-management";
 import { formatDate, formatDateTime } from "@/features/reporting/lib/format";
 
-export function RoleDetailView({ roleId }: { roleId: string }) {
+export function RoleDetailView({
+  roleId,
+  onClose,
+  onDeleted,
+}: {
+  roleId: string;
+  onClose?: () => void;
+  onDeleted?: () => void;
+}) {
   const router = useRouter();
   const {
     roles,
@@ -73,39 +81,43 @@ export function RoleDetailView({ roleId }: { roleId: string }) {
     window.setTimeout(() => setToast(null), 3000);
   }
 
+  const close = onClose ?? (() => router.push("/user-management/roles"));
+
   if (!role) {
     return (
-      <div className="space-y-4" data-testid="role-detail-not-found">
-        <PageHeader
-          title="Role not found"
-          description="This role is not available in the prototype dataset."
-        />
-        <Link
-          href="/user-management/roles"
-          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Back to Roles
-        </Link>
-      </div>
+      <SideDrawer
+        title="Role not found"
+        description="This role is not available in the prototype dataset."
+        onClose={close}
+        testId="role-detail-drawer"
+        contentTestId="role-detail"
+      >
+        <div className="space-y-4">
+          <p
+            className="text-[11px] text-muted-foreground"
+            data-testid="role-detail-not-found"
+          >
+            Close this panel to return to the Roles directory.
+          </p>
+        </div>
+      </SideDrawer>
     );
   }
 
   return (
-    <div className="space-y-5" data-testid="role-detail">
-      <Link
-        href="/user-management/roles"
-        className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" aria-hidden="true" />
-        Back to Roles
-      </Link>
-
-      <PageHeader
+    <>
+      <SideDrawer
         title={role.name}
         description={role.description}
-        actions={
-          <>
+        onClose={close}
+        testId="role-detail-drawer"
+        contentTestId="role-detail"
+      >
+        <div className="space-y-4">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            data-testid="role-detail-actions"
+          >
             <Button
               type="button"
               onClick={() => setConfigureOpen(true)}
@@ -132,9 +144,7 @@ export function RoleDetailView({ roleId }: { roleId: string }) {
             >
               Delete role
             </Button>
-          </>
-        }
-      />
+          </div>
 
       <SectionCard title="Role details" testId="role-detail-overview">
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -281,6 +291,8 @@ export function RoleDetailView({ roleId }: { roleId: string }) {
         )}
       </SectionCard>
 
+        </div>
+
       {configureOpen ? (
         <RolePermissionDialog
           key={role.id}
@@ -302,10 +314,12 @@ export function RoleDetailView({ roleId }: { roleId: string }) {
           role={role}
           onClose={() => setDeleteOpen(false)}
           onDeleted={() => {
-            router.push("/user-management/roles");
+            if (onDeleted) onDeleted();
+            else router.push("/user-management/roles");
           }}
         />
       ) : null}
+      </SideDrawer>
 
       {toast ? (
         <div
@@ -316,6 +330,6 @@ export function RoleDetailView({ roleId }: { roleId: string }) {
           {toast}
         </div>
       ) : null}
-    </div>
+    </>
   );
 }

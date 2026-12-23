@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { RoleDetailView } from "@/features/user-management/components/role-detail-view";
+import { RolesView } from "@/features/user-management/components/roles-view";
 
 export const metadata: Metadata = {
   title: "Role Details",
@@ -13,5 +13,5 @@ export default async function RoleDetailPage({
   params: Promise<{ roleId: string }>;
 }) {
   const { roleId } = await params;
-  return <RoleDetailView roleId={roleId} />;
+  return <RolesView initialRoleId={roleId} />;
 }

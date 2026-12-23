@@ -1,8 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Eye, Search, Settings2 } from "lucide-react";
+import {
+  Eye,
+  MoreVertical,
+  Pencil,
+  Search,
+  Settings2,
+  Trash2,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +19,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -28,6 +41,7 @@ import {
   DeleteRoleDialog,
   RoleEditDialog,
 } from "@/features/user-management/components/role-dialogs";
+import { RoleDetailView } from "@/features/user-management/components/role-detail-view";
 import { RolePermissionDialog } from "@/features/user-management/components/role-permission-dialog";
 import {
   SortableTableHead,
@@ -45,10 +59,16 @@ import type { RoleRecord } from "@/features/user-management/types";
 
 const PAGE_SIZE = 6;
 
-export function RolesView() {
-  const router = useRouter();
+export function RolesView({
+  initialRoleId = null,
+}: {
+  initialRoleId?: string | null;
+}) {
   const { roles, staff, permissions, permissionCategories } =
     useUserManagement();
+  const [selectedRoleId, setSelectedRoleId] = useState<string | null>(
+    initialRoleId,
+  );
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [assignmentFilter, setAssignmentFilter] = useState<
@@ -301,13 +321,12 @@ export function RolesView() {
                       tabIndex={0}
                       role="link"
                       aria-label={`View role details for ${role.name}`}
-                      onClick={() =>
-                        router.push(`/user-management/roles/${role.id}`)
-                      }
+                      onClick={() => setSelectedRoleId(role.id)}
                       onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
                         if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
-                          router.push(`/user-management/roles/${role.id}`);
+                          setSelectedRoleId(role.id);
                         }
                       }}
                       className="cursor-pointer focus-visible:ring-[2px] focus-visible:ring-ring/20 focus-visible:outline-none"
@@ -328,57 +347,65 @@ export function RolesView() {
                         {formatDate(role.createdAt)}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              router.push(`/user-management/roles/${role.id}`);
-                            }}
-                            data-testid={`view-role-${role.id}`}
-                          >
-                            <Eye className="size-3" aria-hidden="true" />
-                            View
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setPermissionRole(role);
-                            }}
-                            data-testid={`configure-role-${role.id}`}
-                          >
-                            <Settings2 className="size-3" aria-hidden="true" />
-                            Configure
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setEditRole(role);
-                            }}
-                            data-testid={`edit-role-${role.id}`}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setDeleteRole(role);
-                            }}
-                            data-testid={`delete-role-${role.id}`}
-                          >
-                            Delete
-                          </Button>
+                        <div className="flex justify-end">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                size="icon-sm"
+                                variant="ghost"
+                                aria-label={`Actions for role ${role.name}`}
+                                data-testid={`role-actions-${role.id}`}
+                                onClick={(event) => event.stopPropagation()}
+                                onKeyDown={(event) => event.stopPropagation()}
+                                className="text-muted-foreground hover:bg-secondary hover:text-foreground data-[state=open]:bg-secondary data-[state=open]:text-foreground"
+                              >
+                                <MoreVertical
+                                  className="size-4"
+                                  aria-hidden="true"
+                                />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="end"
+                              sideOffset={4}
+                              collisionPadding={8}
+                              className="w-56"
+                              onClick={(event) => event.stopPropagation()}
+                              onKeyDown={(event) => event.stopPropagation()}
+                            >
+                              <DropdownMenuItem
+                                onSelect={() => setSelectedRoleId(role.id)}
+                                data-testid={`view-role-${role.id}`}
+                              >
+                                <Eye aria-hidden="true" />
+                                View
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={() => setPermissionRole(role)}
+                                data-testid={`configure-role-${role.id}`}
+                              >
+                                <Settings2 aria-hidden="true" />
+                                Configure permissions
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={() => setEditRole(role)}
+                                data-testid={`edit-role-${role.id}`}
+                              >
+                                <Pencil aria-hidden="true" />
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onSelect={() => setDeleteRole(role)}
+                                data-testid={`delete-role-${role.id}`}
+                                className="text-destructive data-[highlighted]:bg-destructive-soft data-[highlighted]:text-destructive [&_svg]:text-destructive"
+                              >
+                                <Trash2 aria-hidden="true" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -398,6 +425,18 @@ export function RolesView() {
           />
         </CardContent>
       </Card>
+
+      {selectedRoleId ? (
+        <RoleDetailView
+          key={selectedRoleId}
+          roleId={selectedRoleId}
+          onClose={() => setSelectedRoleId(null)}
+          onDeleted={() => {
+            setSelectedRoleId(null);
+            notify("Role deleted.");
+          }}
+        />
+      ) : null}
 
       {permissionRole ? (
         <RolePermissionDialog
