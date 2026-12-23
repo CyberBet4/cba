@@ -117,6 +117,7 @@ The existing details content and actions are retained inside the right-side draw
 - Expanded categories render a compact responsive permission grid using container-width breakpoints: 3 permissions per row when wide, 2 at medium widths and 1 on narrow mobile. This applies to both role configuration and Create Role.
 - Each grid cell contains the checkbox, readable permission name (wrapping naturally) and smaller muted monospace codename beneath it; selected cells use a subtle accent background and unselected cells stay on card background with light separators.
 - Individual permission checkboxes and category-level select-all/deselect-all with selected/indeterminate state; toggling a category only affects permissions belonging to that category.
+- Clicking a category checkbox immediately auto-expands that category so its permission grid is visible, both when selecting all (checked) and clearing all (keeps expanded). Clicking the accordion header/chevron still expands or collapses independently without changing selection, and checkbox clicks never toggle the accordion twice.
 - Selected permission counts update immediately.
 - **Review changes** step shows:
   - Permissions being added.
@@ -176,6 +177,7 @@ The existing details content and actions are retained inside the right-side draw
 - Category-based permission matrix selection, category selection, search, review step, save and updates to role, staff and activity views.
 - Role edit/delete and staff assignment recalculation.
 - Compact responsive permission grid columns (3 wide / 2 medium / 1 narrow), cell structure, selected styling, category/individual selection, search grouping and immediate counts in both role configuration and Create Role.
+- Category checkbox auto-expand behavior in Create Role and Configure Role: select-all opens grid, deselect-all keeps expanded, header toggles remain independent and counts stay accurate.
 - Create Role drawer validation, category-aware permission selection, search, counts, duplicate/empty checking, zero-permission creation, immediate directory refresh, details/configure/edit support and staff assignment availability.
 - Roles icon-only More Options dropdowns: no permanent action labels, four icon menu items, destructive separated Delete, per-row menus, outside/Escape dismissal, viewport-safe positioning, View drawer state preservation and existing action flows.
 - Category details/edit/delete with duplicate Loan Management preservation and permission count reconciliation.

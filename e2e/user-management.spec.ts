@@ -742,6 +742,121 @@ test.describe("User Management", () => {
     await expect(drawer).toHaveCount(0);
   });
 
+  test("selecting a category checkbox auto-expands its accordion in both permission matrices", async ({
+    page,
+  }) => {
+    await openWorkspace(page, "/user-management/roles");
+    await openRoleActionsMenu(page, "role_operations_officer");
+    await page.getByTestId("configure-role-role_operations_officer").click();
+    const dialog = page.getByTestId("role-permission-dialog");
+    await expect(dialog).toBeVisible();
+    const configCategory = page.getByTestId(
+      "permission-category-cat_system_configuration",
+    );
+    const configToggle = page.getByTestId(
+      "permission-category-toggle-cat_system_configuration",
+    );
+    const configCheckbox = page.getByTestId(
+      "permission-category-checkbox-cat_system_configuration",
+    );
+    await expect(configToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(configCategory.locator("ul")).toHaveCount(0);
+
+    // Checking a collapsed category selects its permissions and expands it.
+    await configCheckbox.click();
+    await expect(configToggle).toHaveAttribute("aria-expanded", "true");
+    const configRows = configCategory.locator(
+      '[data-testid^="permission-row-"]',
+    );
+    await expect(configRows).toHaveCount(8);
+    await expect(configRows.first()).toBeVisible();
+    expect(
+      await configRows.evaluateAll((items) =>
+        items.every((item) => item.getAttribute("data-selected") === "true"),
+      ),
+    ).toBe(true);
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "62 of 285 selected",
+    );
+
+    // The accordion header still collapses and expands independently.
+    await configToggle.click();
+    await expect(configToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(configCategory.locator("ul")).toHaveCount(0);
+    await expect(configCheckbox).toHaveAttribute("data-state", "checked");
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "62 of 285 selected",
+    );
+    await configToggle.click();
+    await expect(configToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(configRows).toHaveCount(8);
+
+    // Deselecting from the category checkbox keeps the accordion expanded.
+    await configCheckbox.click();
+    await expect(configToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(configRows.first()).toBeVisible();
+    expect(
+      await configRows.evaluateAll((items) =>
+        items.every((item) => item.getAttribute("data-selected") === "false"),
+      ),
+    ).toBe(true);
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "54 of 285 selected",
+    );
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+
+    // Create Role drawer applies identical auto-expand behavior.
+    await page.getByTestId("create-role-button").click();
+    const drawer = page.getByTestId("create-role-drawer");
+    await expect(drawer).toBeVisible();
+    const createCategory = page.getByTestId(
+      "permission-category-cat_system_configuration",
+    );
+    const createToggle = page.getByTestId(
+      "permission-category-toggle-cat_system_configuration",
+    );
+    const createCheckbox = page.getByTestId(
+      "permission-category-checkbox-cat_system_configuration",
+    );
+    await expect(createToggle).toHaveAttribute("aria-expanded", "false");
+    await createCheckbox.click();
+    await expect(createToggle).toHaveAttribute("aria-expanded", "true");
+    const createRows = createCategory.locator(
+      '[data-testid^="permission-row-"]',
+    );
+    await expect(createRows).toHaveCount(8);
+    expect(
+      await createRows.evaluateAll((items) =>
+        items.every((item) => item.getAttribute("data-selected") === "true"),
+      ),
+    ).toBe(true);
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "8 of 285 selected",
+    );
+
+    await createToggle.click();
+    await expect(createToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "8 of 285 selected",
+    );
+    await createToggle.click();
+    await expect(createToggle).toHaveAttribute("aria-expanded", "true");
+    await createCheckbox.click();
+    await expect(createToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(createRows.first()).toBeVisible();
+    expect(
+      await createRows.evaluateAll((items) =>
+        items.every((item) => item.getAttribute("data-selected") === "false"),
+      ),
+    ).toBe(true);
+    await expect(page.getByTestId("role-permission-selected-count")).toHaveText(
+      "0 of 285 selected",
+    );
+    await page.getByTestId("create-role-cancel").click();
+    await expect(drawer).toHaveCount(0);
+  });
+
   test("staff directory supports search, filters, sorting and pagination", async ({
     page,
   }) => {

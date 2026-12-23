@@ -111,6 +111,12 @@ export function RolePermissionDialog({
       }
       return next;
     });
+    setExpanded((current) => {
+      if (current.has(categoryId)) return current;
+      const next = new Set(current);
+      next.add(categoryId);
+      return next;
+    });
     setError(null);
   }
 
