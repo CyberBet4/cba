@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 
 import { PageHeader } from "@/components/shell/page-header";
+import { UserAvatar } from "@/components/shell/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +24,7 @@ import {
   InlineNotice,
   MetricCard,
   SectionCard,
+  StatusBadge,
   textareaClass,
 } from "@/features/customer-details/components/shared";
 import { usePrototypeSession } from "@/features/auth/hooks/use-prototype-session";
@@ -34,6 +36,7 @@ import {
   hasPerformAdministrativeResetPermission,
   hasViewVerificationManagementPermission,
   kycVerificationStatusLabel,
+  kycVerificationStatusTone,
 } from "@/features/customer-details/lib/kyc";
 import {
   createKycVerifications,
@@ -335,7 +338,7 @@ export function VerificationManagementView() {
         ) : (
           <div className="overflow-x-auto">
             <table
-              className="w-full min-w-[880px] text-left text-[10px]"
+              className="w-full min-w-[760px] text-left text-[10px]"
               data-testid="bvn-records-table"
             >
               <thead>
@@ -345,9 +348,6 @@ export function VerificationManagementView() {
                   <th className="py-2.5 pr-3 font-medium">Masked BVN</th>
                   <th className="py-2.5 pr-3 text-right font-medium">
                     Attempts Used
-                  </th>
-                  <th className="py-2.5 pr-3 text-right font-medium">
-                    Normal Resets (Last 24h)
                   </th>
                   <th className="py-2.5 pr-3 font-medium">Last Reset</th>
                   <th className="py-2.5 text-right font-medium">Action</th>
@@ -361,12 +361,32 @@ export function VerificationManagementView() {
                     data-identifier-key={row.identifierKey}
                   >
                     <td className="py-2.5 pr-3 align-top">
-                      <p className="font-medium text-foreground">
-                        {row.customerName}
-                      </p>
-                      <p className="mt-0.5 text-[9px] text-muted-foreground">
-                        {kycVerificationStatusLabel(row.verification.status)}
-                      </p>
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <UserAvatar
+                          name={row.customerName}
+                          className="size-7 text-[9px]"
+                          testId={`verification-avatar-${row.customerId}`}
+                        />
+                        <div className="min-w-0">
+                          <p className="font-medium text-foreground">
+                            {row.customerName}
+                          </p>
+                          <span
+                            className="mt-1 inline-flex"
+                            data-testid={`verification-status-${row.customerId}`}
+                          >
+                            <StatusBadge
+                              tone={kycVerificationStatusTone(
+                                row.verification.status,
+                              )}
+                            >
+                              {kycVerificationStatusLabel(
+                                row.verification.status,
+                              )}
+                            </StatusBadge>
+                          </span>
+                        </div>
+                      </div>
                     </td>
                     <td className="py-2.5 pr-3 align-top tabular-nums text-muted-foreground">
                       {row.customerId}
@@ -381,26 +401,13 @@ export function VerificationManagementView() {
                       {row.attemptsUsed} / {row.maxAttempts}
                     </td>
                     <td
-                      className="py-2.5 pr-3 text-right align-top tabular-nums text-foreground"
-                      data-testid={`verification-normal-resets-${row.customerId}`}
+                      className="py-2.5 pr-3 align-top text-muted-foreground"
+                      data-testid={`verification-last-reset-${row.customerId}`}
                     >
-                      {row.policy.normalResetsLast24h}
-                    </td>
-                    <td className="py-2.5 pr-3 align-top text-muted-foreground">
                       {row.policy.lastReset ? (
-                        <>
-                          <p className="tabular-nums text-foreground">
-                            {row.policy.lastReset.reference}
-                          </p>
-                          <p className="mt-0.5 whitespace-nowrap">
-                            {formatDateTime(row.policy.lastReset.resetAt)}
-                          </p>
-                          <p className="mt-0.5">
-                            {row.policy.lastReset.resetType === "administrative"
-                              ? "Administrative"
-                              : "Normal"}
-                          </p>
-                        </>
+                        <span className="whitespace-nowrap tabular-nums text-foreground">
+                          {formatDateTime(row.policy.lastReset.resetAt)}
+                        </span>
                       ) : (
                         "No resets recorded"
                       )}

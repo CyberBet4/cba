@@ -10,13 +10,16 @@ function initials(name: string) {
 export function UserAvatar({
   name,
   className,
+  testId,
 }: {
   name: string;
   className?: string;
+  testId?: string;
 }) {
   return (
     <span
       aria-hidden="true"
+      data-testid={testId}
       className={cn(
         "inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-[11px] font-semibold tracking-wide text-secondary-foreground",
         className,

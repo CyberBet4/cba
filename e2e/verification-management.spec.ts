@@ -134,28 +134,67 @@ test.describe("System Administrator — direct BVN reset on behalf", () => {
 
     const rows = page.locator('[data-testid^="verification-row-"]');
     await expect(rows).toHaveCount(13);
+    const headers = page
+      .getByTestId("bvn-records-table")
+      .getByRole("columnheader");
+    await expect(headers).toHaveText([
+      "Customer",
+      "Customer ID",
+      "Masked BVN",
+      "Attempts Used",
+      "Last Reset",
+      "Action",
+    ]);
+    await expect(
+      page.getByRole("columnheader", { name: "Normal Resets (Last 24h)" }),
+    ).toHaveCount(0);
+    await expect(page.getByTestId("verification-normal-resets-cus_1005")).toHaveCount(
+      0,
+    );
+    await expect(
+      page.locator('[data-testid^="verification-avatar-"]'),
+    ).toHaveCount(13);
 
     const ngozi = page.getByTestId("verification-row-cus_1005");
     await expect(ngozi).toContainText("Ngozi Eze");
     await expect(ngozi).toContainText("cus_1005");
     await expect(ngozi).toContainText("222••••••201");
+    const ngoziAvatar = page.getByTestId("verification-avatar-cus_1005");
+    await expect(ngoziAvatar).toHaveText("NE");
+    await expect(ngoziAvatar).toHaveClass(/size-7/);
+    await expect(ngoziAvatar).toHaveClass(/rounded-full/);
+    const verifiedBadge = page
+      .getByTestId("verification-status-cus_1005")
+      .locator('[data-slot="badge"]');
+    await expect(verifiedBadge).toHaveText("Verified");
+    await expect(verifiedBadge).toHaveClass(/bg-success-soft/);
+    await expect(verifiedBadge).toHaveClass(/text-success/);
     await expect(page.getByTestId("verification-attempts-cus_1005")).toHaveText(
       "1 / 3",
     );
-    await expect(
-      page.getByTestId("verification-normal-resets-cus_1005"),
-    ).toHaveText("2");
-    await expect(ngozi).toContainText("RST-BVN-2026-0092");
-    await expect(ngozi).toContainText("Normal");
+    const ngoziLastReset = page.getByTestId("verification-last-reset-cus_1005");
+    await expect(ngoziLastReset).toContainText(/\d{2} \w{3} \d{4}, \d{2}:\d{2}/);
+    await expect(ngoziLastReset).not.toContainText("RST-BVN");
+    await expect(ngoziLastReset).not.toContainText("Normal");
     await expect(page.getByTestId("reset-on-behalf-cus_1005")).toBeVisible();
 
-    // Administrative reset seed is distinguishable in the table.
-    const rita = page.getByTestId("verification-row-cus_1009");
+    const pendingBadge = page
+      .getByTestId("verification-status-cus_1010")
+      .locator('[data-slot="badge"]');
+    await expect(pendingBadge).toHaveText("Pending");
+    await expect(pendingBadge).toHaveClass(/bg-warning-soft/);
+    const noResetRow = rows.filter({ hasText: "No resets recorded" }).first();
+    await expect(noResetRow).toBeVisible();
+
+    // Administrative reset seed uses the same date-time-only Last Reset format.
     await expect(page.getByTestId("verification-attempts-cus_1009")).toHaveText(
       "0 / 3",
     );
-    await expect(rita).toContainText("RST-BVN-2026-0106");
-    await expect(rita).toContainText("Administrative");
+    const ritaLastReset = page.getByTestId("verification-last-reset-cus_1009");
+    await expect(ritaLastReset).toContainText(/\d{2} \w{3} \d{4}, \d{2}:\d{2}/);
+    await expect(ritaLastReset).not.toContainText("RST-BVN");
+    await expect(ritaLastReset).not.toContainText("Administrative");
+    await expect(ritaLastReset).not.toContainText("Normal");
 
     // Search by customer name, customer ID, and masked BVN.
     const search = page.getByTestId("verification-search");
@@ -234,15 +273,15 @@ test.describe("System Administrator — direct BVN reset on behalf", () => {
       page.getByTestId("verification-management-toast"),
     ).toContainText("RST-BVN-2026-0109");
 
-    // Table and summary update immediately; normal reset count is unchanged.
+    // Table and summary update immediately; Last Reset shows only date/time.
     await expect(page.getByTestId("verification-attempts-cus_1005")).toHaveText(
       "0 / 3",
     );
-    await expect(
-      page.getByTestId("verification-normal-resets-cus_1005"),
-    ).toHaveText("2");
-    await expect(row).toContainText("RST-BVN-2026-0109");
-    await expect(row).toContainText("Administrative");
+    const updatedLastReset = page.getByTestId("verification-last-reset-cus_1005");
+    await expect(updatedLastReset).toContainText(/\d{2} \w{3} \d{4}, \d{2}:\d{2}/);
+    await expect(updatedLastReset).not.toContainText("RST-BVN");
+    await expect(updatedLastReset).not.toContainText("Administrative");
+    await expect(updatedLastReset).not.toContainText("Normal");
     await expect(page.getByTestId("admin-reset-metric-total")).toContainText(
       "3",
     );

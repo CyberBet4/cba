@@ -407,7 +407,16 @@ test.describe("Customer Details — KYC and additional management sections", () 
     );
     await expect(
       page.getByTestId("verification-normal-resets-cus_1001"),
-    ).toHaveText("2");
+    ).toHaveCount(0);
+    const initialLastReset = page.getByTestId(
+      "verification-last-reset-cus_1001",
+    );
+    await expect(initialLastReset).not.toContainText("RST-BVN");
+    await expect(initialLastReset).not.toContainText("Normal");
+    await expect(initialLastReset).not.toContainText("Administrative");
+    await expect(initialLastReset).toContainText(
+      /\d{2} \w{3} \d{4}, \d{2}:\d{2}/,
+    );
     await row.getByRole("button", { name: "Reset on Behalf" }).click();
     const resetDialog = page.getByTestId("reset-on-behalf-dialog");
     await expect(
@@ -435,9 +444,15 @@ test.describe("Customer Details — KYC and additional management sections", () 
     await expect(page.getByTestId("verification-attempts-cus_1001")).toHaveText(
       "0 / 3",
     );
-    await expect(
-      page.getByTestId("verification-normal-resets-cus_1001"),
-    ).toHaveText("2");
+    const updatedLastReset = page.getByTestId(
+      "verification-last-reset-cus_1001",
+    );
+    await expect(updatedLastReset).toContainText(
+      /\d{2} \w{3} \d{4}, \d{2}:\d{2}/,
+    );
+    await expect(updatedLastReset).not.toContainText("RST-BVN");
+    await expect(updatedLastReset).not.toContainText("Administrative");
+    await expect(updatedLastReset).not.toContainText("Normal");
     await expect(page.getByTestId("admin-reset-metric-total")).toContainText(
       "3",
     );
