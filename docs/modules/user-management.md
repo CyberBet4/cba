@@ -128,7 +128,11 @@ The existing details content and actions are retained inside the right-side draw
 
 ## 4. Permission Categories
 
-- 39 mock category records including separate duplicate Loan Management records.
+- 39 seeded mock category records including separate duplicate Loan Management records; existing duplicates are never merged.
+- Primary **Create Category** button in the page header opens a right-side Create Category drawer matching the Create Role drawer motion and layout.
+- Form fields: required **Category Name** (`e.g. Loan Management`) and optional **Description** (`Briefly describe the permissions grouped under this category.`). Names are trimmed; empty and duplicate names (case-insensitive after trimming) show inline validation and keep Create Category disabled.
+- Submitting saves a category with a stable custom ID, trimmed name/description and creation timestamp into shared User Management state, closes the drawer with its exit animation, shows a success toast, clears filters and shows the new category newest-first with zero permissions.
+- Created categories are searchable/sortable, open in the category details drawer, remain editable/deletable with existing actions, appear in the Permissions directory category filter and Create Permission category dropdown, and their permission count reconciles as new permissions are created in them. No existing permissions are assigned automatically.
 - Table columns: Category, Description, Permissions, Actions.
 - Each row has one icon-only vertical three-dot More Options trigger matching the Roles action menu, with an accessible label (`Actions for category <name>`), subtle hover/open background and a compact portal-rendered menu that stays inside the viewport.
 - Dropdown actions: **View** opens category details in the right-side drawer, **Edit** opens the category edit dialog and **Delete** opens the delete confirmation dialog. Delete is separated by a divider with destructive styling/icons. Menus are row-specific and dismiss on action selection, outside click, Escape or keyboard navigation.
@@ -184,6 +188,7 @@ The existing details content and actions are retained inside the right-side draw
 - Roles icon-only More Options dropdowns: no permanent action labels, four icon menu items, destructive separated Delete, per-row menus, outside/Escape dismissal, viewport-safe positioning, View drawer state preservation and existing action flows.
 - Category details/edit/delete with duplicate Loan Management preservation and permission count reconciliation.
 - Permission Categories icon-only More Options dropdowns: no inline action labels, View/Edit/Delete menu items with icons, destructive separated Delete, per-row menus, outside/Escape dismissal, viewport-safe positioning and preserved drawer/dialog flows.
+- Create Category drawer validation, duplicate rejection, trimmed save/toast, newest-first refresh, details drawer, search/sort, duplicate-category preservation, Create Permission/Category filter availability and permission count reconciliation.
 - Permission search, category filtering, pagination, details and edit with fixed technical key.
 - Create Permission modal field order/placeholders, required/format/duplicate validation, trimmed save and toast, newest-first directory refresh, fixed codename edit, category count reconciliation and selectability in role configuration and Create Role matrices.
 - Access Activity disclosure, filters, date range and failure outcome.

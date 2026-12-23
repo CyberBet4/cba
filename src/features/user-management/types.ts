@@ -100,6 +100,10 @@ export interface UserManagementContextValue extends UserManagementState {
     permissionIds: string[],
   ) => ActionResult;
   deleteRole: (roleId: string) => ActionResult;
+  createCategory: (input: {
+    name: string;
+    description?: string;
+  }) => ActionResult;
   updatePermissionCategory: (
     categoryId: string,
     input: { name: string; description: string },

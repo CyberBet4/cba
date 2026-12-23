@@ -22,6 +22,7 @@ const UserManagementContext =
 let liveActivitySequence = 0;
 let createdRoleSequence = 0;
 let createdPermissionSequence = 0;
+let createdCategorySequence = 0;
 
 function appendActivity(
   state: UserManagementState,
@@ -400,6 +401,40 @@ export function UserManagementProvider({ children }: { children: ReactNode }) {
     return { ok: true };
   }
 
+  function createCategory(input: {
+    name: string;
+    description?: string;
+  }): ActionResult {
+    const name = input.name.trim();
+    const description = (input.description ?? "").trim();
+    if (!name) return { ok: false, error: "Enter a category name." };
+    if (
+      state.permissionCategories.some(
+        (entry) => entry.name.trim().toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      return { ok: false, error: "A category with this name already exists." };
+    }
+    let id = "";
+    do {
+      createdCategorySequence += 1;
+      id = `cat_custom_${String(createdCategorySequence).padStart(3, "0")}`;
+    } while (
+      state.permissionCategories.some((entry) => entry.id === id)
+    );
+    const category: UserManagementState["permissionCategories"][number] = {
+      id,
+      name,
+      description,
+      createdAt: new Date().toISOString(),
+    };
+    setState((current) => ({
+      ...current,
+      permissionCategories: [category, ...current.permissionCategories],
+    }));
+    return { ok: true };
+  }
+
   function updatePermissionCategory(
     categoryId: string,
     input: { name: string; description: string },
@@ -410,8 +445,8 @@ export function UserManagementProvider({ children }: { children: ReactNode }) {
     if (!category) return { ok: false, error: "Category was not found." };
     const name = input.name.trim();
     const description = input.description.trim();
-    if (!name || !description) {
-      return { ok: false, error: "Enter a category name and description." };
+    if (!name) {
+      return { ok: false, error: "Enter a category name." };
     }
     setState((current) => ({
       ...current,
@@ -543,6 +578,7 @@ export function UserManagementProvider({ children }: { children: ReactNode }) {
         updateRole,
         updateRolePermissions,
         deleteRole,
+        createCategory,
         updatePermissionCategory,
         deletePermissionCategory,
         createPermission,

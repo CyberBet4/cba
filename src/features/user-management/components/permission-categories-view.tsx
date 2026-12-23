@@ -5,6 +5,7 @@ import {
   Eye,
   MoreVertical,
   Pencil,
+  Plus,
   Search,
   Trash2,
 } from "lucide-react";
@@ -48,6 +49,7 @@ import {
   textareaClass,
 } from "@/features/customer-details/components/shared";
 import { useUserManagement } from "@/features/user-management/context/user-management-context";
+import { CategoryCreateDrawer } from "@/features/user-management/components/category-create-drawer";
 import {
   getCategoryPermissionCount,
   getCategoryPermissions,
@@ -104,7 +106,12 @@ function EditCategoryDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="edit-category-description">Description</Label>
+            <Label htmlFor="edit-category-description">
+              Description{" "}
+              <span className="font-normal text-muted-foreground">
+                (optional)
+              </span>
+            </Label>
             <textarea
               id="edit-category-description"
               data-testid="edit-category-description"
@@ -220,6 +227,8 @@ export function PermissionCategoriesView() {
     useState<PermissionCategoryRecord | null>(null);
   const [deleteCategory, setDeleteCategory] =
     useState<PermissionCategoryRecord | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   const selected = selectedId
     ? permissionCategories.find((entry) => entry.id === selectedId) ?? null
@@ -246,6 +255,9 @@ export function PermissionCategoriesView() {
       } else if (sort.key === "description") {
         leftValue = left.description.toLowerCase();
         rightValue = right.description.toLowerCase();
+      } else if (sort.key === "created") {
+        leftValue = new Date(left.createdAt).getTime();
+        rightValue = new Date(right.createdAt).getTime();
       } else {
         leftValue = getCategoryPermissionCount(permissions, left.id);
         rightValue = getCategoryPermissionCount(permissions, right.id);
@@ -295,7 +307,19 @@ export function PermissionCategoriesView() {
       <PageHeader
         title="Permission Categories"
         description="Permission grouping and category records."
-        actions={<Badge variant="warning">Illustrative data</Badge>}
+        actions={
+          <>
+            <Badge variant="warning">Illustrative data</Badge>
+            <Button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              data-testid="create-category-button"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              Create Category
+            </Button>
+          </>
+        }
       />
 
       <Card data-testid="permission-categories-card">
@@ -454,6 +478,19 @@ export function PermissionCategoriesView() {
         </CardContent>
       </Card>
 
+      {createOpen ? (
+        <CategoryCreateDrawer
+          onClose={() => setCreateOpen(false)}
+          onCreated={(message) => {
+            setSearch("");
+            setPage(1);
+            setSort({ key: "created", direction: "desc" });
+            setToast(message);
+            window.setTimeout(() => setToast(null), 3000);
+          }}
+        />
+      ) : null}
+
       {selected ? (
         <SideDrawer
           title={selected.name}
@@ -552,6 +589,16 @@ export function PermissionCategoriesView() {
           )}
           onClose={() => setDeleteCategory(null)}
         />
+      ) : null}
+
+      {toast ? (
+        <div
+          role="status"
+          data-testid="user-management-toast"
+          className="fixed right-4 bottom-4 z-[70] max-w-sm rounded-lg border border-border bg-card px-4 py-3 text-[11px] text-foreground shadow-lg"
+        >
+          {toast}
+        </div>
       ) : null}
     </div>
   );

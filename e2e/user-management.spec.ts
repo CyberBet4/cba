@@ -1553,6 +1553,160 @@ test.describe("User Management", () => {
     );
   });
 
+  test("creates a category and updates directory, details and permission forms", async ({
+    page,
+  }) => {
+    await openWorkspace(page, "/user-management/permission-categories");
+    await expect(page.getByTestId("categories-count")).toHaveText(
+      "39 categories",
+    );
+    const createButton = page.getByTestId("create-category-button");
+    await expect(createButton).toBeVisible();
+    await expect(createButton).toHaveText("Create Category");
+    await createButton.click();
+    await expect(page).toHaveURL(/\/user-management\/permission-categories$/);
+
+    const drawer = page.getByTestId("create-category-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("heading", { name: "Create Category", exact: true }),
+    ).toBeVisible();
+    const nameInput = page.getByTestId("create-category-name");
+    const descriptionInput = page.getByTestId("create-category-description");
+    const submit = page.getByTestId("confirm-create-category");
+    await expect(nameInput).toHaveAttribute(
+      "placeholder",
+      "e.g. Loan Management",
+    );
+    await expect(descriptionInput).toHaveAttribute(
+      "placeholder",
+      "Briefly describe the permissions grouped under this category.",
+    );
+    await expect(submit).toBeDisabled();
+
+    await nameInput.focus();
+    await descriptionInput.focus();
+    await expect(page.getByTestId("create-category-name-error")).toHaveText(
+      "Enter a category name.",
+    );
+    await nameInput.fill("   ");
+    await expect(page.getByTestId("create-category-name-error")).toHaveText(
+      "Enter a category name.",
+    );
+    await expect(submit).toBeDisabled();
+
+    await nameInput.fill("  loan management  ");
+    await expect(page.getByTestId("create-category-name-error")).toHaveText(
+      "A category with this name already exists.",
+    );
+    await expect(submit).toBeDisabled();
+
+    await nameInput.fill("  Treasury Operations Review  ");
+    await descriptionInput.fill(
+      "  Reviews treasury operations and controls.  ",
+    );
+    await expect(page.getByTestId("create-category-name-error")).toHaveCount(0);
+    await expect(submit).toBeEnabled();
+    await submit.click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByTestId("user-management-toast")).toContainText(
+      "Treasury Operations Review created.",
+    );
+    await expect(page.getByTestId("categories-count")).toHaveText(
+      "40 categories",
+    );
+
+    const newRow = page.locator(
+      '[data-testid^="category-row-"][data-category-name="Treasury Operations Review"]',
+    );
+    await expect(newRow).toBeVisible();
+    await expect(newRow.locator("td").nth(1)).toHaveText(
+      "Reviews treasury operations and controls.",
+    );
+    await expect(newRow.locator("td").nth(2)).toHaveText("0");
+    const rowTestId = await newRow.getAttribute("data-testid");
+    const newCategoryId = rowTestId?.replace("category-row-", "") ?? "";
+
+    // New category is searchable/sortable and opens in the details drawer.
+    await page
+      .getByTestId("category-search")
+      .fill("Treasury Operations Review");
+    await expect(page.locator('[data-testid^="category-row-"]')).toHaveCount(1);
+    await page
+      .getByRole("columnheader", { name: /Category/i })
+      .getByRole("button")
+      .click();
+    await expect(newRow).toBeVisible();
+    await openCategoryActionsMenu(page, newCategoryId);
+    await page.getByTestId(`view-category-${newCategoryId}`).click();
+    const detailDrawer = page.getByTestId("category-detail-drawer");
+    await expect(detailDrawer).toBeVisible();
+    await expect(
+      detailDrawer.getByRole("heading", {
+        name: "Treasury Operations Review",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(page.getByTestId("category-overview")).toContainText(
+      "Reviews treasury operations and controls.",
+    );
+    await expect(page.getByTestId("category-permissions")).toContainText(
+      "No permissions in this category",
+    );
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(detailDrawer).toHaveCount(0);
+
+    // Existing duplicate Loan Management categories remain untouched.
+    await page.getByTestId("category-search").fill("Loan Management");
+    await expect(page.locator('[data-testid^="category-row-"]')).toHaveCount(2);
+    await page.getByTestId("category-search").fill("");
+
+    // New category is available in the Permissions directory filter.
+    await navigateUserManagement(page, "Permissions");
+    const categoryFilter = page.getByTestId("permissions-category-filter");
+    await expect(
+      categoryFilter.locator(`option[value="${newCategoryId}"]`),
+    ).toHaveText("Treasury Operations Review");
+
+    // New category is available when creating a permission and counts update.
+    await page.getByTestId("create-permission-button").click();
+    const permissionDialog = page.getByTestId("create-permission-dialog");
+    await expect(permissionDialog).toBeVisible();
+    const permissionCategory = page.getByTestId("create-permission-category");
+    await expect(
+      permissionCategory.locator(`option[value="${newCategoryId}"]`),
+    ).toHaveText("Treasury Operations Review");
+    await page
+      .getByTestId("create-permission-name")
+      .fill("Review treasury reports");
+    await page
+      .getByTestId("create-permission-codename")
+      .fill("review_treasury_reports");
+    await permissionCategory.selectOption(newCategoryId);
+    await page.getByTestId("confirm-create-permission").click();
+    await expect(permissionDialog).toHaveCount(0);
+    const createdPermissionRow = page.locator(
+      '[data-testid^="permission-table-row-"][data-permission-key="review_treasury_reports"]',
+    );
+    await expect(createdPermissionRow).toContainText(
+      "Treasury Operations Review",
+    );
+    await categoryFilter.selectOption(newCategoryId);
+    await expect(
+      page.locator('[data-testid^="permission-table-row-"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('[data-testid^="permission-table-row-"]').first(),
+    ).toContainText("Review treasury reports");
+
+    await navigateUserManagement(page, "Permission Categories");
+    await page
+      .getByTestId("category-search")
+      .fill("Treasury Operations Review");
+    const updatedRow = page.getByTestId(rowTestId ?? "");
+    await expect(updatedRow.locator("td").nth(2)).toHaveText("1");
+  });
+
   test("permissions catalogue supports search, filtering, pagination, details and edit", async ({
     page,
   }) => {
