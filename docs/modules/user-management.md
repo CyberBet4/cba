@@ -129,9 +129,11 @@ The existing details content and actions are retained inside the right-side draw
 ## 4. Permission Categories
 
 - 39 mock category records including separate duplicate Loan Management records.
-- Table columns: Category, Description, Permissions, Actions (View, Edit, Delete).
-- Search, sorting, pagination.
-- Details drawer shows category metadata and associated permissions.
+- Table columns: Category, Description, Permissions, Actions.
+- Each row has one icon-only vertical three-dot More Options trigger matching the Roles action menu, with an accessible label (`Actions for category <name>`), subtle hover/open background and a compact portal-rendered menu that stays inside the viewport.
+- Dropdown actions: **View** opens category details in the right-side drawer, **Edit** opens the category edit dialog and **Delete** opens the delete confirmation dialog. Delete is separated by a divider with destructive styling/icons. Menus are row-specific and dismiss on action selection, outside click, Escape or keyboard navigation.
+- Search, sorting and pagination are preserved.
+- Details drawer shows category metadata and associated permissions, with existing footer Edit/Delete actions.
 - Edit updates category name/description.
 - Delete requires confirmation and removes the category and its permissions from roles consistently.
 
@@ -181,6 +183,7 @@ The existing details content and actions are retained inside the right-side draw
 - Create Role drawer validation, category-aware permission selection, search, counts, duplicate/empty checking, zero-permission creation, immediate directory refresh, details/configure/edit support and staff assignment availability.
 - Roles icon-only More Options dropdowns: no permanent action labels, four icon menu items, destructive separated Delete, per-row menus, outside/Escape dismissal, viewport-safe positioning, View drawer state preservation and existing action flows.
 - Category details/edit/delete with duplicate Loan Management preservation and permission count reconciliation.
+- Permission Categories icon-only More Options dropdowns: no inline action labels, View/Edit/Delete menu items with icons, destructive separated Delete, per-row menus, outside/Escape dismissal, viewport-safe positioning and preserved drawer/dialog flows.
 - Permission search, category filtering, pagination, details and edit with fixed technical key.
 - Create Permission modal field order/placeholders, required/format/duplicate validation, trimmed save and toast, newest-first directory refresh, fixed codename edit, category count reconciliation and selectability in role configuration and Create Role matrices.
 - Access Activity disclosure, filters, date range and failure outcome.

@@ -19,6 +19,11 @@ async function openRoleActionsMenu(page: Page, roleId: string) {
   await expect(page.getByRole("menu")).toBeVisible();
 }
 
+async function openCategoryActionsMenu(page: Page, categoryId: string) {
+  await page.getByTestId(`category-actions-${categoryId}`).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+}
+
 async function openStaffViaNav(page: Page, name: string, id: string) {
   await navigateUserManagement(page, "Staff");
   await expect(page.getByTestId("staff-directory")).toBeVisible();
@@ -859,6 +864,143 @@ test.describe("User Management", () => {
     await expect(drawer).toHaveCount(0);
   });
 
+  test("permission categories Actions use an icon-only More Options dropdown menu", async ({
+    page,
+  }) => {
+    await openWorkspace(page, "/user-management/permission-categories");
+    await expect(page.getByTestId("permission-categories-view")).toBeVisible();
+    const table = page.getByTestId("categories-table");
+    const rows = page.locator('[data-testid^="category-row-"]');
+    await expect(rows).toHaveCount(8);
+
+    for (const label of ["View", "Edit", "Delete"]) {
+      await expect(
+        table.getByRole("button", { name: label, exact: true }),
+      ).toHaveCount(0);
+    }
+
+    const triggers = page.locator('[data-testid^="category-actions-"]');
+    await expect(triggers).toHaveCount(8);
+    for (let index = 0; index < 8; index += 1) {
+      const trigger = triggers.nth(index);
+      await expect(trigger).toBeVisible();
+      await expect(trigger).toHaveAttribute(
+        "aria-label",
+        /^Actions for category /,
+      );
+      await expect(trigger).toHaveText("");
+      await expect(trigger.locator("svg")).toHaveCount(1);
+      const box = await trigger.boundingBox();
+      expect(Math.round(box?.width ?? 0)).toBe(32);
+      expect(Math.round(box?.height ?? 0)).toBe(32);
+    }
+
+    const firstRowTestId = await rows.first().getAttribute("data-testid");
+    const firstCategoryId =
+      firstRowTestId?.replace("category-row-", "") ?? "";
+    const secondRowTestId = await rows.nth(1).getAttribute("data-testid");
+    const secondCategoryId =
+      secondRowTestId?.replace("category-row-", "") ?? "";
+    const secondCategoryName = await rows
+      .nth(1)
+      .getAttribute("data-category-name");
+
+    await triggers.first().click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitem")).toHaveCount(3);
+    const labels = await menu
+      .getByRole("menuitem")
+      .evaluateAll((items) =>
+        items.map((item) => (item.textContent ?? "").trim()),
+      );
+    expect(labels).toEqual(["View", "Edit", "Delete"]);
+    const iconCounts = await menu
+      .getByRole("menuitem")
+      .evaluateAll((items) =>
+        items.map((item) => item.querySelectorAll("svg").length),
+      );
+    expect(iconCounts).toEqual([1, 1, 1]);
+    await expect(
+      menu.locator('[data-slot="dropdown-menu-separator"]'),
+    ).toHaveCount(1);
+    const deleteItem = menu.getByRole("menuitem", { name: "Delete" });
+    await expect(deleteItem).toHaveClass(/text-destructive/);
+    await expect(deleteItem).not.toHaveClass(/text-muted-foreground/);
+    await expect(menu.getByTestId(`view-category-${firstCategoryId}`)).toBeVisible();
+
+    // Escape dismisses the menu.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    // Outside click dismisses the menu.
+    await triggers.nth(1).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    // Each row has an independent menu targeting its own category.
+    await triggers.first().click();
+    await expect(triggers.first()).toHaveAttribute("data-state", "open");
+    await expect(triggers.nth(1)).toHaveAttribute("data-state", "closed");
+    await page.keyboard.press("Escape");
+    await triggers.nth(1).click();
+    await expect(triggers.nth(1)).toHaveAttribute("data-state", "open");
+    await expect(
+      page.getByTestId(`edit-category-${secondCategoryId}`),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId(`delete-category-${secondCategoryId}`),
+    ).toBeVisible();
+    await page.getByTestId(`view-category-${secondCategoryId}`).click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    const drawer = page.getByTestId("category-detail-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("heading", { name: secondCategoryName ?? "" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(drawer).toHaveCount(0);
+
+    // Edit opens the existing dialog; cancel dismisses it cleanly.
+    await openCategoryActionsMenu(page, firstCategoryId);
+    await page.getByTestId(`edit-category-${firstCategoryId}`).click();
+    const editDialog = page.getByTestId("edit-category-dialog");
+    await expect(editDialog).toBeVisible();
+    await editDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(editDialog).toHaveCount(0);
+
+    // Delete opens the existing confirmation dialog; cancel keeps the row.
+    await openCategoryActionsMenu(page, firstCategoryId);
+    await page.getByTestId(`delete-category-${firstCategoryId}`).click();
+    const deleteDialog = page.getByTestId("delete-category-dialog");
+    await expect(deleteDialog).toBeVisible();
+    await deleteDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(deleteDialog).toHaveCount(0);
+    await expect(
+      page.getByTestId(`category-row-${firstCategoryId}`),
+    ).toBeVisible();
+
+    // Narrow viewports keep the menu inside the viewport.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await triggers.first().click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    const menuBox = await page.getByRole("menu").boundingBox();
+    expect(menuBox).not.toBeNull();
+    expect(menuBox?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect(menuBox?.y ?? -1).toBeGreaterThanOrEqual(0);
+    expect((menuBox?.x ?? 0) + (menuBox?.width ?? 0)).toBeLessThanOrEqual(391);
+    expect((menuBox?.y ?? 0) + (menuBox?.height ?? 0)).toBeLessThanOrEqual(845);
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(false);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  });
+
   test("staff directory supports search, filters, sorting and pagination", async ({
     page,
   }) => {
@@ -1359,7 +1501,11 @@ test.describe("User Management", () => {
       page.getByTestId("category-row-cat_loan_management_duplicate"),
     ).toContainText("8");
 
-    await page.getByTestId("view-category-cat_loan_management_duplicate").click();
+    await openCategoryActionsMenu(page, "cat_loan_management_duplicate");
+    await page
+      .getByTestId("view-category-cat_loan_management_duplicate")
+      .click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
     const drawer = page.getByTestId("category-detail-drawer");
     await expect(drawer).toBeVisible();
     await expect(drawer).toContainText("Legacy loan administration");
@@ -1372,6 +1518,7 @@ test.describe("User Management", () => {
     await page.getByRole("button", { name: "Close details" }).click();
     await expect(drawer).toHaveCount(0);
 
+    await openCategoryActionsMenu(page, "cat_loan_management_duplicate");
     await page
       .getByTestId("edit-category-cat_loan_management_duplicate")
       .click();
@@ -1387,6 +1534,7 @@ test.describe("User Management", () => {
 
     await page.getByTestId("category-search").fill("Campaign Management");
     await expect(page.locator('[data-testid^="category-row-"]')).toHaveCount(1);
+    await openCategoryActionsMenu(page, "cat_campaign_management");
     await page.getByTestId("delete-category-cat_campaign_management").click();
     const deleteDialog = page.getByTestId("delete-category-dialog");
     await expect(deleteDialog).toContainText("7 permissions");

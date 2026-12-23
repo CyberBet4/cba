@@ -1,7 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Eye, Pencil, Search, Trash2 } from "lucide-react";
+import {
+  Eye,
+  MoreVertical,
+  Pencil,
+  Search,
+  Trash2,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +25,13 @@ import {
   DialogTitle,
   useAnimatedDialogClose,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -373,37 +386,54 @@ export function PermissionCategoriesView() {
                         {getCategoryPermissionCount(permissions, category.id)}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setSelectedId(category.id)}
-                            data-testid={`view-category-${category.id}`}
-                          >
-                            <Eye className="size-3" aria-hidden="true" />
-                            View
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setEditCategory(category)}
-                            data-testid={`edit-category-${category.id}`}
-                          >
-                            <Pencil className="size-3" aria-hidden="true" />
-                            Edit
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setDeleteCategory(category)}
-                            data-testid={`delete-category-${category.id}`}
-                          >
-                            <Trash2 className="size-3" aria-hidden="true" />
-                            Delete
-                          </Button>
+                        <div className="flex justify-end">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                size="icon-sm"
+                                variant="ghost"
+                                aria-label={`Actions for category ${category.name}`}
+                                data-testid={`category-actions-${category.id}`}
+                                className="text-muted-foreground hover:bg-secondary hover:text-foreground data-[state=open]:bg-secondary data-[state=open]:text-foreground"
+                              >
+                                <MoreVertical
+                                  className="size-4"
+                                  aria-hidden="true"
+                                />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="end"
+                              sideOffset={4}
+                              collisionPadding={8}
+                              className="w-48"
+                            >
+                              <DropdownMenuItem
+                                onSelect={() => setSelectedId(category.id)}
+                                data-testid={`view-category-${category.id}`}
+                              >
+                                <Eye aria-hidden="true" />
+                                View
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={() => setEditCategory(category)}
+                                data-testid={`edit-category-${category.id}`}
+                              >
+                                <Pencil aria-hidden="true" />
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onSelect={() => setDeleteCategory(category)}
+                                data-testid={`delete-category-${category.id}`}
+                                className="text-destructive data-[highlighted]:bg-destructive-soft data-[highlighted]:text-destructive [&_svg]:text-destructive"
+                              >
+                                <Trash2 aria-hidden="true" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </TableCell>
                     </TableRow>
