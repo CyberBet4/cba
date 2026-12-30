@@ -55,7 +55,8 @@ import {
 type StatusFilter = "all" | "active" | "paused" | "disabled" | "completed";
 type ContributionFilter = "all" | "automatic" | "manual";
 
-const PAGE_SIZE = 8;
+const DEFAULT_PAGE_SIZE = 20;
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
 function compareRecords(
   left: SavingsBookRecord,
@@ -140,6 +141,7 @@ export function SavingsBookView() {
     direction: "asc",
   });
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [actionTarget, setActionTarget] = useState<{
     recordId: string;
@@ -216,10 +218,10 @@ export function SavingsBookView() {
     [filtered, sort],
   );
 
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const startIndex = (currentPage - 1) * PAGE_SIZE;
-  const pageRows = sorted.slice(startIndex, startIndex + PAGE_SIZE);
+  const startIndex = (currentPage - 1) * pageSize;
+  const pageRows = sorted.slice(startIndex, startIndex + pageSize);
   const selectedRecord = selectedId
     ? records.find((record) => record.id === selectedId) ?? null
     : null;
@@ -709,9 +711,14 @@ export function SavingsBookView() {
           page={currentPage}
           totalPages={totalPages}
           startIndex={startIndex}
-          pageSize={PAGE_SIZE}
+          pageSize={pageSize}
           totalCount={sorted.length}
           onPageChange={setPage}
+          pageSizeOptions={PAGE_SIZE_OPTIONS}
+          onPageSizeChange={(nextPageSize) => {
+            setPageSize(nextPageSize);
+            setPage(1);
+          }}
           itemLabel="savings accounts"
           testId="savings-book-pagination"
         />

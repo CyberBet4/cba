@@ -341,16 +341,41 @@ test.describe("Investments — Savings Products and Savings Book", () => {
     ).toHaveCount(2);
     await page.getByTestId("savings-book-clear-filters").click();
 
-    // Sorting and pagination.
+    // Default page size is 20; users can change items per page.
     await expect(
       page.locator('[data-testid^="savings-book-row-"]'),
-    ).toHaveCount(8);
+    ).toHaveCount(17);
+    await expect(
+      page.getByTestId("savings-book-pagination"),
+    ).toContainText("Showing 1–17 of 17 savings accounts");
+    await expect(page.getByText("Page 1 of 1")).toBeVisible();
+    const pageSizeSelect = page.getByTestId(
+      "savings-book-pagination-page-size",
+    );
+    await expect(pageSizeSelect).toHaveValue("20");
+    await pageSizeSelect.selectOption("10");
+    await expect(
+      page.locator('[data-testid^="savings-book-row-"]'),
+    ).toHaveCount(10);
+    await expect(
+      page.getByTestId("savings-book-pagination"),
+    ).toContainText("Showing 1–10 of 17 savings accounts");
+    await expect(page.getByText("Page 1 of 2")).toBeVisible();
     await page.getByRole("button", { name: "Next page" }).click();
-    await expect(page.getByText("Page 2 of 3")).toBeVisible();
-    await page.getByRole("button", { name: "Next page" }).click();
-    await expect(page.getByText("Page 3 of 3")).toBeVisible();
+    await expect(page.getByText("Page 2 of 2")).toBeVisible();
+    await expect(
+      page.locator('[data-testid^="savings-book-row-"]'),
+    ).toHaveCount(7);
+    await expect(
+      page.getByTestId("savings-book-pagination"),
+    ).toContainText("Showing 11–17 of 17 savings accounts");
     await page.getByRole("button", { name: "Previous page" }).click();
-    await page.getByRole("button", { name: "Previous page" }).click();
+    await pageSizeSelect.selectOption("20");
+    await expect(
+      page.locator('[data-testid^="savings-book-row-"]'),
+    ).toHaveCount(17);
+    await expect(page.getByText("Page 1 of 1")).toBeVisible();
+
     await page.getByRole("button", { name: "Total Saved" }).click();
     await page.getByRole("button", { name: "Total Saved" }).click();
     const firstRow = page.locator('[data-testid^="savings-book-row-"]').first();

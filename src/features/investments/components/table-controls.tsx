@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 export type SortDirection = "asc" | "desc";
@@ -71,6 +72,8 @@ export function TablePagination({
   onPageChange,
   itemLabel = "records",
   testId,
+  pageSizeOptions,
+  onPageSizeChange,
 }: {
   page: number;
   totalPages: number;
@@ -80,20 +83,51 @@ export function TablePagination({
   onPageChange: (page: number) => void;
   itemLabel?: string;
   testId?: string;
+  pageSizeOptions?: number[];
+  onPageSizeChange?: (pageSize: number) => void;
 }) {
+  const pageSizeId = `${testId ?? "table"}-page-size`;
   return (
     <div
       className="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
       data-testid={testId}
     >
-      <p className="text-[10px] text-muted-foreground">
-        {totalCount === 0
-          ? `No ${itemLabel}`
-          : `Showing ${startIndex + 1}–${Math.min(
-              startIndex + pageSize,
-              totalCount,
-            )} of ${totalCount.toLocaleString("en-GB")} ${itemLabel}`}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="text-[10px] text-muted-foreground">
+          {totalCount === 0
+            ? `No ${itemLabel}`
+            : `Showing ${startIndex + 1}–${Math.min(
+                startIndex + pageSize,
+                totalCount,
+              )} of ${totalCount.toLocaleString("en-GB")} ${itemLabel}`}
+        </p>
+        {pageSizeOptions && onPageSizeChange ? (
+          <div className="flex items-center gap-1.5">
+            <label
+              htmlFor={pageSizeId}
+              className="text-[10px] whitespace-nowrap text-muted-foreground"
+            >
+              Items per page
+            </label>
+            <Select
+              id={pageSizeId}
+              data-testid={pageSizeId}
+              aria-label="Items per page"
+              value={pageSize}
+              onChange={(event) =>
+                onPageSizeChange(Number(event.target.value))
+              }
+              className="h-8 w-[70px] pr-7 pl-2 text-[11px]"
+            >
+              {pageSizeOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
+      </div>
       <div className="flex items-center gap-2">
         <Button
           type="button"
