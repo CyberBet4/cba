@@ -67,6 +67,9 @@ The sidebar is grouped for this prototype without renaming or removing observed 
 | `/devices/models` | Route foundation created, but **not** placed in the sidebar because Device Models was not observed in the current navigation. |
 | `/profile/edit` | Separate route created for the observed edit action; editing fields and permissions are unconfirmed. |
 | `/dashboard` | Legacy prototype path, now redirects to `/overview`. |
+| `/investments/fixed-deposit` | Investments navigation entry; structural placeholder only. |
+| `/investments/savings-products` | Illustrative savings product catalogue management. |
+| `/investments/savings-book` | Institution-wide customer savings subscription register. |
 
 ## 3. Staff profile placement
 

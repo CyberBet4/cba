@@ -6,16 +6,36 @@ export type SpendSaveMethod = "percentage" | "fixed";
 
 export type ProductStatus = "active" | "inactive";
 
+export type SavingsProductReviewStatus =
+  | "draft"
+  | "pending-review"
+  | "approved"
+  | "rejected";
+
+export type SavingsFundingMethod = "automatic" | "manual";
+
+export type SavingsInterestPayout =
+  | "at-maturity"
+  | "monthly"
+  | "quarterly"
+  | "none";
+
 export interface SavingsProductBase {
   id: string;
+  code: string;
   name: string;
   type: SavingsProductType;
   status: ProductStatus;
+  reviewStatus: SavingsProductReviewStatus;
   currency: string;
   description: string;
   /** Annual nominal interest rate, percent. Illustrative. */
   interestRate: number;
+  interestPayout: SavingsInterestPayout;
   withdrawalConditions: string;
+  fundingModes: SavingsFundingMethod[];
+  updatedAt: string;
+  updatedBy: string;
 }
 
 export interface TargetSavingsProduct extends SavingsProductBase {
@@ -93,6 +113,8 @@ interface SubscriptionBase {
   currency: string;
   fundingSource: string;
   openedAt: string;
+  /** Illustrative funding method shown in the Savings Book. */
+  fundingMethod?: SavingsFundingMethod;
   pausedAt?: string;
   pauseReason?: string;
   disabledAt?: string;

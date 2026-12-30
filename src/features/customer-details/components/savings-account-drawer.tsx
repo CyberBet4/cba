@@ -53,7 +53,7 @@ import {
   targetProgress,
   validateSpendSaveSubscription,
 } from "@/features/customer-details/lib/savings";
-import { getSavingsProduct } from "@/features/customer-details/mock-data";
+import { getSavingsProductById } from "@/features/customer-details/lib/savings-store";
 import type {
   Customer,
   CustomerDetailsData,
@@ -741,7 +741,7 @@ export function SavingsAccountDrawer({
   const [disableOpen, setDisableOpen] = useState(false);
   const [editRuleOpen, setEditRuleOpen] = useState(false);
 
-  const product = getSavingsProduct(subscription.productId);
+  const product = getSavingsProductById(subscription.productId);
   const subscriptionTransactions = useMemo(
     () =>
       data.savingsTransactions
@@ -765,6 +765,9 @@ export function SavingsAccountDrawer({
   );
   const isPaused = subscription.status === "paused";
   const isDisabled = subscription.status === "disabled";
+  const isCompleted =
+    subscription.productType === "target" &&
+    (subscription.status === "matured" || subscription.status === "withdrawn");
   const controlPrefix =
     subscription.productType === "safebox"
       ? "safebox"
@@ -867,7 +870,13 @@ export function SavingsAccountDrawer({
           description="Pause stops future schedules or savings deductions and keeps the balance in the account. Disable terminates the subscription and returns the remaining balance to Main Balance after configured fees or forfeiture."
           testId="savings-account-controls"
         >
-          {isDisabled ? (
+          {isCompleted ? (
+            <InlineNotice>
+              This Target Savings account is completed. No further controls are
+              available; historical transactions, interest and schedule records
+              remain preserved.
+            </InlineNotice>
+          ) : isDisabled ? (
             <div className="space-y-2">
               <InlineNotice>
                 This savings account is disabled. It no longer earns or accepts
@@ -1164,7 +1173,7 @@ function TargetDetails({
 
       <SectionCard
         title="Account status and maturity"
-        description="Target Savings accounts are closed or matured by product rules; no manual pause or disable controls are exposed."
+        description="Target Savings accounts close or mature under product rules. Active accounts can be paused or disabled through the account controls; completed accounts hide those controls."
         testId="target-status-section"
       >
         <dl className="grid gap-3 sm:grid-cols-2">

@@ -9,16 +9,26 @@ import { reportingAdapter } from "@/features/reporting/adapters";
 import type { CustomerRecord, ReportingSnapshot } from "@/features/reporting/types";
 import { usePrototypeSession } from "@/features/auth/hooks/use-prototype-session";
 import {
-  createCustomerDetailsData,
   getCustomer,
   MOCK_NOW,
   PROTOTYPE_ADMINISTRATOR,
 } from "@/features/customer-details/mock-data";
 import {
-  calculateDisableOutcome,
   calculateNextDepositDate,
   calculateSuggestedContribution,
 } from "@/features/customer-details/lib/savings";
+import {
+  getSavingsProductById,
+  updateCustomerSavingsState,
+  useSavingsStore,
+} from "@/features/customer-details/lib/savings-store";
+import {
+  addSubscriptionRecord,
+  disableSavingsAccount,
+  pauseSavingsAccount,
+  resumeSavingsAccount,
+  updateSpendSaveRule,
+} from "@/features/customer-details/lib/savings-actions";
 import { formatNaira } from "@/features/customer-details/lib/format";
 import {
   administratorAccountId,
@@ -62,14 +72,12 @@ import type {
   Customer,
   CustomerDetailsData,
   CustomerManagementData,
-  InterestRecord,
   KycLookupRecord,
   KycVerificationRecord,
   NotificationChannel,
   SafeboxSubscription,
   SavingsFrequency,
   SavingsSubscription,
-  SavingsTransaction,
   SpendSaveSubscription,
   TargetSavingsSubscription,
 } from "@/features/customer-details/types";
@@ -82,7 +90,6 @@ import { SavingsAccountDrawer } from "@/features/customer-details/components/sav
 import { TransactionsTab } from "@/features/customer-details/components/transactions-tab";
 import { TransactionDetailDrawer } from "@/features/customer-details/components/transaction-detail-drawer";
 import { InlineNotice } from "@/features/customer-details/components/shared";
-import { getSavingsProduct } from "@/features/customer-details/mock-data";
 import type { UnifiedTransaction } from "@/features/customer-details/types";
 import { cn } from "@/lib/utils";
 
@@ -120,9 +127,13 @@ function withKycActivity(
   if (!customer) return base;
   const verifications = createKycVerifications(customer);
   const seed = createKycSeedActivity(customer, verifications);
+  const existingIds = new Set(base.activityLog.map((entry) => entry.id));
   return {
     ...base,
-    activityLog: [...seed, ...base.activityLog].sort(
+    activityLog: [
+      ...seed.filter((entry) => !existingIds.has(entry.id)),
+      ...base.activityLog,
+    ].sort(
       (left, right) =>
         new Date(right.at).getTime() - new Date(left.at).getTime(),
     ),
@@ -212,19 +223,16 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
   const session = usePrototypeSession();
   const administrator = session?.user.displayName ?? PROTOTYPE_ADMINISTRATOR;
   const staticCustomer = getCustomer(customerId);
+  const store = useSavingsStore();
 
   const [fallback, setFallback] = useState<Customer | null>(null);
-  const [mainBalance, setMainBalance] = useState<number | null>(null);
+  const [fallbackData, setFallbackData] = useState<CustomerDetailsData | null>(
+    null,
+  );
   const [management, setManagement] = useState<CustomerManagementData | null>(
     () => (staticCustomer ? buildCustomerManagementData(staticCustomer) : null),
   );
   const [kycRevision, setKycRevision] = useState(0);
-  const [data, setData] = useState<CustomerDetailsData | null>(() => {
-    const base = createCustomerDetailsData(customerId);
-    return base
-      ? withKycActivity(base, getCustomer(customerId) ?? null)
-      : null;
-  });
   const [tab, setTab] = useState<CustomerTab>("overview");
   const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [selectedSubscriptionId, setSelectedSubscriptionId] = useState<
@@ -235,13 +243,45 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
   const [toast, setToast] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const storeCustomer = staticCustomer
+    ? store.customers[staticCustomer.id]
+    : undefined;
   const customerRecord = staticCustomer ?? fallback;
   const customer = customerRecord
     ? {
         ...customerRecord,
-        mainBalance: mainBalance ?? customerRecord.mainBalance,
+        mainBalance: storeCustomer?.mainBalance ?? customerRecord.mainBalance,
       }
     : null;
+  const baseData = staticCustomer
+    ? (storeCustomer?.data ?? null)
+    : fallbackData;
+  const data = useMemo(
+    () =>
+      baseData
+        ? withKycActivity(baseData, staticCustomer ?? fallback)
+        : null,
+    [baseData, staticCustomer, fallback],
+  );
+
+  function setData(
+    updater:
+      | CustomerDetailsData
+      | null
+      | ((current: CustomerDetailsData | null) => CustomerDetailsData | null),
+  ) {
+    if (staticCustomer) {
+      updateCustomerSavingsState(staticCustomer.id, (current) => {
+        const next =
+          typeof updater === "function"
+            ? updater(current.data)
+            : updater;
+        return next ? { ...current, data: next } : current;
+      });
+    } else {
+      setFallbackData(updater);
+    }
+  }
 
   useEffect(() => {
     if (staticCustomer) return;
@@ -256,7 +296,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
         if (record) {
           const nextFallback = fallbackCustomer(record);
           setFallback(nextFallback);
-          setData(withKycActivity(emptyDetails(), nextFallback));
+          setFallbackData(withKycActivity(emptyDetails(), nextFallback));
           setManagement(buildCustomerManagementData(nextFallback));
         }
       })
@@ -302,7 +342,7 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
     if (!customer || !data) {
       return { error: "Customer record is unavailable." };
     }
-    const product = getSavingsProduct(payload.productId);
+    const product = getSavingsProductById(payload.productId);
     if (!product || product.status !== "active") {
       return { error: "The selected savings product is not active." };
     }
@@ -440,70 +480,10 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
       note: "No initial debit performed.",
     };
 
-    setData((current) =>
-      current
-        ? {
-            ...current,
-            subscriptions: [...current.subscriptions, subscription],
-            schedules: [...current.schedules, ...newSchedules],
-            activityLog: [activity, ...current.activityLog],
-          }
-        : current,
-    );
+    addSubscriptionRecord(customer.id, subscription, newSchedules, activity);
     notify(`${subscription.productName} subscription created.`);
     setActionError(null);
     return { subscription };
-  }
-
-  function updateSubscription(
-    subscriptionId: string,
-    updater: (subscription: SavingsSubscription) => SavingsSubscription,
-  ) {
-    setData((current) =>
-      current
-        ? {
-            ...current,
-            subscriptions: current.subscriptions.map((subscription) =>
-              subscription.id === subscriptionId
-                ? updater(subscription)
-                : subscription,
-            ),
-          }
-        : current,
-    );
-  }
-
-  function nextScheduleEntries(
-    subscription: SavingsSubscription,
-  ): ContributionScheduleEntry[] {
-    const start = MOCK_NOW.slice(0, 10);
-    if (subscription.productType === "target") {
-      return addScheduleDates(start, subscription.frequency, 3).map(
-        (dueDate, index) => ({
-          id: `sch_resume_${subscription.id}_${Date.now()}_${index}`,
-          customerId: subscription.customerId,
-          subscriptionId: subscription.id,
-          dueDate,
-          dueTime: "07:30",
-          expectedAmount: subscription.suggestedContribution,
-          status: "scheduled",
-        }),
-      );
-    }
-    if (subscription.productType === "safebox") {
-      return addScheduleDates(start, subscription.frequency, 3).map(
-        (dueDate, index) => ({
-          id: `sch_resume_${subscription.id}_${Date.now()}_${index}`,
-          customerId: subscription.customerId,
-          subscriptionId: subscription.id,
-          dueDate,
-          dueTime: subscription.autoDepositTime,
-          expectedAmount: subscription.fixedAmount,
-          status: "scheduled",
-        }),
-      );
-    }
-    return [];
   }
 
   function handlePauseSavings(
@@ -511,66 +491,13 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
     reason: string,
   ) {
     const previousValue = subscription.status;
-    const now = new Date().toISOString();
-    try {
-      updateSubscription(subscription.id, (current) => {
-        if (current.productType === "target") {
-          return {
-            ...current,
-            status: "paused",
-            pausedAt: now,
-            pauseReason: reason,
-          };
-        }
-        if (current.productType === "safebox") {
-          return {
-            ...current,
-            status: "paused",
-            pausedAt: now,
-            pauseReason: reason,
-            nextDepositDate: undefined,
-          };
-        }
-        return {
-          ...current,
-          status: "paused",
-          pausedAt: now,
-          pauseReason: reason,
-        };
-      });
-      setData((current) =>
-        current
-          ? {
-              ...current,
-              schedules: current.schedules.filter(
-                (entry) =>
-                  entry.subscriptionId !== subscription.id ||
-                  entry.status !== "scheduled",
-              ),
-            }
-          : current,
-      );
-      pushActivity({
-        customerId: subscription.customerId,
-        subscriptionId: subscription.id,
-        productName: subscription.productName,
-        action: "Savings account paused",
-        previousValue,
-        newValue: "paused",
-        outcome: "success",
-        reason,
-        note:
-          subscription.productType === "safebox"
-            ? "Automatic deposits stopped. Balance retained; no funds returned to Main Balance."
-            : subscription.productType === "target"
-              ? "Scheduled contributions stopped. Balance and interest records retained; no funds returned to Main Balance."
-              : "Future Spend & Save deductions stopped. Wallet balance retained; original transactions preserved.",
-      });
-      notify(
-        `${subscription.productName} paused. Automatic contributions and deductions have stopped.`,
-      );
-      setActionError(null);
-    } catch {
+    const result = pauseSavingsAccount(
+      subscription.customerId,
+      subscription.id,
+      reason,
+      administrator,
+    );
+    if (!result.ok) {
       pushActivity({
         customerId: subscription.customerId,
         subscriptionId: subscription.id,
@@ -582,7 +509,12 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
         reason,
       });
       setActionError("The prototype could not pause this savings account.");
+      return;
     }
+    notify(
+      `${subscription.productName} paused. Automatic contributions and deductions have stopped.`,
+    );
+    setActionError(null);
   }
 
   function handleResumeSavings(
@@ -590,61 +522,13 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
     reason: string,
   ) {
     const previousValue = subscription.status;
-    try {
-      updateSubscription(subscription.id, (current) => {
-        if (current.productType === "target") {
-          return {
-            ...current,
-            status: "active",
-            pausedAt: undefined,
-            pauseReason: undefined,
-          };
-        }
-        if (current.productType === "safebox") {
-          return {
-            ...current,
-            status: "enabled",
-            pausedAt: undefined,
-            pauseReason: undefined,
-            nextDepositDate: calculateNextDepositDate(
-              MOCK_NOW.slice(0, 10),
-              current.frequency,
-            ),
-          };
-        }
-        return {
-          ...current,
-          status: "active",
-          pausedAt: undefined,
-          pauseReason: undefined,
-        };
-      });
-      const upcoming = nextScheduleEntries(subscription);
-      if (upcoming.length > 0) {
-        setData((current) =>
-          current
-            ? {
-                ...current,
-                schedules: [...current.schedules, ...upcoming],
-              }
-            : current,
-        );
-      }
-      pushActivity({
-        customerId: subscription.customerId,
-        subscriptionId: subscription.id,
-        productName: subscription.productName,
-        action: "Savings account resumed",
-        previousValue,
-        newValue:
-          subscription.productType === "safebox" ? "enabled" : "active",
-        outcome: "success",
-        reason: reason || undefined,
-        note: "Automatic schedule or savings deductions reactivated.",
-      });
-      notify(`${subscription.productName} resumed.`);
-      setActionError(null);
-    } catch {
+    const result = resumeSavingsAccount(
+      subscription.customerId,
+      subscription.id,
+      reason,
+      administrator,
+    );
+    if (!result.ok) {
       pushActivity({
         customerId: subscription.customerId,
         subscriptionId: subscription.id,
@@ -656,7 +540,10 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
         reason: reason || undefined,
       });
       setActionError("The prototype could not resume this savings account.");
+      return;
     }
+    notify(`${subscription.productName} resumed.`);
+    setActionError(null);
   }
 
   function handleDisableSavings(
@@ -664,160 +551,20 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
     reason: string,
   ) {
     if (!customer || !data || subscription.status === "disabled") return;
-    const outcome = calculateDisableOutcome(
-      subscription,
-      data.interestRecords,
-      data.savingsTransactions,
+    const result = disableSavingsAccount(
+      subscription.customerId,
+      subscription.id,
+      reason,
+      administrator,
     );
-    const now = new Date().toISOString();
-    const previousValue = subscription.status;
-    const suffix = Date.now().toString(36).toUpperCase();
-    const returnReference = `SVR-${subscription.accountId}-${suffix}`;
-    const feeReference = `SVF-${subscription.accountId}-${suffix}`;
-    const returnTransaction: SavingsTransaction = {
-      id: `stx_close_${suffix}`,
-      reference: returnReference,
-      customerId: subscription.customerId,
-      subscriptionId: subscription.id,
-      savingsProduct: subscription.productType,
-      type: "Withdrawal",
-      direction: "debit",
-      amount: outcome.returnAmount,
-      currency: subscription.currency,
-      status: "successful",
-      date: now,
-      narration: `${subscription.productName} disabled — remaining balance returned to Main Balance`,
-      sourceAccount:
-        subscription.productType === "spend-save"
-          ? subscription.destinationWallet
-          : subscription.accountId,
-      destinationAccount: `Main Balance · ${customer.accountNumber}`,
-      channel: "System",
-      feeAmount: outcome.feeAmount,
-      feeNote: outcome.feeLabel,
-    };
-    const newTransactions: SavingsTransaction[] = [returnTransaction];
-    if (outcome.feeAmount > 0) {
-      newTransactions.push({
-        id: `stx_fee_${suffix}`,
-        reference: feeReference,
-        customerId: subscription.customerId,
-        subscriptionId: subscription.id,
-        savingsProduct: subscription.productType,
-        type: subscription.productType === "safebox" ? "Breaking Fee" : "Penalty",
-        direction: "debit",
-        amount: outcome.feeAmount,
-        currency: subscription.currency,
-        status: "successful",
-        date: now,
-        narration: `${outcome.feeLabel ?? "Disable fee"} applied on account disable`,
-        sourceAccount: subscription.accountId,
-        destinationAccount: "CBA Fee Income",
-        channel: "System",
-      });
+    if (!result.ok || !result.outcome) {
+      setActionError(
+        result.error ?? "The prototype could not disable this savings account.",
+      );
+      return;
     }
-    const newInterestRecords: InterestRecord[] = [];
-    if (
-      outcome.forfeitedInterest > 0 &&
-      (subscription.productType === "target" ||
-        subscription.productType === "safebox")
-    ) {
-      newInterestRecords.push({
-        id: `int_forfeit_${suffix}`,
-        customerId: subscription.customerId,
-        subscriptionId: subscription.id,
-        productType: subscription.productType,
-        accrualPeriod: "Account disable",
-        accrualDate: now,
-        accruedAmount: 0,
-        rate:
-          getSavingsProduct(subscription.productId)?.interestRate ?? 0,
-        forfeiture: outcome.forfeitedInterest,
-        adjustmentNote:
-          "Accrued but unposted interest forfeited on account disable per illustrative product terms.",
-      });
-    }
-
-    updateSubscription(subscription.id, (current) => {
-      if (current.productType === "target") {
-        return {
-          ...current,
-          status: "disabled",
-          disabledAt: now,
-          disableReason: reason || undefined,
-          returnedAmount: outcome.returnAmount,
-          disableFeeAmount: outcome.feeAmount,
-        };
-      }
-      if (current.productType === "safebox") {
-        return {
-          ...current,
-          status: "disabled",
-          disabledAt: now,
-          disableReason: reason || undefined,
-          returnedAmount: outcome.returnAmount,
-          disableFeeAmount: outcome.feeAmount,
-          currentBalance: 0,
-          nextDepositDate: undefined,
-        };
-      }
-      return {
-        ...current,
-        status: "disabled",
-        disabledAt: now,
-        disableReason: reason || undefined,
-        returnedAmount: outcome.returnAmount,
-        disableFeeAmount: outcome.feeAmount,
-      };
-    });
-
-    setData((current) =>
-      current
-        ? {
-            ...current,
-            schedules: current.schedules.filter(
-              (entry) =>
-                entry.subscriptionId !== subscription.id ||
-                entry.status !== "scheduled",
-            ),
-            savingsTransactions: [
-              ...newTransactions,
-              ...current.savingsTransactions,
-            ],
-            interestRecords: [
-              ...newInterestRecords,
-              ...current.interestRecords,
-            ],
-          }
-        : current,
-    );
-    setMainBalance(
-      (current) =>
-        (current ?? customer.mainBalance) + outcome.returnAmount,
-    );
-    pushActivity({
-      customerId: subscription.customerId,
-      subscriptionId: subscription.id,
-      productName: subscription.productName,
-      action: "Savings account disabled",
-      previousValue,
-      newValue: "disabled",
-      outcome: "success",
-      reason: reason || undefined,
-      amountReturned: outcome.returnAmount,
-      feeAmount: outcome.feeAmount,
-      note: `${formatNaira(outcome.returnAmount, outcome.currency)} returned to Main Balance${
-        outcome.feeAmount > 0
-          ? ` after ${formatNaira(outcome.feeAmount, outcome.currency)} fee`
-          : ""
-      }${
-        outcome.forfeitedInterest > 0
-          ? `; ${formatNaira(outcome.forfeitedInterest, outcome.currency)} accrued interest forfeited`
-          : ""
-      }. Return transaction ${returnReference}.`,
-    });
     notify(
-      `${subscription.productName} disabled. ${formatNaira(outcome.returnAmount, outcome.currency)} returned to Main Balance.`,
+      `${subscription.productName} disabled. ${formatNaira(result.outcome.returnAmount, result.outcome.currency)} returned to Main Balance.`,
     );
     setActionError(null);
   }
@@ -830,28 +577,20 @@ export function CustomerDetailsView({ customerId }: { customerId: string }) {
       fixedAmount?: number;
     },
   ) {
-    const previous = `${subscription.method === "percentage" ? `${subscription.percentage}%` : `₦${subscription.fixedAmount?.toLocaleString("en-NG")}`} (${subscription.method})`;
-    const updated = `${rule.method === "percentage" ? `${rule.percentage}%` : `₦${rule.fixedAmount?.toLocaleString("en-NG")}`} (${rule.method})`;
-    updateSubscription(subscription.id, (current) =>
-      current.productType === "spend-save"
-        ? {
-            ...current,
-            method: rule.method,
-            percentage: rule.method === "percentage" ? rule.percentage : undefined,
-            fixedAmount: rule.method === "fixed" ? rule.fixedAmount : undefined,
-          }
-        : current,
+    const result = updateSpendSaveRule(
+      subscription.customerId,
+      subscription.id,
+      rule,
+      administrator,
     );
-    pushActivity({
-      customerId: subscription.customerId,
-      subscriptionId: subscription.id,
-      productName: subscription.productName,
-      action: "Savings rule updated",
-      previousValue: previous,
-      newValue: updated,
-      outcome: "success",
-    });
+    if (!result.ok) {
+      setActionError(
+        result.error ?? "The prototype could not update this savings rule.",
+      );
+      return;
+    }
     notify("Spend & Save rule updated.");
+    setActionError(null);
   }
 
   function handleKycReset(

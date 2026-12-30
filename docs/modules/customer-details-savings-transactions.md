@@ -1,6 +1,6 @@
 # Customer Details — Savings & Unified Transactions (prototype)
 
-**Status:** Frontend-only illustrative prototype. This repository is an independent CBA UI mockup. Nothing on this page connects to production CBA services, a real transaction ledger, customer accounts or a savings configuration engine. Every customer, product, balance, interest record and transaction is fictional mock data held in memory and reset on reload.
+**Status:** Frontend-only illustrative prototype. This repository is an independent CBA UI mockup. Nothing on this page connects to production CBA services, a real transaction ledger, customer accounts or a savings configuration engine. Every customer, product, balance, interest record and transaction is fictional mock data held in shared in-memory client state and reset on reload. Customer Details savings records and actions are shared with the Investments module (see [investments.md](./investments.md)).
 
 ## 1. What was implemented
 
@@ -144,7 +144,8 @@ Append-only in-memory records showing timestamp, administrator (`Demo Operator` 
 - `cus_1004` Tunde Ibrahim: no savings, banking transactions only.
 - `cus_1005` Ngozi Eze: Target Savings with withdrawal + separate penalty, Spend & Save with failed deduction and successful deductions.
 - `cus_1006` Samuel Balogun: disabled Safebox after early break with withdrawal + separate breaking fee and forfeited accrued interest.
-- `cus_1007`, `cus_1013`: no savings.
+- `cus_1007`: no savings.
+- `cus_1013`: completed (matured) manual Target Savings account `TSA-1013-01` with ₦500,000 contributed.
 - `cus_1008`, `cus_1012`: enabled Safebox only.
 - `cus_1009`, `cus_1014`: Target Savings only; `cus_1014` has no banking transactions.
 - `cus_1010`: dormant, no savings and no transactions.
@@ -167,7 +168,8 @@ Append-only in-memory records showing timestamp, administrator (`Demo Operator` 
 All mock data lives in `src/features/customer-details/mock-data.ts`.
 
 - `CUSTOMERS` — illustrative customer identity, account, contact, status, registration, type, tier, currency and Main Balance.
-- `SAVINGS_PRODUCTS` — active/inactive product configurations (Target Savings Plus, Target Savings Basic, PayRep Safebox, PayRep Spend & Save, inactive legacy target product).
+- `SAVINGS_PRODUCTS` — deterministic seed catalogue with codes, review status, funding modes and interest payout fields. The shared store adds interactive product review statuses; existing active products remain available to subscriptions.
+- Customer Details reads and mutates savings data through `lib/savings-store.ts` and `lib/savings-actions.ts`, shared with `Investments → Savings Book` and `Investments → Savings Products`.
 - `createCustomerDetailsData(customerId)` returns an isolated copy of:
   - `subscriptions` (discriminated union `target | safebox | spend-save`, each with `productId` → product, `customerId` → customer, account/subscription ID)
   - `bankingTransactions` (normal ledger records)
@@ -188,6 +190,7 @@ No PRD attachment or production Savings Management module exists in this reposit
 - Spend & Save savings wallet has no separate withdrawal control in this prototype beyond disabling the subscription (which returns the full wallet balance); the product withdrawal condition is displayed as reference text.
 - Disable fee and interest-forfeiture treatment is driven by explicit mock product flags/rates (`earlyWithdrawalFeePct`, `breakFeePct`, `forfeitsAccruedInterestOnEarlyWithdrawal`, `forfeitsAccruedInterestOnBreak`) derived from the withdrawal conditions text. These calculations are illustrative prototype assumptions, not approved production fee rules.
 - Paused/disabled accounts do not accrue new mock interest or process new deductions in this frontend prototype; no scheduler runs.
+- Savings Book adds an institution-wide view, product catalogue status workflow and shared mock state under [investments.md](./investments.md); future backend requirements for those workflows are documented there.
 - Suggested contribution formula (rounded up to nearest ₦100) is a prototype calculation and the review shows it explicitly.
 - Target maturity reaching maturity does not automatically move funds in the prototype; statuses are illustrative data.
 - Administrator identity uses the prototype session display name with a `Demo Operator` fallback; no real permission system exists in the prototype. Controls are exposed only where supported by the mock product requirements.

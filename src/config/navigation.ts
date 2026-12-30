@@ -5,6 +5,7 @@ import {
   KeyRound,
   LayoutDashboard,
   MonitorSmartphone,
+  PiggyBank,
   Settings,
   ShieldCheck,
   Smartphone,
@@ -96,6 +97,20 @@ export const navigationSections: NavSection[] = [
             label: "Unaccounted Transactions",
             href: "/accounting/unaccounted-transactions",
           },
+        ],
+      },
+      {
+        type: "group",
+        id: "investments",
+        label: "Investments",
+        icon: PiggyBank,
+        children: [
+          { label: "Fixed Deposit", href: "/investments/fixed-deposit" },
+          {
+            label: "Savings Products",
+            href: "/investments/savings-products",
+          },
+          { label: "Savings Book", href: "/investments/savings-book" },
         ],
       },
     ],
@@ -265,6 +280,30 @@ export const routeMeta: Record<string, RouteMeta> = {
     section: "Financial Operations",
     parent: "Accounting",
     icon: Calculator,
+  },
+  "/investments/fixed-deposit": {
+    title: "Fixed Deposit",
+    description:
+      "Fixed Deposit is listed under Investments. Product workflows are not implemented in this prototype.",
+    section: "Financial Operations",
+    parent: "Investments",
+    icon: PiggyBank,
+  },
+  "/investments/savings-products": {
+    title: "Savings Products",
+    description:
+      "Configure savings products, funding rules, interest and withdrawal policies.",
+    section: "Financial Operations",
+    parent: "Investments",
+    icon: PiggyBank,
+  },
+  "/investments/savings-book": {
+    title: "Savings Book",
+    description:
+      "View and manage customer savings subscriptions and activity.",
+    section: "Financial Operations",
+    parent: "Investments",
+    icon: PiggyBank,
   },
   "/reports": {
     title: "Reports",

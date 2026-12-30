@@ -1,14 +1,16 @@
 import {
-  getSavingsProduct,
-  SAVINGS_PRODUCTS,
-} from "@/features/customer-details/mock-data";
+  getSavingsProductById,
+  getSavingsProducts,
+} from "@/features/customer-details/lib/savings-store";
 import type {
   CustomerDetailsData,
   InterestRecord,
   SafeboxProduct,
   SafeboxSubscription,
   SavingsFrequency,
+  SavingsFundingMethod,
   SavingsProduct,
+  SavingsProductReviewStatus,
   SavingsSubscription,
   SavingsTransaction,
   SpendSaveProduct,
@@ -36,14 +38,18 @@ export function isSpendSaveSubscription(
 }
 
 export function activeSavingsProducts(type?: SavingsProduct["type"]) {
-  return SAVINGS_PRODUCTS.filter(
+  return getSavingsProducts().filter(
     (product) =>
       product.status === "active" && (!type || product.type === type),
   );
 }
 
+export function allSavingsProducts() {
+  return getSavingsProducts();
+}
+
 export function getProductForSubscription(subscription: SavingsSubscription) {
-  return getSavingsProduct(subscription.productId);
+  return getSavingsProductById(subscription.productId);
 }
 
 export interface InterestTotals {
@@ -512,7 +518,7 @@ export function calculateDisableOutcome(
   interestRecords: InterestRecord[],
   savingsTransactions: SavingsTransaction[],
 ): DisableOutcome {
-  const product = getSavingsProduct(subscription.productId);
+  const product = getSavingsProductById(subscription.productId);
   const interest = interestTotalsForSubscription(
     interestRecords,
     subscription.id,
@@ -604,4 +610,226 @@ export function calculateDisableOutcome(
       "Original customer transactions and previous deductions are not reversed.",
     ],
   };
+}
+
+
+// ---------------------------------------------------------------------------
+// Savings Book helpers
+// ---------------------------------------------------------------------------
+
+export const SAVINGS_CONTRIBUTION_TYPES = [
+  "Manual Funding",
+  "Automatic Contribution",
+  "Deposit",
+  "Savings Deduction",
+] as const;
+
+export type SavingsBookStatus =
+  | "active"
+  | "paused"
+  | "disabled"
+  | "completed";
+
+export function savingsProductTypeLabel(type: SavingsSubscription["productType"]) {
+  if (type === "target") return "Target Savings";
+  if (type === "safebox") return "Safebox";
+  return "Spend & Save";
+}
+
+export function subscriptionFundingMethod(
+  subscription: SavingsSubscription,
+): SavingsFundingMethod {
+  if (subscription.fundingMethod) return subscription.fundingMethod;
+  if (subscription.productType === "target") {
+    return subscription.autoContribution ? "automatic" : "manual";
+  }
+  return "automatic";
+}
+
+export function savingsBookStatus(
+  subscription: SavingsSubscription,
+): SavingsBookStatus {
+  if (subscription.status === "disabled") return "disabled";
+  if (
+    subscription.status === "matured" ||
+    subscription.status === "withdrawn"
+  ) {
+    return "completed";
+  }
+  if (subscription.status === "paused") return "paused";
+  return "active";
+}
+
+export function savingsBookStatusLabel(subscription: SavingsSubscription) {
+  const status = savingsBookStatus(subscription);
+  if (status === "active") return "Active";
+  if (status === "paused") return "Paused";
+  if (status === "disabled") return "Disabled";
+  return "Completed";
+}
+
+export function savingsBookStatusTone(
+  subscription: SavingsSubscription,
+): "success" | "warning" | "destructive" | "muted" {
+  const status = savingsBookStatus(subscription);
+  if (status === "active") return "success";
+  if (status === "paused") return "warning";
+  if (status === "disabled") return "destructive";
+  return "muted";
+}
+
+export function subscriptionContributions(
+  transactions: SavingsTransaction[],
+  subscriptionId: string,
+) {
+  return roundMoney(
+    transactions
+      .filter(
+        (transaction) =>
+          transaction.subscriptionId === subscriptionId &&
+          transaction.status === "successful" &&
+          transaction.direction === "credit" &&
+          (SAVINGS_CONTRIBUTION_TYPES as readonly string[]).includes(
+            transaction.type,
+          ),
+      )
+      .reduce((sum, transaction) => sum + transaction.amount, 0),
+  );
+}
+
+export function subscriptionWithdrawals(
+  transactions: SavingsTransaction[],
+  subscriptionId: string,
+) {
+  return roundMoney(
+    transactions
+      .filter(
+        (transaction) =>
+          transaction.subscriptionId === subscriptionId &&
+          transaction.status === "successful" &&
+          transaction.direction === "debit" &&
+          transaction.type === "Withdrawal",
+      )
+      .reduce((sum, transaction) => sum + transaction.amount, 0),
+  );
+}
+
+export interface SavingsBookTotals {
+  totalBalance: number;
+  totalActiveAccounts: number;
+  totalContributions: number;
+  totalWithdrawals: number;
+  totalAccounts: number;
+}
+
+export function summarizeSavingsBook(
+  records: Array<{ subscription: SavingsSubscription; data: CustomerDetailsData }>,
+): SavingsBookTotals {
+  return records.reduce<SavingsBookTotals>(
+    (totals, { subscription, data }) => {
+      totals.totalBalance = roundMoney(
+        totals.totalBalance +
+          subscriptionBalance(subscription, data.savingsTransactions),
+      );
+      totals.totalContributions = roundMoney(
+        totals.totalContributions +
+          subscriptionContributions(data.savingsTransactions, subscription.id),
+      );
+      totals.totalWithdrawals = roundMoney(
+        totals.totalWithdrawals +
+          subscriptionWithdrawals(data.savingsTransactions, subscription.id),
+      );
+      if (savingsBookStatus(subscription) === "active") {
+        totals.totalActiveAccounts += 1;
+      }
+      totals.totalAccounts += 1;
+      return totals;
+    },
+    {
+      totalBalance: 0,
+      totalActiveAccounts: 0,
+      totalContributions: 0,
+      totalWithdrawals: 0,
+      totalAccounts: 0,
+    },
+  );
+}
+
+/**
+ * Running savings balance after each transaction. Failed/pending records do not
+ * change the balance. Fee records are shown separately and do not reduce the
+ * savings ledger balance.
+ */
+export function runningBalanceByTransaction(
+  transactions: SavingsTransaction[],
+  subscriptionId: string,
+  productType?: SavingsSubscription["productType"],
+) {
+  const successful = transactions
+    .filter(
+      (transaction) =>
+        transaction.subscriptionId === subscriptionId &&
+        transaction.status === "successful",
+    )
+    .sort(
+      (left, right) =>
+        new Date(left.date).getTime() - new Date(right.date).getTime(),
+    );
+  const balances = new Map<string, number>();
+  let balance = 0;
+  for (const transaction of successful) {
+    if (
+      transaction.direction === "credit" &&
+      !(transaction.type === "Interest Credit" && productType === "target")
+    ) {
+      balance = roundMoney(balance + transaction.amount);
+    } else if (
+      transaction.direction === "debit" &&
+      transaction.type !== "Penalty" &&
+      transaction.type !== "Breaking Fee"
+    ) {
+      balance = roundMoney(
+        balance - transaction.amount - (transaction.feeAmount ?? 0),
+      );
+    }
+    balances.set(transaction.id, Math.max(0, balance));
+  }
+  return balances;
+}
+
+export function productLockInLabel(product: SavingsProduct) {
+  if (product.type !== "target") return "None";
+  if (product.minDurationMonths === product.maxDurationMonths) {
+    return `${product.minDurationMonths} month${product.minDurationMonths === 1 ? "" : "s"}`;
+  }
+  return `${product.minDurationMonths}–${product.maxDurationMonths} months`;
+}
+
+export function reviewStatusLabel(status: SavingsProductReviewStatus) {
+  if (status === "draft") return "Draft";
+  if (status === "pending-review") return "Pending Review";
+  if (status === "approved") return "Approved";
+  return "Rejected";
+}
+
+export function reviewStatusTone(
+  status: SavingsProductReviewStatus,
+): "muted" | "warning" | "success" | "destructive" {
+  if (status === "draft") return "muted";
+  if (status === "pending-review") return "warning";
+  if (status === "approved") return "success";
+  return "destructive";
+}
+
+export function interestPayoutLabel(
+  payout: SavingsProduct["interestPayout"],
+) {
+  if (payout === "at-maturity") return "At maturity";
+  if (payout === "monthly") return "Monthly";
+  if (payout === "quarterly") return "Quarterly";
+  return "None";
+}
+
+export function fundingMethodLabel(method: SavingsFundingMethod) {
+  return method === "automatic" ? "Automatic" : "Manual";
 }

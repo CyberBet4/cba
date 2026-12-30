@@ -38,13 +38,19 @@ export const PROTOTYPE_ADMINISTRATOR = "Demo Operator";
 export const SAVINGS_PRODUCTS: SavingsProduct[] = [
   {
     id: "target-plus",
+    code: "TSP-001",
     name: "Target Savings Plus",
     type: "target",
     status: "active",
+    reviewStatus: "approved",
     currency: "NGN",
     description:
       "A flexible goal-based savings plan with daily, weekly or monthly contributions and tiered interest.",
     interestRate: 12,
+    interestPayout: "at-maturity",
+    fundingModes: ["automatic", "manual"],
+    updatedAt: "2026-12-12T10:15:00+01:00",
+    updatedBy: "Triumph Anazia",
     minAmount: 5_000,
     maxAmount: 5_000_000,
     frequencies: ["daily", "weekly", "monthly"],
@@ -67,13 +73,19 @@ export const SAVINGS_PRODUCTS: SavingsProduct[] = [
   },
   {
     id: "target-basic",
+    code: "TSB-002",
     name: "Target Savings Basic",
     type: "target",
     status: "active",
+    reviewStatus: "approved",
     currency: "NGN",
     description:
       "A simple goal-oriented savings account with weekly or monthly contributions for shorter goals.",
     interestRate: 8,
+    interestPayout: "at-maturity",
+    fundingModes: ["automatic", "manual"],
+    updatedAt: "2026-12-09T13:40:00+01:00",
+    updatedBy: "Demo Operator",
     minAmount: 1_000,
     maxAmount: 1_000_000,
     frequencies: ["weekly", "monthly"],
@@ -88,13 +100,19 @@ export const SAVINGS_PRODUCTS: SavingsProduct[] = [
   },
   {
     id: "safebox-standard",
+    code: "SBX-003",
     name: "PayRep Safebox",
     type: "safebox",
     status: "active",
+    reviewStatus: "approved",
     currency: "NGN",
     description:
       "A disciplined fixed-amount savings box. Auto-deposits are deducted from Main Balance on a fixed schedule.",
     interestRate: 10,
+    interestPayout: "monthly",
+    fundingModes: ["automatic"],
+    updatedAt: "2026-12-11T09:20:00+01:00",
+    updatedBy: "Amina Bello",
     minAmount: 1_000,
     maxAmount: 10_000_000,
     frequencies: ["weekly", "monthly"],
@@ -105,13 +123,19 @@ export const SAVINGS_PRODUCTS: SavingsProduct[] = [
   },
   {
     id: "spend-save-flex",
+    code: "SNS-004",
     name: "PayRep Spend & Save",
     type: "spend-save",
     status: "active",
+    reviewStatus: "approved",
     currency: "NGN",
     description:
       "Automatically sets aside a percentage or fixed amount from eligible spending into a savings wallet.",
     interestRate: 6,
+    interestPayout: "monthly",
+    fundingModes: ["automatic"],
+    updatedAt: "2026-11-28T15:05:00+01:00",
+    updatedBy: "Demo Operator",
     methods: ["percentage", "fixed"],
     percentageMin: 5,
     percentageMax: 30,
@@ -123,13 +147,19 @@ export const SAVINGS_PRODUCTS: SavingsProduct[] = [
   },
   {
     id: "target-legacy",
+    code: "TSL-005",
     name: "Target Savings Legacy",
     type: "target",
     status: "inactive",
+    reviewStatus: "rejected",
     currency: "NGN",
     description:
       "Discontinued target savings plan retained for reference only.",
     interestRate: 6,
+    interestPayout: "at-maturity",
+    fundingModes: ["manual"],
+    updatedAt: "2026-10-18T11:30:00+01:00",
+    updatedBy: "Amina Bello",
     minAmount: 1_000,
     maxAmount: 250_000,
     frequencies: ["monthly"],
@@ -140,6 +170,130 @@ export const SAVINGS_PRODUCTS: SavingsProduct[] = [
     earlyWithdrawalFeePct: 1,
     forfeitsAccruedInterestOnEarlyWithdrawal: true,
     withdrawalConditions: "Closed to new subscriptions.",
+  },
+  {
+    id: "target-education",
+    code: "TGT-EDU",
+    name: "Education Target Plan",
+    type: "target",
+    status: "inactive",
+    reviewStatus: "pending-review",
+    currency: "NGN",
+    description:
+      "A term-based target plan for school fees with fixed monthly goals.",
+    interestRate: 9,
+    interestPayout: "at-maturity",
+    fundingModes: ["automatic", "manual"],
+    updatedAt: "2026-12-14T14:10:00+01:00",
+    updatedBy: "Triumph Anazia",
+    minAmount: 10_000,
+    maxAmount: 3_000_000,
+    frequencies: ["weekly", "monthly"],
+    minDurationMonths: 3,
+    maxDurationMonths: 18,
+    categories: ["Education"],
+    autoContributionSupported: true,
+    earlyWithdrawalFeePct: 1,
+    forfeitsAccruedInterestOnEarlyWithdrawal: true,
+    withdrawalConditions:
+      "Early closure attracts a 1% fee on the amount withdrawn and forfeits accrued unposted interest.",
+  },
+  {
+    id: "safebox-business",
+    code: "SBX-BIZ",
+    name: "Business Safebox",
+    type: "safebox",
+    status: "inactive",
+    reviewStatus: "pending-review",
+    currency: "NGN",
+    description:
+      "A recurring reserve box for business cash management.",
+    interestRate: 11,
+    interestPayout: "monthly",
+    fundingModes: ["automatic"],
+    updatedAt: "2026-12-14T09:25:00+01:00",
+    updatedBy: "Demo Operator",
+    minAmount: 50_000,
+    maxAmount: 20_000_000,
+    frequencies: ["monthly"],
+    breakFeePct: 1,
+    forfeitsAccruedInterestOnBreak: true,
+    withdrawalConditions:
+      "Partial withdrawals are not supported. Early breaks attract a 1% fee and forfeit accrued unposted interest.",
+  },
+  {
+    id: "spend-save-roundup",
+    code: "SNS-ROUND",
+    name: "Spend & Save Round-Up",
+    type: "spend-save",
+    status: "inactive",
+    reviewStatus: "rejected",
+    currency: "NGN",
+    description:
+      "A fixed-amount micro-savings variant for everyday card purchases.",
+    interestRate: 5,
+    interestPayout: "monthly",
+    fundingModes: ["automatic"],
+    updatedAt: "2026-12-08T16:45:00+01:00",
+    updatedBy: "Amina Bello",
+    methods: ["fixed"],
+    percentageMin: 5,
+    percentageMax: 30,
+    fixedMin: 100,
+    fixedMax: 50_000,
+    appliesTo: "Eligible card purchases",
+    withdrawalConditions:
+      "Savings Wallet funds can be moved to Main Balance at any time with no fee.",
+  },
+  {
+    id: "target-holiday",
+    code: "TGT-HOL",
+    name: "Holiday Target Plan",
+    type: "target",
+    status: "inactive",
+    reviewStatus: "draft",
+    currency: "NGN",
+    description:
+      "A seasonal target plan for travel and holiday savings.",
+    interestRate: 8,
+    interestPayout: "at-maturity",
+    fundingModes: ["automatic", "manual"],
+    updatedAt: "2026-12-15T08:05:00+01:00",
+    updatedBy: "Demo Operator",
+    minAmount: 5_000,
+    maxAmount: 2_000_000,
+    frequencies: ["weekly", "monthly"],
+    minDurationMonths: 2,
+    maxDurationMonths: 12,
+    categories: ["Travel"],
+    autoContributionSupported: true,
+    earlyWithdrawalFeePct: 0.5,
+    forfeitsAccruedInterestOnEarlyWithdrawal: true,
+    withdrawalConditions:
+      "Early closure attracts a 0.5% fee on the amount withdrawn and forfeits accrued unposted interest.",
+  },
+  {
+    id: "safebox-daily",
+    code: "SBX-DAY",
+    name: "Daily Safebox",
+    type: "safebox",
+    status: "inactive",
+    reviewStatus: "draft",
+    currency: "NGN",
+    description:
+      "A daily deposit box for short-term personal reserves.",
+    interestRate: 7,
+    interestPayout: "quarterly",
+    fundingModes: ["automatic"],
+    updatedAt: "2026-12-15T09:30:00+01:00",
+    updatedBy: "Triumph Anazia",
+    minAmount: 500,
+    maxAmount: 1_000_000,
+    frequencies: ["daily"],
+    breakFeePct: 0.5,
+    forfeitsAccruedInterestOnBreak: true,
+    withdrawalConditions:
+      "Partial withdrawals are not supported. Early breaks attract a 0.5% fee and forfeit accrued unposted interest.",
   },
 ];
 
@@ -358,6 +512,7 @@ function targetSub(input: {
   status: TargetSavingsSubscription["status"];
   openedAt: string;
   fundingSource: string;
+  fundingMethod?: "automatic" | "manual";
 }): TargetSavingsSubscription {
   return {
     ...input,
@@ -381,6 +536,7 @@ function safeboxSub(input: {
   status: SafeboxSubscription["status"];
   openedAt: string;
   fundingSource: string;
+  fundingMethod?: "automatic" | "manual";
 }): SafeboxSubscription {
   return { ...input, productType: "safebox", currency: "NGN" };
 }
@@ -401,6 +557,7 @@ function spendSaveSub(input: {
   activatedAt: string;
   fundingSource: string;
   destinationWallet: string;
+  fundingMethod?: "automatic" | "manual";
 }): SpendSaveSubscription {
   return {
     ...input,
@@ -2444,6 +2601,65 @@ function makeWorld(): World {
     narration: "Transfer to Chiamaka Adeyemi",
     debitAccount: "Main Balance · 2016670022",
     creditAccount: "Main Balance · 2013378921",
+    channel: "Mobile Banking",
+  });
+
+  // Completed Target Savings account for David Umeh (manual funding).
+  world.subscriptions.push(
+    targetSub({
+      id: "sub_tgt_1013_1",
+      accountId: "TSA-1013-01",
+      customerId: "cus_1013",
+      productId: "target-plus",
+      productName: "Target Savings Plus",
+      targetName: "Office expansion",
+      targetCategory: "Business",
+      targetAmount: 500_000,
+      amountSaved: 500_000,
+      frequency: "monthly",
+      suggestedContribution: 41_700,
+      startDate: "2026-01-15",
+      maturityDate: "2026-12-15",
+      autoContribution: false,
+      status: "matured",
+      openedAt: "2026-01-15T09:00:00+01:00",
+      fundingSource: "Main Balance · 2016670022",
+      fundingMethod: "manual",
+    }),
+  );
+  ["2026-01-15", "2026-03-15", "2026-05-15", "2026-07-15", "2026-09-15", "2026-11-15"].forEach(
+    (date, index) => {
+      addSavingsTx({
+        reference: `TSM-1013-0${index + 1}`,
+        customerId: "cus_1013",
+        subscriptionId: "sub_tgt_1013_1",
+        savingsProduct: "target",
+        type: "Manual Funding",
+        direction: "credit",
+        amount: 80_000,
+        status: "successful",
+        date: `${date}T10:15:00+01:00`,
+        narration: "Manual contribution to Office expansion",
+        sourceAccount: "Main Balance · 2016670022",
+        destinationAccount: "TSA-1013-01",
+        channel: "Mobile Banking",
+      });
+    },
+  );
+  // Final balancing manual contribution to reach the 500,000 target.
+  addSavingsTx({
+    reference: "TSM-1013-07",
+    customerId: "cus_1013",
+    subscriptionId: "sub_tgt_1013_1",
+    savingsProduct: "target",
+    type: "Manual Funding",
+    direction: "credit",
+    amount: 20_000,
+    status: "successful",
+    date: "2026-12-14T11:45:00+01:00",
+    narration: "Final manual contribution to Office expansion",
+    sourceAccount: "Main Balance · 2016670022",
+    destinationAccount: "TSA-1013-01",
     channel: "Mobile Banking",
   });
 
