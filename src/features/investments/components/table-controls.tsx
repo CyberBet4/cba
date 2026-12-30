@@ -19,12 +19,14 @@ export function SortableTableHead({
   sort,
   onSort,
   align = "left",
+  className,
 }: {
   label: string;
   sortKey: string;
   sort: SortState;
   onSort: (key: string) => void;
   align?: "left" | "right";
+  className?: string;
 }) {
   const active = sort.key === sortKey;
   const Icon = active
@@ -38,6 +40,7 @@ export function SortableTableHead({
       className={cn(
         "py-2 pr-3 text-[9px] font-medium tracking-[0.05em] whitespace-nowrap text-muted-foreground uppercase",
         align === "right" && "text-right",
+        className,
       )}
       aria-sort={
         active

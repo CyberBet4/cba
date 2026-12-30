@@ -272,6 +272,13 @@ test.describe("Investments — Savings Products and Savings Book", () => {
       page.getByTestId("savings-book-total-withdrawals"),
     ).toContainText("170,300.00");
 
+    await expect(
+      page
+        .locator("th")
+        .filter({
+          has: page.getByRole("button", { name: "Customer", exact: true }),
+        }),
+    ).toHaveCSS("padding-left", "20px");
     const adaezeTarget = page.getByTestId(
       "savings-book-row-sub_tgt_1001_1",
     );

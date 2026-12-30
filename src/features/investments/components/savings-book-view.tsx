@@ -465,6 +465,7 @@ export function SavingsBookView() {
                     sortKey="customer"
                     sort={sort}
                     onSort={changeSort}
+                    className="pl-4 sm:pl-5"
                   />
                   <SortableTableHead
                     label="Savings Account"
