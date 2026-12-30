@@ -68,7 +68,7 @@ Derived from the shared savings ledger and reconciled to all 17 seeded accounts:
 
 ### Filters and table
 
-- Filters: search (customer name, customer ID or account reference), savings product, account status (Active/Paused/Disabled/Completed), subscribed from/to date range, and contribution type (Automatic/Manual). Clear filters resets all controls.
+- Filters: search (customer name, customer ID or account reference), savings product, account status (Active/Paused/Disabled/Completed) and subscribed from/to date range. Clear filters resets all controls.
 - Table columns: Customer (initials avatar, name, customer ID), Savings Account, Product (type + product name), Target Amount (Target Savings only, em dash otherwise), Total Saved, Contributions, Withdrawals, Funding Method, Status, Actions.
 - Sortable columns: Customer, Savings Account, Product, Target Amount, Total Saved, Contributions, Withdrawals, Funding Method, Status.
 - Pagination: 20 accounts per page by default, with an **Items per page** selector (10, 20, 50 or 100) in the pagination footer.
@@ -105,7 +105,7 @@ The existing Customer Details fixtures and seeded values for previously tested c
 
 1. Investments navigation hierarchy, routes, active states, breadcrumbs and Fixed Deposit placeholder.
 2. Savings Products status counts, search, filters, pagination, New Product validation/relevant fields, creation, Draft → Pending Review → Approved transitions, and availability in Customer Details subscription flow.
-3. Savings Book summary reconciliation, search/status/product/contribution/date filters, clear filters, sorting, default 20-item pagination with item-count selector, detail drawer overview and transaction running balances.
+3. Savings Book summary reconciliation, search/status/product/date filters, clear filters, sorting, default 20-item pagination with item-count selector, detail drawer overview and transaction running balances.
 4. Customer Details → Savings Book consistency for pause, row-menu resume, drawer disable, Main Balance update and returned transaction/status display in Customer Details.
 5. Customer Details subscription creation appearing in Savings Book with matching amounts and status.
 6. Narrow 390px viewport overflow checks for Savings Products, New Product drawer and Savings Book.

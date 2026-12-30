@@ -53,7 +53,9 @@ import {
 } from "@/features/investments/components/table-controls";
 
 type StatusFilter = "all" | "active" | "paused" | "disabled" | "completed";
-type ContributionFilter = "all" | "automatic" | "manual";
+
+const dateInputClass =
+  "text-black [-webkit-text-fill-color:#000] dark:text-foreground dark:[-webkit-text-fill-color:var(--foreground)]";
 
 const DEFAULT_PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
@@ -134,8 +136,6 @@ export function SavingsBookView() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [contributionFilter, setContributionFilter] =
-    useState<ContributionFilter>("all");
   const [sort, setSort] = useState<SortState>({
     key: "customer",
     direction: "asc",
@@ -192,12 +192,6 @@ export function SavingsBookView() {
       if (statusFilter !== "all" && record.status !== statusFilter) {
         return false;
       }
-      if (
-        contributionFilter !== "all" &&
-        record.fundingMethod !== contributionFilter
-      ) {
-        return false;
-      }
       const openedDate = record.openedAt.slice(0, 10);
       if (fromDate && openedDate < fromDate) return false;
       if (toDate && openedDate > toDate) return false;
@@ -208,7 +202,6 @@ export function SavingsBookView() {
     search,
     productFilter,
     statusFilter,
-    contributionFilter,
     fromDate,
     toDate,
   ]);
@@ -232,7 +225,6 @@ export function SavingsBookView() {
     search.trim().length > 0 ||
     productFilter !== "all" ||
     statusFilter !== "all" ||
-    contributionFilter !== "all" ||
     fromDate.length > 0 ||
     toDate.length > 0;
 
@@ -251,7 +243,6 @@ export function SavingsBookView() {
     setStatusFilter("all");
     setFromDate("");
     setToDate("");
-    setContributionFilter("all");
     setPage(1);
   }
 
@@ -413,6 +404,7 @@ export function SavingsBookView() {
                 id="savings-book-from"
                 data-testid="savings-book-filter-from"
                 type="date"
+                className={dateInputClass}
                 value={fromDate}
                 onChange={(event) => {
                   setFromDate(event.target.value);
@@ -428,32 +420,13 @@ export function SavingsBookView() {
                 id="savings-book-to"
                 data-testid="savings-book-filter-to"
                 type="date"
+                className={dateInputClass}
                 value={toDate}
                 onChange={(event) => {
                   setToDate(event.target.value);
                   setPage(1);
                 }}
               />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="savings-book-contribution" className="text-[10px]">
-                Contribution type
-              </Label>
-              <Select
-                id="savings-book-contribution"
-                data-testid="savings-book-filter-contribution"
-                value={contributionFilter}
-                onChange={(event) => {
-                  setContributionFilter(
-                    event.target.value as ContributionFilter,
-                  );
-                  setPage(1);
-                }}
-              >
-                <option value="all">All types</option>
-                <option value="automatic">Automatic</option>
-                <option value="manual">Manual</option>
-              </Select>
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">

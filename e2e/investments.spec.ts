@@ -289,7 +289,7 @@ test.describe("Investments — Savings Products and Savings Book", () => {
       page.getByTestId("savings-book-row-sub_sbx_1001_1"),
     ).toContainText("—");
 
-    // Search, product, status, contribution type and date filters.
+    // Search, product, status and date filters (no contribution type filter).
     await page.getByTestId("savings-book-search").fill("Rita Nwosu");
     await expect(
       page.locator('[data-testid^="savings-book-row-"]'),
@@ -326,16 +326,21 @@ test.describe("Investments — Savings Products and Savings Book", () => {
       "Manual",
     );
     await page.getByTestId("savings-book-clear-filters").click();
-    await page
-      .getByTestId("savings-book-filter-contribution")
-      .selectOption("manual");
     await expect(
-      page.locator('[data-testid^="savings-book-row-"]'),
-    ).toHaveCount(1);
-    await expect(page.getByTestId("savings-book-row-sub_tgt_1013_1")).toBeVisible();
-    await page.getByTestId("savings-book-clear-filters").click();
-    await page.getByTestId("savings-book-filter-from").fill("2026-11-15");
-    await page.getByTestId("savings-book-filter-to").fill("2026-11-15");
+      page.getByTestId("savings-book-filter-contribution"),
+    ).toHaveCount(0);
+    await expect(page.getByLabel("Contribution type")).toHaveCount(0);
+    const fromDateInput = page.getByTestId("savings-book-filter-from");
+    const toDateInput = page.getByTestId("savings-book-filter-to");
+    await fromDateInput.fill("2026-11-15");
+    await toDateInput.fill("2026-11-15");
+    await expect(fromDateInput).toHaveCSS("color", "rgb(0, 0, 0)");
+    await expect(toDateInput).toHaveCSS("color", "rgb(0, 0, 0)");
+    expect(
+      await fromDateInput.evaluate(
+        (element) => getComputedStyle(element).webkitTextFillColor,
+      ),
+    ).toBe("rgb(0, 0, 0)");
     await expect(
       page.locator('[data-testid^="savings-book-row-"]'),
     ).toHaveCount(2);
